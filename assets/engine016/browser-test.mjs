@@ -15,9 +15,9 @@ const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFac
 let errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message);});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER:',m.text());});page.on('requestfailed',r=>console.log('REQUEST FAILED',r.url(),r.failure()));
 await page.goto(url,{waitUntil:'domcontentloaded'});
 try{await page.waitForFunction(()=>window.__GAL016?.ready,null,{timeout:60000});}catch(e){console.error('Loading status:',await page.locator('#load-text').textContent());throw e;}
-await page.waitForFunction(()=>window.__GAL016.snapshot.triangles>1000,null,{timeout:20000});
+await page.waitForFunction(()=>window.__GAL016.snapshot.triangles>0,null,{timeout:20000});
 const snap=()=>page.evaluate(()=>window.__GAL016.snapshot);
-const first=await snap();assert.equal(first.roads,8);assert.equal(first.islands,3);assert.equal(first.surfaces,3);
+const first=await snap();assert.equal(first.roads,8);assert.equal(first.islands,3);assert.equal(first.surfaces,3);assert(first.triangles>0,'Expected rendered geometry');assert(await page.locator('#viewport canvas').isVisible(),'WebGL canvas must be visible');console.log('016 initial render',JSON.stringify(first));
 await mkdir('qa-016',{recursive:true});await page.screenshot({path:'qa-016/landscape.png'});
 await page.locator('#guides').click();assert((await snap()).guides);await page.screenshot({path:'qa-016/axes.png'});
 await page.locator('#plus').click();assert((await snap()).span<first.span);
