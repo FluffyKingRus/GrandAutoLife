@@ -38,11 +38,19 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.51.1
           if ! command -v google-chrome && ! command -v chromium; then npx playwright install --with-deps chromium; fi
           node assets/world3d/browser-test.mjs
+          if [ -f assets/engine015/browser-test.mjs ]; then
+            node --check assets/engine015/layout.mjs
+            node --check assets/engine015/models.mjs
+            node --check assets/engine015/scene.mjs
+            node assets/engine015/browser-test.mjs
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: build-014-browser-qa
-          path: qa-014/
+          name: builds-014-015-browser-qa
+          path: |
+            qa-014/
+            qa-015/
           if-no-files-found: ignore
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
