@@ -57,14 +57,22 @@ async function unpack(blob){
  const urls=new Map();for(const e of entries)urls.set(e.path,URL.createObjectURL(new Blob([result.get(e.path)],{type:'image/png'})));
  return {urls,manifest,source:'archive',count:entries.length};
 }
-async function fetchFile(path,ms=5500){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(path,{signal:c.signal,cache:'no-cache'});return r.ok?r:null;}finally{clearTimeout(t);}}
+let diagnostics=[];
+async function fetchFile(path,ms=20000){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+ try{const r=await fetch(path,{signal:c.signal,cache:'no-cache'});if(!r.ok)throw Error('HTTP '+r.status);return await r.blob();}finally{clearTimeout(t);}
+}
 async function discover(){
  if(current)return current;
- try{const r=await fetchFile('./'+ROOT+'manifest.json',2200);if(r){const m=await r.json();if(m.schemaVersion===1){const urls=new Map(entries.map(e=>[e.path,'./'+e.path]));return current={urls,manifest:m,source:'repository',count:entries.length};}}}catch(e){}
- try{const r=await fetchFile('./'+ARCHIVE);if(r){const pack=await unpack(await r.blob());pack.source='repository-zip';return current=pack;}}catch(e){}
- try{const blob=await stored();if(blob){const pack=await unpack(blob);pack.source='cache';return current=pack;}}catch(e){}
+ diagnostics=[];
+ const rev='97fcbb569a3ecf3fd86827e6c70edce8a9c37edf';
+ for(const [source,path] of [['repository-zip','./'+ARCHIVE+'?rev='+rev],['github-raw','https://raw.githubusercontent.com/FluffyKingRus/GrandAutoLife/main/'+ARCHIVE+'?rev='+rev]]){
+  try{const blob=await fetchFile(path);const pack=await unpack(blob);pack.source=source;current=pack;persist(blob).catch(()=>{});return current;}catch(e){diagnostics.push(source+': '+e.message);}
+ }
+ try{const blob=await stored();if(blob){const pack=await unpack(blob);pack.source='cache';return current=pack;}}catch(e){diagnostics.push('cache: '+e.message);}
+ try{const b=await fetchFile('./'+ROOT+'manifest.json',5000),m=JSON.parse(await b.text());if(m.schemaVersion===1){const urls=new Map(entries.map(e=>[e.path,'./'+e.path]));return current={urls,manifest:m,source:'repository',count:entries.length};}}catch(e){diagnostics.push('manifest: '+e.message);}
  return null;
 }
 async function importPack(blob){const pack=await unpack(blob);let saved=false;try{await persist(blob);saved=true;}catch(e){}dispose();current=pack;return {pack,saved};}
-window.GALAssets={entries,discover,importPack,unpack,get current(){return current;},url(key){const e=entries.find(x=>x.key===key);return e&&current?.urls.get(e.path);}};
+window.GALAssets={entries,discover,importPack,unpack,get current(){return current;},get diagnostics(){return diagnostics.slice();},url(key){const e=entries.find(x=>x.key===key);return e&&current?.urls.get(e.path);}};
 })();
