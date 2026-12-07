@@ -23,7 +23,7 @@ const actual=resolve(root,'GrandAutoLife-build017-environment.zip'),fixture=reso
 const input=existsSync(actual)?actual:fixture;
 assert(existsSync(input),'missing test archive');
 if(!(await snap()).loaded){await page.locator('#file').setInputFiles(input);await page.waitForFunction(()=>window.__GAL017.textured,null,{timeout:90000});}
-const loaded=await snap();assert.equal(loaded.assets,43);assert(loaded.sprites>20);assert(loaded.waves>5);assert(loaded.triangles>first.triangles);await page.screenshot({path:'qa-017/landscape.png'});
+const loaded=await snap();assert.equal(loaded.assets,43);assert(loaded.sprites>20);assert(loaded.waves>5);if(!first.loaded)assert(loaded.triangles>first.triangles);await page.screenshot({path:'qa-017/landscape.png'});
 await page.locator('#plus').click();assert((await snap()).span<loaded.span);
 await page.setViewportSize({width:393,height:760});await page.waitForFunction(()=>window.__GAL017.snapshot.aspect<.6);await page.screenshot({path:'qa-017/portrait.png'});
 await page.reload();await page.waitForFunction(()=>window.__GAL017?.textured,null,{timeout:90000});assert.equal((await snap()).assets,43);assert.equal(errors.length,0,errors.join('; '));console.log('017 WebGL PASS',existsSync(actual)?'approved archive':'synthetic fixture only',JSON.stringify(await snap()));

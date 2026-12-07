@@ -1,7 +1,7 @@
 import json, pathlib, zipfile, struct, zlib
 root=pathlib.Path('.')
 out=root/'qa-017';out.mkdir(exist_ok=True)
-src=next((root/'assets/world3d/materials').rglob('*.webp'))
+src=min((root/'assets/world3d/materials').rglob('*.webp'),key=lambda p:p.stat().st_size)
 webp=src.read_bytes()
 def chunk(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
 png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',1,1,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00\xff\xff\xff\xff'))+chunk(b'IEND',b'')
