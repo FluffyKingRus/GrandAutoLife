@@ -130,7 +130,7 @@ return class IsoCity extends Phaser.Scene{
   const q=(u,w,z)=>[x+u*co-w*si,y+u*si+w*co,z],p=(u,w,z)=>project(...q(u,w,z));
   const front=co+si>=0,near=co-si>=0?v:-v,spin=c.spin||0,steer=c.steer||0;
   // The wheel is a projected circular plane: tire, rim and rotating spokes. Steer only the front axle.
-  if(Math.abs(co-si)>.12){for(const axle of [-l*.61,l*.61]){const radius=c.variant===1||c.variant===4?7:6.1,zc=radius+.4,ang=axle>0?steer:0;const wheel=(t,r)=>q(axle+Math.cos(t)*r*Math.cos(ang),near+.5*Math.sign(near)+Math.cos(t)*r*Math.sin(ang),zc+Math.sin(t)*r);
+  if(Math.abs(co-si)>.12){const layout=[[.207,.812,.77,.219],[.20,.766,.78,.213],[.177,.793,.743,.25],[.205,.79,.74,.246],[.20,.80,.775,.225],[.20,.80,.73,.25]][c.variant]||[.20,.80,.76,.23],height=c.variant===1||c.variant===4?33:27;for(const fraction of [layout[1],layout[0]]){const axle=l*(1-2*fraction),radius=height*layout[3],zc=height*(1-layout[2]),ang=axle>0?steer:0,ratio=(c.variant===1?1.02:1.04);const wheel=(t,r)=>q(axle+Math.cos(t)*r*ratio*Math.cos(ang),near+.5*Math.sign(near)+Math.cos(t)*r*ratio*Math.sin(ang),zc+Math.sin(t)*r);
    const disk=(r,col)=>this.face(g,Array.from({length:24},(_,j)=>wheel(j*Math.PI/12,r)),col);
    disk(radius,0x242729);disk(radius*.70,0x55595c);disk(radius*.57,0xa0a5a5);disk(radius*.47,0x363b3e);
    for(let j=0;j<5;j++){const t=spin+j*2*Math.PI/5;this.line(g,[wheel(t,radius*.14),wheel(t,radius*.52)],0xb6b8b8,.85);}
