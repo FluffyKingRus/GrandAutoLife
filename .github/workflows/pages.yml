@@ -28,6 +28,22 @@ jobs:
           node --check assets/city-iso.js
           node --check assets/runtime-loader.js
           node -e "const h=require('fs').readFileSync('index.html','utf8');const v=h.match(/<title>(.*?)<\\/title>/)[1];console.log(v);for(const m of h.matchAll(/<script>([\\s\\S]*?)<\\/script>/g))new Function(m[1]);require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## '+v+'\\n');"
+      - name: Validate 014 gameplay and modules
+        run: |
+          node --check assets/world3d/scene.mjs
+          node assets/world3d/test.mjs
+          python3 -c "import json,pathlib,subprocess; p=pathlib.Path('assets/world3d'); m=json.loads((p/'manifest.json').read_text()); assert all(subprocess.check_output(['git','hash-object',str(p/a['path'])],text=True).strip()==a['gitBlobSha'] for a in m['assets']); print('All 20 binary assets match manifest')"
+      - name: Browser test (actual WebGL)
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          if ! command -v google-chrome && ! command -v chromium; then npx playwright install --with-deps chromium; fi
+          node assets/world3d/browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-014-browser-qa
+          path: qa-014/
+          if-no-files-found: ignore
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Prepare site
