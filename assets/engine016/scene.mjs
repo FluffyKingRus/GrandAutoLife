@@ -20,7 +20,7 @@ for(let i=1;i<layout.coast.length;i++){const a=wp(layout.coast[i-1]),b=wp(layout
 polygon(groups.land,layout.yard.polygon,[],palette.yard,.015);
 for(const s of layout.surfaces)polygon(groups.roads,offsetPolygon(s.outer,.60),s.holes.map(h=>offsetPolygon(h,-.60)),palette.walk,.03);
 for(const s of layout.surfaces)polygon(groups.roads,s.outer,s.holes,palette.road,.055);
-function segment(parent,a,b,width,mat,y){const p=wp(a),q=wp(b),len=p.distanceTo(q);if(len<.001)return;const mesh=new T.Mesh(new T.PlaneGeometry(width,len),mat);mesh.rotation.x=-Math.PI/2;mesh.rotation.z=Math.atan2(q.x-p.x,q.z-p.z)*-1;mesh.position.copy(p.add(q).multiplyScalar(.5));mesh.position.y=y;parent.add(mesh);}
+function segment(parent,a,b,width,mat,y){const p=wp(a),q=wp(b),len=p.distanceTo(q);if(len<.001)return;const n=new T.Vector3(-(q.z-p.z)/len,0,(q.x-p.x)/len).multiplyScalar(width/2),A=p.clone().add(n),B=p.clone().sub(n),C=q.clone().add(n),D=q.clone().sub(n),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([A.x,y,A.z,B.x,y,B.z,C.x,y,C.z,B.x,y,B.z,D.x,y,D.z,C.x,y,C.z],3));parent.add(new T.Mesh(g,mat));}
 function polyline(parent,pts,width,mat,y){for(let i=1;i<pts.length;i++)segment(parent,pts[i-1],pts[i],width,mat,y);}
 const nodes={};for(const r of layout.roads){for(const [id,p] of [[r.from,r.points[0]],[r.to,r.points.at(-1)]])if(id)nodes[id]=p;}
 for(const r of layout.roads){

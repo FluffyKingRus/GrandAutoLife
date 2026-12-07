@@ -33,6 +33,10 @@ jobs:
           node --check assets/world3d/scene.mjs
           node assets/world3d/test.mjs
           python3 -c "import json,pathlib,subprocess; p=pathlib.Path('assets/world3d'); m=json.loads((p/'manifest.json').read_text()); assert all(subprocess.check_output(['git','hash-object',str(p/a['path'])],text=True).strip()==a['gitBlobSha'] for a in m['assets']); print('All 20 binary assets match manifest')"
+      - name: Validate 016 road geometry
+        run: |
+          node --check assets/engine016/scene.mjs
+          node assets/engine016/test.mjs
       - name: Browser test (actual WebGL)
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1
@@ -54,6 +58,7 @@ jobs:
           path: |
             qa-014/
             qa-015/
+            qa-016/
             qa-016/
           if-no-files-found: ignore
       - name: Configure GitHub Pages

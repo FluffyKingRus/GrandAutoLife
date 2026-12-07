@@ -14,12 +14,13 @@ browser=await chromium.launch({headless:true,...(chrome?{executablePath:chrome}:
 const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:1});
 let errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message);});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER:',m.text());});page.on('requestfailed',r=>console.log('REQUEST FAILED',r.url(),r.failure()));
 await page.goto(url,{waitUntil:'domcontentloaded'});
-try{await page.waitForFunction(()=>window.__GAL016?.ready,null,{timeout:60000});}catch(e){console.error('Map did not initialize');throw e;}
-await page.waitForFunction(()=>window.__GAL016.snapshot.triangles>100,null,{timeout:20000});
+try{await page.waitForFunction(()=>window.__GAL016?.ready,null,{timeout:60000});}catch(e){console.error('Loading status:',await page.locator('#load-text').textContent());throw e;}
+await page.waitForFunction(()=>window.__GAL016.snapshot.triangles>1000,null,{timeout:20000});
 const snap=()=>page.evaluate(()=>window.__GAL016.snapshot);
-const initial=await snap();assert.equal(initial.roads,8);assert.equal(initial.islands,3);assert.equal(initial.surfaces,3);
+const first=await snap();assert.equal(first.roads,8);assert.equal(first.islands,3);assert.equal(first.surfaces,3);
 await mkdir('qa-016',{recursive:true});await page.screenshot({path:'qa-016/landscape.png'});
-await page.locator('#axes').click();assert.equal((await snap()).axes,true);await page.locator('#plus').click();assert((await snap()).span<initial.span);
-await page.setViewportSize({width:393,height:760});await page.locator('#zoom').click();await page.screenshot({path:'qa-016/portrait.png'});
-await page.locator('#yard').click();await page.screenshot({path:'qa-016/yard.png'});assert.equal(errors.length,0,errors.join('; '));console.log('Build 016 browser PASS',JSON.stringify(await snap()));
+await page.locator('#guides').click();assert((await snap()).guides);await page.screenshot({path:'qa-016/axes.png'});
+await page.locator('#plus').click();assert((await snap()).span<first.span);
+await page.setViewportSize({width:393,height:760});await page.waitForFunction(()=>window.__GAL016.snapshot.aspect<.6);await page.screenshot({path:'qa-016/portrait.png'});
+assert.equal(errors.length,0,errors.join('; '));console.log('016 WebGL PASS',JSON.stringify(await snap()));
 }finally{await browser?.close();server.close();}
