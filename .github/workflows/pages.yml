@@ -49,14 +49,19 @@ jobs:
             node assets/engine015/browser-test.mjs
           fi
           node assets/engine016/browser-test.mjs
+          node --check assets/engine017/pack.mjs
+          node --check assets/engine017/scene.mjs
+          if [ ! -f GrandAutoLife-build017-environment.zip ]; then python3 assets/engine017/fixture.py; fi
+          node assets/engine017/browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: builds-014-016-browser-qa
+          name: builds-014-017-browser-qa
           path: |
             qa-014/
             qa-015/
             qa-016/
+            qa-017/*.png
           if-no-files-found: ignore
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -66,6 +71,10 @@ jobs:
           cp index.html garage-lab.html _site/
           cp -r assets _site/
           cp ./*.zip _site/
+          if [ -f GrandAutoLife-build017-environment.zip ]; then
+            unzip -t GrandAutoLife-build017-environment.zip
+            unzip -o GrandAutoLife-build017-environment.zip 'assets/engine017/environment/*' -d _site
+          fi
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
