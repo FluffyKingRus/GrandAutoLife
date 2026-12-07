@@ -1,0 +1,53 @@
+name: GrandAutoLife Pages
+run-name: "${{ github.event.head_commit.message || 'GrandAutoLife manual deploy' }}"
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'garage-lab.html'
+      - '*.zip'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: grandautolife-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Validate and package build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identify build and validate JavaScript
+        run: |
+          node --check assets/city-iso.js
+          node --check assets/runtime-loader.js
+          node -e "const h=require('fs').readFileSync('index.html','utf8');const v=h.match(/<title>(.*?)<\\/title>/)[1];console.log(v);for(const m of h.matchAll(/<script>([\\s\\S]*?)<\\/script>/g))new Function(m[1]);require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## '+v+'\\n');"
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp index.html garage-lab.html _site/
+          cp -r assets _site/
+          cp ./*.zip _site/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    name: Deploy GrandAutoLife
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
