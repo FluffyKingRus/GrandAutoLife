@@ -1,111 +1,147 @@
 <!doctype html>
-<html lang="ru">
-<head>
+<html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11151b"><title>GrandAutoLife · Prototype 0.1.2</title>
+<meta name="theme-color" content="#191e23"><title>GrandAutoLife · Build 004</title>
 <style>
-*{box-sizing:border-box} :root{color-scheme:dark;--bg:#101318;--panel:#1b222a;--line:#303943;--accent:#f4ae54;--text:#f4f4f2;--muted:#a8b2bc} body{margin:0;background:radial-gradient(ellipse at top,#262d35,#101318 60%);color:var(--text);font:15px system-ui,-apple-system,sans-serif;min-height:100vh;overscroll-behavior:none} main{max-width:1080px;margin:auto;padding:16px 14px 28px} header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}.logo{font-weight:900;font-size:26px;letter-spacing:-1.3px}.logo span{color:var(--accent)} small,.muted{color:var(--muted);font-size:12px}.version{border:1px solid var(--line);border-radius:8px;padding:7px 10px;text-align:right;font-size:11px;white-space:nowrap}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}button{font:inherit;color:inherit;background:#262e37;border:1px solid #3b4651;border-radius:10px;padding:11px 8px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}button.active,button.primary{background:var(--accent);border-color:var(--accent);color:#171410;font-weight:800}button:disabled{opacity:.45}button:focus-visible{outline:2px solid white;outline-offset:2px} .stage{position:relative;background:#20282e;border:1px solid #3d4650;border-radius:15px;overflow:hidden}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none}.hud{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);gap:8px}.hud b{font-size:14px}.hud strong{font-variant-numeric:tabular-nums;color:var(--accent);font-size:13px;text-align:right}.panel{margin-top:12px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px}.garage{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cell{min-width:0}.label{display:flex;justify-content:space-between;align-items:center;gap:5px;font-weight:650;font-size:13px;margin:0 0 7px}.label output{color:var(--accent)}input[type=range]{width:100%;accent-color:var(--accent);margin:7px 0}.palette{display:flex;flex-wrap:wrap;gap:8px}.swatch{width:32px;height:32px;border:2px solid #79818a;border-radius:50%;padding:0}.swatch.selected{outline:2px solid var(--accent);outline-offset:3px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.stats div{padding:10px;background:#11171d;border-radius:9px}.stats b{display:block;font-size:18px;margin-top:2px;font-variant-numeric:tabular-nums}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.controls button{height:56px;font-size:20px;touch-action:none;-webkit-touch-callout:none}.controls button.pressed{background:var(--accent);color:#171410}.controls button span{display:block;font-size:10px}.result{margin:10px 0 0;font-weight:700;color:var(--accent);min-height:20px}.hint{line-height:1.55;margin:9px 0 0;color:var(--muted);font-size:12px}footer{margin-top:18px;color:var(--muted);font-size:11px;text-align:center}[hidden]{display:none!important}@media(max-width:540px){main{padding:12px 9px 22px}.logo{font-size:22px}nav button{font-size:13px;padding:11px 4px}.garage{gap:12px}.panel{padding:12px}.hud{padding:9px}.stats b{font-size:16px}.controls button{font-size:17px;height:54px}.controls button span{font-size:9px}}
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#181c21;--card:#242a30;--muted:#a0a9af;--line:#3a4248;--gold:#ffbf69;--green:#94c98d}body{margin:0;color:#f7f5ec;background:#181c21;font:15px system-ui,-apple-system,sans-serif;overscroll-behavior:none}main{max-width:640px;margin:auto;padding:13px 12px max(18px,env(safe-area-inset-bottom))}button{font:inherit;color:inherit;cursor:pointer;background:#323a42;border:1px solid #49545c;border-radius:12px;padding:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}button:disabled{opacity:.42;cursor:default}button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}button.primary{background:var(--gold);color:#281d13;font-weight:800;border-color:var(--gold)}button.active{border-color:var(--gold);color:var(--gold)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:6px}.logo{font-size:23px;font-weight:900;letter-spacing:-1.1px}.logo span{color:var(--gold)}.version{font-size:10px;letter-spacing:1px;color:var(--muted);text-align:right}.stats{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:10px;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:15px;margin-bottom:9px}.avatar{height:48px;width:48px;border-radius:12px;background:#d7ad79;position:relative;display:grid;place-items:center;overflow:hidden}.avatar svg{width:48px;height:48px}.label{font-size:11px;color:var(--muted)}.lvl{font-weight:800;font-size:15px}.xp-track{height:5px;border-radius:6px;background:#11171a;margin:5px 0;overflow:hidden}.xp-track div{height:100%;width:0;background:var(--green)}.money{text-align:right;font-size:19px;font-weight:850;font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}.quest{display:flex;align-items:center;gap:10px;background:#33362c;border:1px solid #56563c;border-radius:13px;padding:11px 12px;margin-bottom:10px}.quest-icon{width:34px;height:34px;display:grid;place-items:center;background:#f3bd68;color:#372616;border-radius:9px;font-size:22px;font-weight:900;flex-shrink:0}.quest strong{display:block;font-size:14px}.quest .sub{font-size:12px;color:#c3c4af;line-height:1.35}.world{position:relative;border-radius:16px;overflow:hidden;background:#3c5044;border:1px solid #4d594a;isolation:isolate}#game{width:100%;aspect-ratio:480/510;min-height:0;position:relative;display:flex;justify-content:center;align-items:center}#game canvas{display:block;touch-action:none;max-width:100%;max-height:100%}.world-top{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:2;gap:8px}.pill{background:#202623df;color:#efeee5;border:1px solid #ffffff25;border-radius:8px;font-size:10px;font-weight:750;letter-spacing:.6px;padding:7px 9px}.world-bottom{position:absolute;bottom:9px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:2}.world-bottom .pill{letter-spacing:0;font-size:11px}.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}.dpad{display:grid;grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px);gap:4px;touch-action:none}.dpad button{padding:0;font-size:21px;border-radius:10px;touch-action:none;-webkit-touch-callout:none}.dpad [data-dir=up]{grid-column:2}.dpad [data-dir=left]{grid-column:1;grid-row:2}.dpad [data-dir=down]{grid-column:2;grid-row:2}.dpad [data-dir=right]{grid-column:3;grid-row:2}.dpad .pressed{background:var(--gold);color:#282017}.action{flex:1;max-width:245px;display:grid;gap:5px}.action button{font-weight:800}.action small{color:var(--muted);font-size:10px;line-height:1.35;text-align:center}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.bottom button{font-size:13px}.foot{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--muted);font-size:11px;margin-top:15px}.foot a{color:var(--muted)}.loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:25px;background:#25342c;z-index:3;line-height:1.5}.loading[hidden],dialog[hidden]{display:none!important}.loading button{margin-top:12px}.loading strong{display:block;color:var(--gold);font-size:17px}dialog{border:1px solid #596067;background:#292f34;color:#f4f3ea;border-radius:18px;padding:20px;max-width:400px;width:calc(100% - 32px);max-height:85vh;overflow:auto}dialog::backdrop{background:#0009}dialog h2{margin:0 0 6px;font-size:21px}dialog p{line-height:1.5;color:#d4d8d6}dialog .choices{display:flex;gap:8px;flex-wrap:wrap}dialog .choices button{flex:1}dialog .wide{width:100%;margin-top:10px}.reward{color:var(--green);font-weight:800;margin:9px 0}.swatch{width:27px;height:27px;border-radius:50%;display:inline-block;vertical-align:middle;border:1px solid #fff4;margin-right:6px}#bootError{display:none;border:1px solid #b65b4b;background:#382b29;color:#ffc6b8;padding:11px;border-radius:9px;overflow-wrap:anywhere;margin-top:9px}#bootError.visible{display:block}@media(min-width:550px){main{padding:18px 22px 24px}.dpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}}@media(max-width:350px){.logo{font-size:20px}.money{font-size:16px}.dpad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,38px)}}
 </style></head>
 <body><main>
-<header><div><div class="logo">Grand<span>Auto</span>Life</div><small>AUTOMOTIVE EMPIRE / R&amp;D</small></div><div class="version">BUILD 003<br><b>0.1.2 · PROTOTYPE</b></div></header><div id="bootError" role="alert" style="display:none;padding:12px;margin-bottom:12px;border:1px solid #d55b49;border-radius:10px;color:#ffb5a7;overflow-wrap:anywhere"></div>
-<nav aria-label="Режимы"><button data-mode="garage" class="active">Гараж</button><button data-mode="top">Гонки сверху</button><button data-mode="side">Бездорожье</button></nav>
-<section class="stage"><div class="hud"><b id="sceneName">ГАРАЖ / GAL-001</b><strong id="hud">Состояние: 45%</strong></div><canvas id="canvas" width="960" height="540" aria-label="Игровая сцена"></canvas></section>
-<section class="panel" id="garagePanel">
-<div class="garage">
-<div class="cell"><div class="label">Состояние <output id="conditionText"></output></div><input id="condition" aria-label="Состояние автомобиля" type="range" min="0" max="100" step="1"><div class="label">Тюнинг <output id="tuneText"></output></div><input id="tune" aria-label="Уровень тюнинга" type="range" min="0" max="3" step="1"></div>
-<div class="cell"><div class="label">Цвет кузова</div><div id="palette" class="palette"></div><div class="label" style="margin-top:15px">Диски</div><button id="wheel" style="width:100%">Стандартные</button></div>
-</div>
-<div class="stats"><div><small>Мощность</small><b id="power"></b></div><div><small>Скорость*</small><b id="speed"></b></div><div><small>Состояние</small><b id="health"></b></div></div>
-<div class="actions"><button id="restore" class="primary">Восстановить</button><button id="wreck">На разборку</button></div><p class="hint">Один экземпляр GAL-001 сохраняет состояние, окраску, диски и тюнинг во всех режимах. *Условная расчетная характеристика. Ползунки — тестовые инструменты.</p></section>
-<section class="panel" id="racePanel" hidden><div class="controls"><button data-key="left">◀<span>Влево / назад</span></button><button data-key="right">▶<span>Вправо / вперёд</span></button><button data-key="brake">■<span>Тормоз</span></button><button data-key="gas" class="primary">▲<span>Газ</span></button><button data-key="boost">⚡<span>Нитро</span></button></div><div class="result" id="result" aria-live="polite"></div><div class="actions"><button id="restart">↻ Новый заезд</button><button id="back">В гараж</button></div><p id="raceHint" class="hint"></p></section>
-<footer>Технический прототип · локальное сохранение · без рекламы и сервера</footer></main>
-<script>
-(function(){var b=document.getElementById('bootError');function fail(msg){b.style.display='block';b.textContent='Ошибка запуска: '+msg;}window.addEventListener('error',function(e){fail(e.message||'Ошибка скрипта');});window.addEventListener('unhandledrejection',function(e){fail(String(e.reason||'Неизвестная ошибка'));});})();
-</script>
+<header><div class="logo">Grand<span>Auto</span>Life</div><div class="version">BUILD 004 · v0.2.0<br>DESIGN PROTOTYPE</div></header>
+<section class="stats" aria-label="Персонаж"><div class="avatar" id="avatar"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#d0aa7a"/><path id="avatarShirt" d="M4 48V39Q7 29 24 29Q41 29 44 39V48" fill="#526f70"/><path d="M18 28h12v8q-6 7-12 0" fill="#c18d65"/><rect x="12" y="6" width="24" height="25" rx="10" fill="#e1ae83"/><path d="M11 18V10Q12 2 24 2Q36 2 37 13L34 16 31 9 16 10 14 18Z" fill="#433832"/><circle cx="19" cy="19" r="1.5" fill="#42342d"/><circle cx="29" cy="19" r="1.5" fill="#42342d"/></svg></div><div><div class="lvl" id="level">Уровень 1</div><div class="xp-track"><div id="xpBar"></div></div><div class="label" id="xp">0 / 100 XP</div></div><div><div class="label" style="text-align:right">Наличные</div><div id="money" class="money">0 ₽</div></div></section>
+<section class="quest"><div class="quest-icon" id="questIcon">!</div><div><strong id="questTitle">Глава 01 · С чего всё началось</strong><div class="sub" id="questText">Найди старушку в жилом квартале.</div></div></section>
+<section class="world"><div id="game"></div><div class="world-top"><div class="pill">ПРОМЫШЛЕННЫЙ РАЙОН</div><div class="pill">☀ ДЕНЬ</div></div><div class="world-bottom"><div class="pill" id="distance">До цели: —</div><div class="pill">ПЕШКОМ</div></div><div class="loading" id="loading"><div><strong>GrandAutoLife</strong>Загрузка Phaser и города…</div></div></section>
+<div id="bootError" role="alert"></div>
+<div class="controls"><div class="dpad" aria-label="Управление движением"><button data-dir="up" aria-label="Вверх">▲</button><button data-dir="left" aria-label="Влево">◀</button><button data-dir="down" aria-label="Вниз">▼</button><button data-dir="right" aria-label="Вправо">▶</button></div><div class="action"><button id="interact" class="primary" disabled>Найти старушку</button><small id="actionHint">Коснись дороги или используй стрелки.</small></div></div>
+<div class="bottom"><button id="profile">Персонаж / стиль</button><button id="mapButton">Карта района</button></div>
+<div class="foot"><span>PHASER 3.90 · PRE-ALPHA</span><a href="./garage-lab.html">Тестовый гараж ↗</a></div>
+</main>
+<dialog id="profileDialog"><h2>Персонаж</h2><p>Первый день. Своего автомобиля и бизнеса пока нет.</p><div class="label">Одежда</div><div class="choices" id="outfits"></div><button class="wide" id="resetProgress">Начать заново</button><button class="wide primary" id="profileClose">Готово</button></dialog>
+<dialog id="storyDialog"><h2>Старушка</h2><div class="label">Глава 01 / первое знакомство</div><p id="storyText"></p><div id="reward" class="reward" hidden>+25 XP</div><button id="storyNext" class="wide primary">Дальше</button><button id="storyClose" class="wide">Закрыть</button></dialog>
+<dialog id="mapDialog"><h2>Карта района</h2><p>Свалка, главная улица, жилой квартал. Остальные объекты пока декорации.</p><svg viewBox="0 0 330 230" width="100%" aria-label="Схема района"><rect width="330" height="230" rx="10" fill="#6c805f"/><path d="M0 143H330M161 0V230" stroke="#484d4e" stroke-width="31"/><path d="M0 143H330M161 0V230" stroke="#d4cda9" stroke-width="1.5" stroke-dasharray="7 7"/><rect x="18" y="18" width="116" height="89" rx="6" fill="#9a7652"/><text x="76" y="67" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">СВАЛКА</text><rect x="193" y="18" width="116" height="89" rx="6" fill="#a38662"/><text x="251" y="64" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">ДОМА</text><rect x="200" y="166" width="90" height="44" rx="5" fill="#b9a784"/><text x="245" y="192" text-anchor="middle" fill="#37352d" font-size="12">СТО</text><circle cx="235" cy="116" r="10" fill="#ffbf69" stroke="#37352d" stroke-width="2"/><text x="235" y="120" text-anchor="middle" font-weight="bold" fill="#372616" font-size="12">!</text><circle id="mapPlayer" cx="70" cy="162" r="6" fill="#e4f2e7" stroke="#253b2d" stroke-width="2"/></svg><button id="mapClose" class="wide primary">Назад</button></dialog>
 <script>
 (function(){
 'use strict';
-const $=id=>document.getElementById(id), cvs=$('canvas'), ctx=cvs.getContext('2d');
-if(!ctx)throw new Error('Canvas 2D недоступен');
-const W=960,H=540, colors=['#d55b49','#4c8ebf','#d3d8d9','#343a45','#d4a84e','#548f72'];
-const defaults={condition:45,tune:0,color:colors[0],wheels:0};
-let car={...defaults};
-try{const s=JSON.parse(localStorage.getItem('gal.car.v1')||'null');if(s&&typeof s==='object'){if(Number.isFinite(s.condition))car.condition=Math.max(0,Math.min(100,s.condition));if(Number.isInteger(s.tune)&&s.tune>=0&&s.tune<=3)car.tune=s.tune;if(colors.includes(s.color))car.color=s.color;if(s.wheels===1)car.wheels=1;}}catch(e){}
-function save(){try{localStorage.setItem('gal.car.v1',JSON.stringify(car));}catch(e){}}
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), power=()=>Math.round((92+car.tune*50)*(.55+.45*car.condition/100)), limit=()=>125+car.tune*25+car.condition*.28;
-function sync(){ $('condition').value=car.condition;$('conditionText').textContent=Math.round(car.condition)+'%';$('tune').value=car.tune;$('tuneText').textContent=car.tune?'Stage '+car.tune:'Stock';$('power').textContent=power()+' л.с.';$('speed').textContent=Math.round(limit())+' км/ч';$('health').textContent=Math.round(car.condition)+'%';$('wheel').textContent=car.wheels?'Спортивные':'Стандартные';document.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('selected',b.dataset.color===car.color));save();}
-for(const col of colors){const b=document.createElement('button');b.className='swatch';b.style.background=col;b.dataset.color=col;b.setAttribute('aria-label','Окраска '+col);b.onclick=()=>{car.color=col;sync();};$('palette').append(b);}
-$('condition').oninput=e=>{car.condition=+e.target.value;sync();};$('tune').oninput=e=>{car.tune=+e.target.value;sync();};$('wheel').onclick=()=>{car.wheels=1-car.wheels;sync();};$('restore').onclick=()=>{car.condition=100;sync();};$('wreck').onclick=()=>{car.condition=12;sync();};
-function shade(hex,k){const v=parseInt(hex.slice(1),16);return '#'+[v>>16,(v>>8)&255,v&255].map(n=>Math.round(clamp(n*k,0,255)).toString(16).padStart(2,'0')).join('');}
-function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
-function box(x,y,w,h,fill,r=0){ctx.beginPath();if(typeof ctx.roundRect==='function')ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill();}
-function ell(x,y,rx,ry,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
-function line(p,fill,width=1){ctx.beginPath();p.forEach((v,i)=>i?ctx.lineTo(...v):ctx.moveTo(...v));ctx.strokeStyle=fill;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
-function label(t,x,y,size=17,fill='#dce1e6'){ctx.fillStyle=fill;ctx.font='700 '+size+'px system-ui';ctx.fillText(t,x,y);}
-function gradient(y0,y1,a,b){const g=ctx.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g;}
-function wheel(x,y,r,spin=0){ell(x,y,r,r,'#111419');ell(x,y,r*.58,r*.58,car.wheels?'#a6b0bd':'#626b72');for(let i=0;i<5;i++){const a=spin+i*Math.PI*2/5;line([[x,y],[x+Math.cos(a)*r*.49,y+Math.sin(a)*r*.49]],'#d2d7d9',2);}ell(x,y,r*.14,r*.14,'#32383d');}
-function dirt(x,y,w,h){const n=Math.floor((100-car.condition)/9);for(let i=0;i<n;i++){const px=x+((i*37+11)%97)/97*w,py=y+((i*19+3)%43)/43*h;ell(px,py,3+(i%3)*2,2+i%2,car.condition<35?'#87553b':'#9b7958');if(i%3===0)line([[px-3,py+5],[px+7,py-4]],'#382e28',1.5);}}
-function garageDraw(){
-ctx.fillStyle=gradient(0,H,'#232a32','#414b50');ctx.fillRect(0,0,W,H);
-poly([[0,0],[960,0],[960,305],[0,305]],'#262e35');
-for(let i=0;i<12;i++)line([[i*90,0],[i*90,305]],'#303941',2);
-box(55,75,195,170,'#171c22',4);for(let i=0;i<9;i++)box(68,86+i*16,169,2,'#303a43');box(727,83,166,135,'#20272d',5);for(let i=0;i<3;i++){box(744,99+i*39,130,27,'#7b5734',3);box(792,106+i*39,33,3,'#bfc4c6');}
-box(308,38,343,15,'#c6d3d5',5);ell(480,222,230,128,'#46545a');
-poly([[0,305],[960,305],[960,540],[0,540]],'#39444a');for(let i=-6;i<15;i++)line([[480+i*38,305],[480+i*150,540]],'#49565c');for(let y=325;y<540;y+=35)line([[0,y],[960,y]],'#49565c');
-poly([[480,268],[791,390],[475,512],[162,391]],'#252d32','#69757a');poly([[480,282],[759,390],[475,497],[195,390]],'#333b40');ell(480,397,205,69,'rgba(0,0,0,.32)');
-const P=(x,y,z)=>[480+x*76+y*55,375+x*24-y*29-z*75];const Q=(a,f,s)=>poly(a.map(p=>P(...p)),f,s);const c=car.color;
-for(const x of [-1.22,1.22]){const p=P(x,-.86,.27);wheel(p[0],p[1],32);}
-Q([[-2,-.91,.37],[2,-.91,.37],[2,-.91,.84],[-2,-.91,.84]],shade(c,.62),'#101318');
-Q([[-2,-.91,.84],[2,-.91,.84],[2,.91,.84],[-2,.91,.84]],shade(c,1.16),'#171b21');
-Q([[-2,.91,.37],[2,.91,.37],[2,.91,.84],[-2,.91,.84]],shade(c,.81),'#171b21');
-Q([[2,-.91,.37],[2,.91,.37],[2,.91,.84],[2,-.91,.84]],shade(c,.65),'#171b21');
-Q([[-.95,-.72,.84],[.92,-.72,.84],[.51,-.66,1.45],[-.55,-.66,1.45]],'#405360','#13191c');
-Q([[-.95,.72,.84],[.92,.72,.84],[.51,.66,1.45],[-.55,.66,1.45]],'#263a47','#12181e');
-Q([[-.55,-.66,1.45],[.51,-.66,1.45],[.51,.66,1.45],[-.55,.66,1.45]],shade(c,1.22),'#151c22');
-Q([[.92,-.72,.84],[.92,.72,.84],[.51,.66,1.45],[.51,-.66,1.45]],'#78929e','#151c22');
-Q([[-.95,-.72,.84],[-.95,.72,.84],[-.55,.66,1.45],[-.55,-.66,1.45]],'#334a58','#151c22');
-for(const y of [-.64,.64]){Q([[2,y-.18,.63],[2,y+.18,.63],[2,y+.18,.77],[2,y-.18,.77]],car.condition<22&&y>0?'#171a1c':'#d6e5d7');}
-Q([[2,-.36,.42],[2,.36,.42],[2,.36,.61],[2,-.36,.61]],'#181c20');
-for(const x of [-1.2,1.25]){const p=P(x,.96,.26);wheel(p[0],p[1],31);}
-if(car.tune>=2){Q([[-2,-.96,.97],[-1.67,-.96,.97],[-1.67,.96,.97],[-2,.96,.97]],'#20262a');}
-if(car.condition<85){const n=Math.floor((100-car.condition)/8);for(let i=0;i<n;i++){const x=-1.85+(i*31%100)/100*3.7,y=.923,z=.42+(i*17%27)/100;const p=P(x,y,z);ell(p[0],p[1],5+i%4,2+i%3,car.condition<40?'#87543c':'#a08a6d');if(i%3===0)line([p,[p[0]+12,p[1]-4]],'#2a2926',2);}}
-label('GAL-001 / KATSURO S16',30,36,23);label(car.condition<30?'РАЗБОРКА':car.condition<80?'ТРЕБУЕТ РЕМОНТА':'ВОССТАНОВЛЕН',30,62,15,car.condition<30?'#ee9670':'#f4ae54');label('TEST GARAGE',742,510,17,'#9aa8ae');
+const $=id=>document.getElementById(id);
+const showError=msg=>{const el=$('bootError');el.classList.add('visible');el.textContent='Ошибка: '+msg;};
+window.addEventListener('error',e=>showError(e.message||'Ошибка загрузки скрипта'));
+window.addEventListener('unhandledrejection',e=>showError(String(e.reason||'Неизвестная ошибка')));
+const outfits=[{name:'Рабочая',color:0x526f70},{name:'Городская',color:0x9b593f},{name:'Тёмная',color:0x384653}];
+const START={x:248,y:560}, NPC={x:795,y:391}, MW=1120,MH=820;
+const initial=()=>({version:1,x:START.x,y:START.y,money:0,xp:0,quest:false,outfit:0});
+let state=initial(), sceneRef=null, game=null;
+try{const s=JSON.parse(localStorage.getItem('gal.player.v1')||'null');if(s&&s.version===1){state={...initial(),money:Number.isSafeInteger(s.money)&&s.money>=0?s.money:0,xp:Number.isSafeInteger(s.xp)&&s.xp>=0?s.xp:0,quest:s.quest===true,outfit:Number.isInteger(s.outfit)&&s.outfit>=0&&s.outfit<outfits.length?s.outfit:0,x:Number.isFinite(s.x)?Math.max(28,Math.min(MW-28,s.x)):START.x,y:Number.isFinite(s.y)?Math.max(38,Math.min(MH-28,s.y)):START.y};}}catch(e){}
+const save=()=>{try{localStorage.setItem('gal.player.v1',JSON.stringify(state));}catch(e){}};
+function sync(){
+ const lv=1+Math.floor(state.xp/100);$('level').textContent='Уровень '+lv;$('xp').textContent=(state.xp%100)+' / 100 XP';$('xpBar').style.width=(state.xp%100)+'%';$('money').textContent=state.money.toLocaleString('ru-RU')+' ₽';$('avatarShirt').setAttribute('fill','#'+outfits[state.outfit].color.toString(16).padStart(6,'0'));
+ $('questIcon').textContent=state.quest?'✓':'!';$('questTitle').textContent=state.quest?'Глава 01 · Знакомство состоялось':'Глава 01 · С чего всё началось';$('questText').textContent=state.quest?'Первый квест выполнен. Продолжение истории впереди.':'Найди старушку в жилом квартале.';
+ document.querySelectorAll('[data-outfit]').forEach(b=>b.classList.toggle('active',+b.dataset.outfit===state.outfit));
 }
-function sprite(x,y,a,scale,view){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(scale,scale);const c=car.color;if(view==='top'){ell(0,3,27,17,'#15191b88');for(const xx of [-17,17])for(const yy of [-12,9])box(xx-6,yy,12,5,'#11161b',2);box(-26,-12,52,24,shade(c,.92),6);box(-10,-9,21,18,'#283e4a',5);box(-5,-9,10,18,shade(c,1.25),2);box(20,-10,5,7,'#e5e9d8',1);box(20,3,5,7,car.condition<20?'#282a2b':'#e5e9d8',1);box(-25,-9,4,5,'#ce3434',1);box(-25,4,4,5,'#ce3434',1);if(car.tune>=2)box(-27,-15,4,30,'#171d20',1);dirt(-24,-8,44,16);}else{ell(0,11,45,9,'#171b1e44');poly([[-44,5],[-44,-10],[-25,-15],[-10,-29],[15,-29],[31,-14],[44,-10],[46,5]],c,'#1b2024');poly([[-20,-15],[-8,-26],[12,-26],[26,-15]],'#324e5e');line([[-44,1],[44,1]],shade(c,.65),3);box(38,-9,7,5,'#e7e4c2');box(-44,-8,5,5,'#c83232');if(car.tune>=2)box(-47,-16,20,4,'#1b2024');dirt(-41,-10,80,10);wheel(-27,7,11,side?side.x*.08:0);wheel(28,7,11,side?side.x*.08:0);}ctx.restore();}
-let mode='garage', topRace=null, side=null, keys={}, pointers=new Map(), elapsed=0, started=false, finished=false, result='';
-const course={cx:480,cy:270,rx:327,ry:171};
-function terrain(x){return 404+39*Math.sin(x/135)+26*Math.sin(x/76)+21*Math.sin(x/239)-55*Math.exp(-Math.pow((x-650)/42,2))-42*Math.exp(-Math.pow((x-1560)/36,2));}
-function reset(){keys={};pointers.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('pressed'));elapsed=0;started=false;finished=false;result='';topRace={x:480,y:441,a:Math.PI,v:0,progress:0,last:Math.PI/2,nitro:100,damageClock:0};side={x:100,y:terrain(100)-18,v:0,vy:0,a:0,ground:true,nitro:100,damageClock:0};$('result').textContent='Нажми «Газ», чтобы начать.';}
-function change(m){mode=m;reset();document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m));});$('garagePanel').hidden=m!=='garage';$('racePanel').hidden=m==='garage';$('sceneName').textContent=m==='garage'?'ГАРАЖ / GAL-001':m==='top'?'НОЧНОЕ КОЛЬЦО / 1 КРУГ':'БЕЗДОРОЖЬЕ / 2,4 КМ';$('raceHint').textContent=m==='top'?'Стрелки / WASD: руление, газ и тормоз; пробел — нитро. Объедь кольцо по направлению стрелок.':'Газ и тормоз — скорость, влево/вправо — наклон в воздухе. Пробел — нитро. Доберись до финиша.';sync();}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>change(b.dataset.mode));$('restart').onclick=()=>reset();$('back').onclick=()=>change('garage');
-const map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'boost'};
-addEventListener('keydown',e=>{const k=map[e.key]||map[e.key.toLowerCase()];if(k&&mode!=='garage'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();keys[k]=true;}});
-addEventListener('keyup',e=>{const k=map[e.key]||map[e.key.toLowerCase()];if(k)keys[k]=false;});
-for(const b of document.querySelectorAll('[data-key]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.key);b.classList.add('pressed');});const end=e=>{pointers.delete(e.pointerId);if(![...pointers.values()].includes(b.dataset.key))b.classList.remove('pressed');};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);}
-function held(k){return !!keys[k]||[...pointers.values()].includes(k);}
-function release(){keys={};pointers.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('pressed'));}
-addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
-function damage(n){car.condition=clamp(car.condition-n,0,100);save();}
-function finish(t){finished=true;result=t;$('result').textContent=t;sync();}
-function topUpdate(dt){const p=topRace,rad=Math.hypot((p.x-course.cx)/course.rx,(p.y-course.cy)/course.ry),road=Math.abs(rad-1)<.25;
-if(held('gas'))p.v+=dt*(100+power()*.55);else p.v-=dt*45;if(held('brake'))p.v-=dt*230;
-const boost=held('boost')&&car.tune>0&&p.nitro>0&&p.v>0;if(boost){p.v+=160*dt;p.nitro=Math.max(0,p.nitro-28*dt);}
-p.v=clamp(p.v,0,(limit()*1.85)*(road?1:.45)+(boost?75:0));p.a+=(Number(held('right'))-Number(held('left')))*2.65*dt*clamp(p.v/50,0,1);p.x+=Math.cos(p.a)*p.v*dt;p.y+=Math.sin(p.a)*p.v*dt;
-if(p.x<24||p.x>W-24||p.y<24||p.y>H-24){p.x=clamp(p.x,24,W-24);p.y=clamp(p.y,24,H-24);if(p.v>80)damage(2);p.v*=.45;}
-if(!road&&p.v>85){p.damageClock+=dt;if(p.damageClock>1.3){damage(1);p.damageClock=0;}}
-const angle=Math.atan2((p.y-course.cy)/course.ry,(p.x-course.cx)/course.rx);let diff=angle-p.last;if(diff>Math.PI)diff-=Math.PI*2;if(diff< -Math.PI)diff+=Math.PI*2;p.last=angle;if(road)p.progress=clamp(p.progress+diff,0,Math.PI*2);
-if(p.progress>=Math.PI*2-.035)finish('Финиш! '+elapsed.toFixed(1)+' сек. · состояние '+Math.round(car.condition)+'%');}
-function topDraw(){ctx.fillStyle='#283b32';ctx.fillRect(0,0,W,H);ell(480,270,391,233,'#53575a');ell(480,270,275,111,'#233930');ctx.strokeStyle='#c9a35d';ctx.lineWidth=2;ctx.setLineDash([17,15]);ctx.beginPath();ctx.ellipse(480,270,327,171,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);for(let i=0;i<7;i++)for(let j=0;j<2;j++)box(474+j*8,413+i*8,8,8,(i+j)%2?'#191c1f':'#e4e6df');for(let i=0;i<11;i++){const x=324+(i*83%300),y=224+(i*31%90);ell(x,y,9,10,'#48624b');}
-for(let i=0;i<24;i++){let a=i*Math.PI/12;const x=480+405*Math.cos(a),y=270+239*Math.sin(a);ell(x,y,3,3,'#f5d89d');}
-label('← START / FINISH',340,510,15);label('NIGHT CIRCUIT',390,278,24,'#7a9580');sprite(topRace.x,topRace.y,topRace.a,1.05,'top');}
-function sideUpdate(dt){const p=side;const slope=(terrain(p.x+8)-terrain(p.x-8))/16, target=Math.atan(slope);if(held('gas'))p.v+=dt*(95+power()*.6);else p.v-=dt*38;if(held('brake'))p.v-=dt*185;const boost=held('boost')&&car.tune>0&&p.nitro>0&&p.v>0;if(boost){p.v+=dt*145;p.nitro=Math.max(0,p.nitro-28*dt);}if(p.ground)p.v-=slope*dt*60;p.v=clamp(p.v,0,limit()*1.55+(boost?60:0));p.x+=p.v*dt;const gy=terrain(p.x)-18;
-if(p.ground){const predicted=p.y+slope*p.v*dt+240*dt*dt;if(gy>predicted+.10&&p.v>100){p.ground=false;p.vy=slope*p.v;}else{p.y=gy;p.a+=(target-p.a)*Math.min(1,dt*9);}}
-if(!p.ground){p.vy+=480*dt;p.y+=p.vy*dt;p.a+=(Number(held('right'))-Number(held('left')))*dt*2.7;if(p.y>=gy&&p.vy>=0){const impact=Math.abs(p.a-target);if(impact>1.1){damage(8);p.v*=.45;}p.y=gy;p.vy=0;p.a=target;p.ground=true;}}
-if(p.x>=2500)finish('Финиш! '+elapsed.toFixed(1)+' сек. · состояние '+Math.round(car.condition)+'%');}
-function sideDraw(){let p=side,cam=Math.max(0,p.x-260);ctx.fillStyle=gradient(0,H,'#263b53','#c38e65');ctx.fillRect(0,0,W,H);ell(780,100,38,38,'#f7ca88');for(let i=0;i<3;i++){const pts=[[0,H]];for(let x=0;x<=W;x+=30)pts.push([x,252+i*43+30*Math.sin((x+cam*(.12+i*.07))/120+i)+23*Math.sin((x+cam*.1)/57)]);pts.push([W,H]);poly(pts,['#4a5363','#5c6262','#67665c'][i]);}const pts=[[0,H]];for(let x=0;x<=W+10;x+=8)pts.push([x,terrain(x+cam)]);pts.push([W,H]);poly(pts,'#4e4b37');const edge=[];for(let x=0;x<=W+10;x+=8)edge.push([x,terrain(x+cam)]);line(edge,'#b8a370',8);for(let x=Math.floor(cam/100)*100;x<cam+W;x+=100){const sx=x-cam,y=terrain(x);line([[sx,y+17],[sx+8,y+28]],'#746447',3);}
-let fx=2500-cam;if(fx>-30&&fx<W+30){line([[fx,terrain(2500)],[fx,terrain(2500)-120]],'#eef0eb',4);for(let i=0;i<4;i++)for(let j=0;j<4;j++)box(fx+j*10,terrain(2500)-120+i*10,10,10,(i+j)%2?'#222':'#fff');}sprite(p.x-cam,p.y,p.a,1.15,'side');label('HIGHLAND / TRAIL 01',25,38,22);}
-let last=performance.now();
-function frame(now){const dt=Math.min(.034,Math.max(0,(now-last)/1000));last=now;if(mode==='garage'){garageDraw();$('hud').textContent='Состояние: '+Math.round(car.condition)+'%';}else{if(!finished&&held('gas')){if(!started)$('result').textContent='Заезд начался';started=true;}if(started&&!finished){elapsed+=dt;if(mode==='top')topUpdate(dt);else sideUpdate(dt);}if(mode==='top')topDraw();else sideDraw();const p=mode==='top'?topRace:side;const progress=mode==='top'?p.progress/(Math.PI*2):clamp((p.x-100)/2400,0,1);$('hud').textContent=Math.round(progress*100)+'% · '+Math.round(p.v/(mode==='top'?1.85:1.55))+' км/ч · '+elapsed.toFixed(1)+' с';box(20,62,190,8,'#171c22',4);box(20,62,190*progress,8,'#f4ae54',4);label('NITRO '+(car.tune?Math.round(p.nitro)+'%':'LOCKED (Stage 1)'),20,90,13);label('Состояние '+Math.round(car.condition)+'%',20,110,13);if(held('boost')&&!car.tune&&!finished)$('result').textContent='Нитро открывается на Stage 1.';}requestAnimationFrame(frame);}
-change('garage');requestAnimationFrame(frame);
+const open=id=>{clearMove();const d=$(id);if(!d.open)d.showModal();};
+const close=id=>$(id).close();
+let dirs=new Map(), keyboard=new Set(), target=null;
+function clearMove(){dirs.clear();keyboard.clear();target=null;document.querySelectorAll('[data-dir]').forEach(b=>b.classList.remove('pressed'));}
+const keyMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+function modalOpen(){return !!document.querySelector('dialog[open]');}
+window.addEventListener('keydown',e=>{const k=keyMap[e.key]||keyMap[e.key.toLowerCase()];if(k&&!modalOpen()){e.preventDefault();keyboard.add(k);target=null;}if(e.key==='Enter'&&!modalOpen()&&!$('interact').disabled&&document.activeElement.tagName!=='BUTTON')$('interact').click();});
+window.addEventListener('keyup',e=>{const k=keyMap[e.key]||keyMap[e.key.toLowerCase()];if(k)keyboard.delete(k);});
+window.addEventListener('blur',()=>{clearMove();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMove();save();}});window.addEventListener('pagehide',save);
+for(const b of document.querySelectorAll('[data-dir]')){
+ b.addEventListener('pointerdown',e=>{e.preventDefault();target=null;try{b.setPointerCapture(e.pointerId)}catch(_){}dirs.set(e.pointerId,b.dataset.dir);b.classList.add('pressed');});
+ const end=e=>{dirs.delete(e.pointerId);if(![...dirs.values()].includes(b.dataset.dir))b.classList.remove('pressed');};
+ for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,end);
+}
+for(let i=0;i<outfits.length;i++){const o=outfits[i],b=document.createElement('button');b.dataset.outfit=i;b.textContent=o.name;b.style.borderBottom='4px solid #'+o.color.toString(16).padStart(6,'0');b.onclick=()=>{state.outfit=i;save();sync()};$('outfits').append(b);}
+$('profile').onclick=()=>open('profileDialog');$('profileClose').onclick=()=>close('profileDialog');
+$('mapButton').onclick=()=>{$('mapPlayer').setAttribute('cx',String(state.x/MW*330));$('mapPlayer').setAttribute('cy',String(state.y/MH*230));open('mapDialog');};$('mapClose').onclick=()=>close('mapDialog');
+$('resetProgress').onclick=()=>{if(!confirm('Сбросить персонажа и первый квест? Тестовый гараж не изменится.'))return;state=initial();clearMove();save();sync();if(sceneRef){sceneRef.player.setPosition(state.x,state.y);sceneRef.cameras.main.centerOn(state.x,state.y);}close('profileDialog');};
+let storyStep=0;
+$('interact').onclick=()=>{if(Math.hypot(state.x-NPC.x,state.y-NPC.y)>62)return;storyStep=0;$('reward').hidden=true;$('storyText').textContent=state.quest?'Ну, молодой человек, увидимся ещё. На этой улице много интересного.':'Ох, молодой человек! Ты с разборки? Мне как раз нужен кто-нибудь, кто разбирается в старых машинах…';$('storyNext').textContent=state.quest?'До встречи':'Что случилось?';open('storyDialog');};
+$('storyNext').onclick=()=>{if(state.quest){close('storyDialog');return;}if(storyStep===0){storyStep=1;$('storyText').textContent='Есть у меня одна история. Но об этом — немного позже. Хорошо, что ты меня нашёл.';$('reward').hidden=false;$('storyNext').textContent='Завершить знакомство';return;}state.quest=true;state.xp+=25;save();sync();close('storyDialog');};
+$('storyClose').onclick=()=>close('storyDialog');
+sync();
+function boot(){
+ if(game)return;
+ if(!window.Phaser){showError('Не удалось загрузить Phaser. Проверь интернет и обнови страницу.');$('loading').innerHTML='<div><strong>Движок не загрузился</strong>Проверь соединение и попробуй снова.<br><button onclick="location.reload()">Перезагрузить</button></div>';return;}
+ class City extends Phaser.Scene{
+  constructor(){super('City');this.solids=[];this.step=0;this.lastSave=0;}
+  create(){
+   sceneRef=this;const g=this.add.graphics();this.drawCity(g);
+   if(this.blocked(state.x,state.y)){state.x=START.x;state.y=START.y;}
+   this.player=this.add.container(state.x,state.y);this.playerArt=this.add.graphics();this.player.add(this.playerArt);
+   this.npc=this.add.container(NPC.x,NPC.y);this.npcArt=this.add.graphics();this.npc.add(this.npcArt);this.drawPerson(this.npcArt,0x765d84,true,0,1);this.npc.setDepth(NPC.y);
+   this.npcName=this.add.text(NPC.x,NPC.y-54,'Старушка',{fontFamily:'Arial',fontSize:'12px',fontStyle:'bold',color:'#ffffff',backgroundColor:'#303b32',padding:{x:5,y:3}}).setOrigin(.5).setDepth(4000);
+   this.marker=this.add.container(NPC.x,NPC.y-78);const mk=this.add.graphics();mk.fillStyle(0x34281a,.8).fillCircle(0,0,15);mk.fillStyle(0xffbf69).fillCircle(0,0,12);const tx=this.add.text(0,-1,'!',{fontFamily:'Arial',fontSize:'19px',fontStyle:'bold',color:'#34281a'}).setOrigin(.5);this.marker.add([mk,tx]);this.marker.setDepth(4000);this.tweens.add({targets:this.marker,y:NPC.y-86,duration:620,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+   this.cameras.main.setBounds(0,0,MW,MH).centerOn(state.x,state.y);this.cameras.main.startFollow(this.player,true,.12,.12);
+   this.input.on('pointerdown',p=>{if(modalOpen())return;const w=this.cameras.main.getWorldPoint(p.x,p.y);target={x:w.x,y:w.y};if(Math.hypot(w.x-NPC.x,w.y-NPC.y)<38){if(Math.hypot(state.x-NPC.x,state.y-NPC.y)<=62){target=null;$('interact').click()}else target={x:NPC.x,y:NPC.y+28};}});
+   this.drawPerson(this.playerArt,outfits[state.outfit].color,false,0,1);
+   $('loading').hidden=true;
+  }
+  rect(g,x,y,w,h,c){g.fillStyle(c).fillRect(x,y,w,h);}
+  poly(g,p,c){g.fillStyle(c).fillPoints(p.map(v=>({x:v[0],y:v[1]})),true);}
+  ellipse(g,x,y,w,h,c,a=1){g.fillStyle(c,a).fillEllipse(x,y,w,h);}
+  line(g,p,c,w=1){g.lineStyle(w,c,1);g.beginPath();p.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.strokePath();}
+  block(x,y,w,h){this.solids.push({x,y,w,h});}
+  building(g,x,y,w,h,wall,roof,name){
+   this.ellipse(g,x+w*.55,y+h+16,w+40,40,0x364437,.3);
+   this.rect(g,x,y+18,w,h,wall);this.poly(g,[[x+w,y+18],[x+w+16,y+5],[x+w+16,y+h+3],[x+w,y+h+18]],0x62584d);
+   this.poly(g,[[x-7,y+20],[x+w+7,y+20],[x+w+17,y-5],[x+5,y-5]],roof);
+   this.rect(g,x,y+18,w,5,0xd4b48a);
+   for(let i=0;i<Math.floor(w/64);i++){const xx=x+15+i*62;this.rect(g,xx,y+35,34,25,0x3b4e56);this.rect(g,xx+3,y+38,28,19,0x8eabb0);this.line(g,[[xx+17,y+38],[xx+17,y+57]],0x465b63,2);}
+   this.rect(g,x+w-45,y+h-24,28,42,0x51483e);this.rect(g,x+w-41,y+h-20,20,37,0x786952);this.rect(g,x+w-24,y+h,3,3,0xe5c68e);
+   this.rect(g,x+10,y+h+18,w-20,5,0xb7a58d);
+   const t=this.add.text(x+w/2,y+5,name,{fontFamily:'Arial',fontSize:'12px',fontStyle:'bold',color:'#ffefd4',backgroundColor:'#504c43',padding:{x:5,y:3}}).setOrigin(.5).setDepth(3);
+   this.block(x-4,y-6,w+22,h+29);
+  }
+  tree(g,x,y,s=1){this.ellipse(g,x+7*s,y+7*s,43*s,19*s,0x314433,.35);this.rect(g,x-4*s,y-17*s,8*s,28*s,0x6a553d);this.ellipse(g,x,y-23*s,47*s,44*s,0x3f6048);this.ellipse(g,x-8*s,y-32*s,33*s,30*s,0x63805a);this.ellipse(g,x+11*s,y-23*s,28*s,31*s,0x52744d);this.block(x-8*s,y-7*s,16*s,18*s);}
+  junkCar(g,x,y,c){this.ellipse(g,x+3,y+11,72,17,0x352f25,.33);for(const xx of [x-22,x+23])this.rect(g,xx-5,y+5,10,14,0x2d3030);this.rect(g,x-34,y-12,68,25,c);this.poly(g,[[x-17,y-12],[x-8,y-25],[x+14,y-25],[x+24,y-12]],0x59645f);this.rect(g,x-10,y-23,20,10,0x879391);this.rect(g,x+27,y-7,5,5,0x9a8d75);for(let i=0;i<5;i++)this.ellipse(g,x-29+i*12,y+((i*7)%13)-4,8,4,0x8c4f34);this.block(x-35,y-25,70,44);}
+  drawCity(g){
+   this.rect(g,0,0,MW,MH,0x7d9168);let seed=153;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+   for(let i=0;i<480;i++){const x=rand()*MW,y=rand()*MH;this.rect(g,x,y,2+rand()*5,2,rand()>.5?0x879b72:0x71865f);}
+   this.rect(g,0,421,MW,156,0xc3b89e);this.rect(g,0,438,MW,119,0x565c5c);this.rect(g,525,0,141,MH,0xc3b89e);this.rect(g,541,0,110,MH,0x565c5c);
+   for(let x=0;x<MW;x+=49){if(x<509||x>669)this.rect(g,x,496,25,3,0xd7cba8);}for(let y=0;y<MH;y+=46){if(y<420||y>575)this.rect(g,595,y,3,23,0xd7cba8);}
+   for(let x=0;x<MW;x+=29){if(x<520||x>665){this.line(g,[[x,423],[x,437]],0x9e967f);this.line(g,[[x,558],[x,575]],0x9e967f);}}
+   for(let i=0;i<6;i++)this.rect(g,536+i*20,410,11,27,0xd7d3bf);for(let i=0;i<6;i++)this.rect(g,536+i*20,559,11,23,0xd7d3bf);
+   this.rect(g,36,47,438,360,0xa48e6c);this.rect(g,48,59,414,336,0x998365);this.line(g,[[36,408],[36,47],[474,47],[474,408]],0x655b49,4);
+   for(let x=36;x<480;x+=26)this.rect(g,x,42,4,15,0x4f4a40);
+   for(let y=66;y<407;y+=27){this.rect(g,33,y,6,9,0x4e4b40);this.rect(g,471,y,6,9,0x4e4b40);}
+   this.building(g,68,75,165,104,0xb1a08a,0x666b65,'РАЗБОРКА');
+   this.junkCar(g,105,242,0x9c5d47);this.junkCar(g,213,282,0x718382);this.junkCar(g,350,236,0xb09b69);this.junkCar(g,340,330,0x707a7b);this.junkCar(g,119,350,0xa0a5a0);
+   for(const [x,y] of [[420,115],[390,141],[432,166],[260,350]]){this.rect(g,x-12,y-11,24,20,0x705f48);this.ellipse(g,x,y,20,10,0x484742);this.ellipse(g,x,y,9,5,0x8e7960);this.block(x-12,y-12,24,23);}
+   this.rect(g,36,398,162,9,0x61594c);this.rect(g,290,398,184,9,0x61594c);this.block(32,43,9,362);this.block(470,43,8,362);this.block(32,43,446,9);this.block(32,398,166,9);this.block(290,398,188,9);
+   this.rect(g,205,396,76,7,0xd4b785);this.rect(g,198,381,9,28,0x564f45);this.rect(g,281,381,9,28,0x564f45);
+   this.building(g,700,70,167,119,0xd5b18a,0xa0644e,'ДОМ 01');this.building(g,925,65,136,112,0xbeb9a3,0x6c7878,'ДОМ 02');
+   this.rect(g,708,205,148,165,0xa9a082);this.rect(g,773,205,28,165,0xc8baa1);this.rect(g,708,350,148,20,0xc8baa1);
+   this.rect(g,878,225,172,140,0x91a27a);this.line(g,[[875,365],[1054,365],[1054,221]],0xc3b395,3);
+   this.tree(g,920,266,1);this.tree(g,1000,321,.8);this.tree(g,1078,397,.85);this.tree(g,696,383,.75);
+   this.rect(g,814,373,53,8,0x76593e);this.rect(g,817,380,5,8,0x4c4940);this.rect(g,858,380,5,8,0x4c4940);this.block(814,369,53,21);
+   this.building(g,67,651,190,103,0xb4a58c,0x616d70,'ГАРАЖИ');this.building(g,752,651,204,107,0xc0ad8e,0x657675,'СТО');this.rect(g,760,716,82,42,0x404a4e);for(let y=718;y<756;y+=7)this.line(g,[[762,y],[840,y]],0x697778,2);
+   for(const [x,y,s] of [[21,624,1],[351,680,1],[425,761,1],[1015,691,1.15],[1080,745,.8],[705,725,.75],[504,176,.85],[490,340,.8],[309,35,.6]])this.tree(g,x,y,s);
+   for(const [x,y] of [[180,420],[430,420],[690,420],[930,420],[310,578],[713,580],[1040,580]]){this.rect(g,x-2,y-29,4,29,0x454c45);this.rect(g,x-2,y-31,13,4,0x444b43);this.rect(g,x+7,y-28,4,5,0xf5dfaa);}
+   this.add.text(42,610,'СТАРЫЙ РАЙОН',{fontFamily:'Arial',fontSize:'14px',fontStyle:'bold',color:'#4c6048'}).setDepth(1);
+  }
+  blocked(x,y){if(x<13||x>MW-13||y<20||y>MH-13)return true;return this.solids.some(b=>x+8>b.x&&x-8<b.x+b.w&&y+4>b.y&&y-6<b.y+b.h);}
+  drawPerson(g,shirt,old,walk,face){
+   g.clear();this.ellipse(g,0,1,29,12,0x203128,.36);
+   const leg=Math.sin(walk)*3;
+   this.line(g,[[-5,-13],[-6+leg,-3]],old?0x55474e:0x37484e,6);this.line(g,[[5,-13],[6-leg,-3]],old?0x55474e:0x37484e,6);
+   this.ellipse(g,-6+leg,-1,9,5,0x2e3435);this.ellipse(g,6-leg,-1,9,5,0x2e3435);
+   this.ellipse(g,0,-23,25,27,shirt);this.line(g,[[-9,-26],[-12-face*1,-16+leg]],shirt,6);this.line(g,[[9,-26],[12+face*1,-16-leg]],shirt,6);this.ellipse(g,-12-face,-15+leg,6,6,0xd6a77c);this.ellipse(g,12+face,-15-leg,6,6,0xd6a77c);
+   this.ellipse(g,0,-39,23,25,0xd8a87d);this.ellipse(g,-1,-45,24,15,old?0xe1dfd5:0x51433b);
+   if(old){this.ellipse(g,0,-51,14,10,0xd9d8d1);this.line(g,[[11,-16],[16,-1]],0x715b47,2);}else{this.ellipse(g,-5,-47,15,10,0x413731);}
+   this.ellipse(g,-4+face*2,-39,2.6,3,0x39362f);this.ellipse(g,4+face*2,-39,2.6,3,0x39362f);this.line(g,[[-3+face,-33],[3+face,-33]],0xb57e62,1);
+  }
+  update(_time,delta){
+   if(!this.player)return;const dt=Math.min(.05,delta/1000);let dx=0,dy=0;
+   if(!modalOpen()){const active=new Set([...keyboard,...dirs.values()]);dx=Number(active.has('right'))-Number(active.has('left'));dy=Number(active.has('down'))-Number(active.has('up'));if(!dx&&!dy&&target){const tx=target.x-state.x,ty=target.y-state.y,d=Math.hypot(tx,ty);if(d>4){dx=tx/d;dy=ty/d;}else target=null;}if(dx||dy){const n=Math.hypot(dx,dy),v=142;const nx=state.x+dx/n*v*dt,ny=state.y+dy/n*v*dt;let moved=false;if(!this.blocked(nx,state.y)){state.x=nx;moved=true;}if(!this.blocked(state.x,ny)){state.y=ny;moved=true;}if(!moved)target=null;this.step+=dt*13;if(dx)this.face=dx>0?1:-1;}}
+   this.player.setPosition(state.x,state.y).setDepth(state.y+1);this.drawPerson(this.playerArt,outfits[state.outfit].color,false,(dx||dy)?this.step:0,this.face||1);
+   const d=Math.hypot(state.x-NPC.x,state.y-NPC.y);$('distance').textContent=state.quest?'Квест выполнен':d<62?'Ты у цели':'До цели: '+Math.ceil(d/4)+' м';$('interact').disabled=d>62;$('interact').textContent=d<=62?'Поговорить':state.quest?'Найти старушку':'Найти старушку';$('actionHint').textContent=d<=62?'Можно начать диалог.':'Коснись дороги или используй стрелки.';this.marker.setVisible(!state.quest);
+   this.lastSave+=dt;if(this.lastSave>2){this.lastSave=0;save();}
+  }
+ }
+ game=new Phaser.Game({type:Phaser.AUTO,parent:'game',width:480,height:510,backgroundColor:'#7d9168',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},input:{activePointers:3},scene:[City]});
+}
+const sources=['https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js','https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js'];
+function load(i){if(window.Phaser){boot();return;}if(i>=sources.length){boot();return;}const s=document.createElement('script');s.src=sources[i];s.onload=()=>window.Phaser?boot():load(i+1);s.onerror=()=>{s.remove();load(i+1);};document.head.appendChild(s);}
+load(0);
 })();
 </script></body></html>
