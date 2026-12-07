@@ -13,7 +13,13 @@ const entries=[
  ...cars.flatMap(id=>['top','side','garage'].map(view=>({key:'car-'+id+'-'+view,path:ROOT+'vehicles/'+id+'/'+view+'.png'}))),
  ...['wreck','rough','repaired','restored'].flatMap(id=>['top','side-left','side-right','garage'].map(view=>({key:'wreck-'+id+'-'+view,path:ROOT+'vehicles/wreck-001/'+id+'/'+view+'.png'})))
 ];
-const expected=new Set(entries.map(e=>e.path));expected.add(ROOT+'manifest.json');
+const cityEntries=[
+ ...['straight-ew','straight-ns','curve-ne','curve-nw','tee-s','tee-n','tee-w','tee-e','cross','dead-end','access','parking','service-pad','dirt','gravel','sidewalk','curb','crosswalk','median','driveway','fence-road'].map(id=>({key:'road-'+id,path:ROOT+'city/roads/'+id+'.png'})),
+ ...['scrapyard-gate','guardhouse','garage-row','repair-shop','gas-station','car-market','apartment','kiosk','dealership','warehouse'].map(id=>({key:'city-'+id,path:ROOT+'city/buildings/'+id+'.png'})),
+ ...['asphalt','paving','gravel','dirt'].map(id=>({key:'surface-'+id,path:ROOT+'city/surfaces/'+id+'.png'}))
+];
+const allEntries=[...entries,...cityEntries],required=new Set(entries.map(e=>e.path));required.add(ROOT+'manifest.json');
+const expected=new Set(allEntries.map(e=>e.path));expected.add(ROOT+'manifest.json');
 const png=b=>b.length>=24&&b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71&&b[4]===13&&b[5]===10&&b[6]===26&&b[7]===10;
 function fail(msg){throw Error(msg)}
 let current=null;
@@ -42,7 +48,7 @@ async function unpack(blob){
   if(p+46+nameLen+extra+comment>cd+cdsize)fail('Повреждён путь ZIP.');
   const name=decoder.decode(b.subarray(p+46,p+46+nameLen));p+=46+nameLen+extra+comment;
   if(!expected.has(name))continue;
-  if(result.has(name)||(flags&1)||![0,8].includes(method)||size>4*1024*1024||(total+=size)>20*1024*1024)fail('Неподдерживаемый файл в архиве: '+name);
+  if(result.has(name)||(flags&1)||![0,8].includes(method)||size>4*1024*1024||(total+=size)>24*1024*1024)fail('Неподдерживаемый файл в архиве: '+name);
   if(local+30>cd||u32(local)!==0x04034b50)fail('Повреждён заголовок файла.');
   const start=local+30+u16(local+26)+u16(local+28);
   if(start+compressed>cd)fail('Повреждён файл ZIP.');
@@ -51,11 +57,11 @@ async function unpack(blob){
   if(name.endsWith('.png')&&!png(data))fail('Некорректная PNG: '+name);
   result.set(name,data);
  }
- for(const name of expected)if(!result.has(name))fail('В архиве отсутствует '+name+'. Выбери GrandAutoLife-runtime-assets.zip.');
+ for(const name of required)if(!result.has(name))fail('В архиве отсутствует '+name+'. Выбери GrandAutoLife-runtime-assets.zip.');
  const manifest=JSON.parse(decoder.decode(result.get(ROOT+'manifest.json')));
  if(manifest.schemaVersion!==1||manifest.characters?.player?.frameWidth!==128||manifest.characters?.player?.frameHeight!==160)fail('Неподдерживаемая версия каталога.');
- const urls=new Map();for(const e of entries)urls.set(e.path,URL.createObjectURL(new Blob([result.get(e.path)],{type:'image/png'})));
- return {urls,manifest,source:'archive',count:entries.length};
+ const urls=new Map();for(const e of allEntries)if(result.has(e.path))urls.set(e.path,URL.createObjectURL(new Blob([result.get(e.path)],{type:'image/png'})));
+ return {urls,manifest,source:'archive',count:urls.size};
 }
 let diagnostics=[];
 async function fetchFile(path,ms=20000){
@@ -65,14 +71,19 @@ async function fetchFile(path,ms=20000){
 async function discover(){
  if(current)return current;
  diagnostics=[];
- const rev='97fcbb569a3ecf3fd86827e6c70edce8a9c37edf';
- for(const [source,path] of [['repository-zip','./'+ARCHIVE+'?rev='+rev],['github-raw','https://raw.githubusercontent.com/FluffyKingRus/GrandAutoLife/main/'+ARCHIVE+'?rev='+rev]]){
+ const raw='https://raw.githubusercontent.com/FluffyKingRus/GrandAutoLife/main/';
+ const upgraded='GrandAutoLife-city-assets.zip';
+ const urls=[['city-zip','./'+upgraded+'?v=008'],['city-github',raw+upgraded+'?v=008']];
+ for(const [source,path] of urls){try{const blob=await fetchFile(path);const p=await unpack(blob);if(p.count<=entries.length)throw Error('Не содержит новый город');p.source=source;current=p;persist(blob).catch(()=>{});return p;}catch(e){diagnostics.push(source+': '+e.message);}}
+ let cached=null;
+ try{const blob=await stored();if(blob){cached=await unpack(blob);cached.source='cache';if(cached.count>entries.length)return current=cached;}}catch(e){diagnostics.push('cache: '+e.message);}
+ if(cached)return current=cached;
+ for(const [source,path] of [['repository-zip','./'+ARCHIVE+'?v=008'],['github-raw',raw+ARCHIVE+'?v=008']]){
   try{const blob=await fetchFile(path);const pack=await unpack(blob);pack.source=source;current=pack;persist(blob).catch(()=>{});return current;}catch(e){diagnostics.push(source+': '+e.message);}
  }
- try{const blob=await stored();if(blob){const pack=await unpack(blob);pack.source='cache';return current=pack;}}catch(e){diagnostics.push('cache: '+e.message);}
- try{const b=await fetchFile('./'+ROOT+'manifest.json',5000),m=JSON.parse(await b.text());if(m.schemaVersion===1){const urls=new Map(entries.map(e=>[e.path,'./'+e.path]));return current={urls,manifest:m,source:'repository',count:entries.length};}}catch(e){diagnostics.push('manifest: '+e.message);}
+ try{const b=await fetchFile('./'+ROOT+'manifest.json',5000),m=JSON.parse(await b.text());if(m.schemaVersion===1){const chosen=m.cityPackVersion?allEntries:entries;const urls=new Map(chosen.map(e=>[e.path,'./'+e.path]));return current={urls,manifest:m,source:'repository',count:urls.size};}}catch(e){diagnostics.push('manifest: '+e.message);}
  return null;
 }
 async function importPack(blob){const pack=await unpack(blob);let saved=false;try{await persist(blob);saved=true;}catch(e){}dispose();current=pack;return {pack,saved};}
-window.GALAssets={entries,discover,importPack,unpack,get current(){return current;},get diagnostics(){return diagnostics.slice();},url(key){const e=entries.find(x=>x.key===key);return e&&current?.urls.get(e.path);}};
+window.GALAssets={entries:allEntries,discover,importPack,unpack,get current(){return current;},get diagnostics(){return diagnostics.slice();},url(key){const e=allEntries.find(x=>x.key===key);return e&&current?.urls.get(e.path);}};
 })();
