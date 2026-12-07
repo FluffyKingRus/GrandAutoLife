@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mergeGeometries} from '../world3d/vendor/three/examples/jsm/utils/BufferGeometryUtils.js';
 import {REF,layout,world,project,onRoad,inside,buildPads} from './layout.mjs';
 const $=id=>document.getElementById(id),root=$('viewport'),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.setClearColor(0x82bdcf);renderer.outputColorSpace=T.SRGBColorSpace;root.appendChild(renderer.domElement);

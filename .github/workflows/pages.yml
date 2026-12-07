@@ -44,13 +44,17 @@ jobs:
             node --check assets/engine015/scene.mjs
             node assets/engine015/browser-test.mjs
           fi
+          node --check assets/engine016/scene.mjs
+          node assets/engine016/test.mjs
+          node assets/engine016/browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: builds-014-015-browser-qa
+          name: builds-014-016-browser-qa
           path: |
             qa-014/
             qa-015/
+            qa-016/
           if-no-files-found: ignore
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
