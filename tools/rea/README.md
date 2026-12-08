@@ -10,6 +10,3 @@ npx -y rea-agents@7.0.0 setup --client codex
 ```
 Review and approve the setup plan, restart Codex, and verify with `npx -y rea-agents@7.0.0 doctor --client codex --json`.
 No automatic third-party file analysis, dynamic execution, or game publishing is configured.
-
-## ElevenLabs
-Official hosted connector: https://elevenlabs.io/mcp . Connect via ChatGPT plugin directory and OAuth, or use https://api.elevenlabs.io/v1/mcp-creative in a compatible remote MCP client. Do not commit credentials. Generate original audio only after account connection and cost/license review; record provenance and license of assets before game integration.
