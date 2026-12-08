@@ -45,10 +45,10 @@ def share_id(link):
     if "?" in p.fragment:
         query += urllib.parse.parse_qsl(p.fragment.split("?", 1)[1], keep_blank_values=True)
     values = [v for k, v in query if k.lower().replace("_", "").replace("-", "") == "shareid"]
-    if p.scheme == "https" and known_host and public_route and not p.username and not p.password and p.port in (None, 443):
+    if p.scheme == "https" and known_host and not p.username and not p.password and p.port in (None, 443):
         if len(values) == 1:
             val = values[0]
-        elif not values:
+        elif not values and public_route:
             for prefix in ("/public/build-automation/", "/share/"):
                 if p.path.startswith(prefix):
                     tail = p.path[len(prefix):].strip("/")

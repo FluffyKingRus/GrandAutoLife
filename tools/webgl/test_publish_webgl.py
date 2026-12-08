@@ -63,6 +63,12 @@ class PublishTests(unittest.TestCase):
         for link in ["https://example.com/public/build-automation/share?shareId=abc123", "..", "/abc123"]:
             with self.assertRaises(ValueError):
                 share_id(link)
+    def test_share_query_on_alternate_unity_route(self):
+        self.assertEqual(share_id("https://cloud.unity.com/alternate/route?shareId=abc123456"), "abc123456")
+        with self.assertRaises(ValueError):
+            share_id("https://example.com/alternate/route?shareId=abc123456")
+        with self.assertRaises(ValueError):
+            share_id("https://cloud.unity.com/alternate/route")
     def test_share_metadata(self):
         self.assertEqual(share_id("https://cloud.unity.com/public/build-automation/share?shareId=abc123456"),"abc123456")
         self.assertEqual(primary_zip({"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://storage.googleapis.com/example"}]}]}}),"https://storage.googleapis.com/example")
