@@ -22,3 +22,5 @@ API share metadata: https://docs.unity.com/en-us/oas-build-automation-client/2.0
 2026-12-08: ручной запуск #4 снова остановился на парсере до HTTP. Расширена обработка параметров, экранирование ID в API и добавлена диагностика только фиксированных категорий без раскрытия ссылки. Для проверки уже сохранённого секрета запущена целевая публикация коммитом с маркером; Unity не компилируется повторно.
 
 Диагностика запуска 47981968619: HTTPS и доверенный домен Unity, один параметр shareId, но маршрут отличается от прежнего публичного префикса. Принимаем явный shareId на доверенном домене независимо от пути; URL пользователя не открывается, запрос направляется исключительно на фиксированный Unity API. Без явного shareId прежнее ограничение путей сохранено.
+
+2026-12-08, run 47982069593: share ID parsed, Unity metadata returned a primary artifact, URL validation failed before download. Normalize relative and legacy HTTP URLs from trusted hosts to HTTPS before any network request; preserve query signature, handle JSON 303, reject untrusted hosts and credentials. Mocked download + extraction regression test. Actual artifact retrieval still requires CI verification.

@@ -15,18 +15,30 @@ API = "https://build-automation.services.api.unity.com"
 MAX = 900 * 1024**2
 HOSTS = ("unity.com", "unity3d.com", "googleapis.com", "googleusercontent.com", "amazonaws.com", "blob.core.windows.net", "unitycloud.com", "cloudfront.net")
 
-def safe_url(url):
-    p = urllib.parse.urlsplit(url)
-    if p.scheme != "https" or p.username or p.password or p.port not in (None, 443) or not p.hostname:
-        raise ValueError("Expected HTTPS artifact URL")
-    if not any(p.hostname == h or p.hostname.endswith("." + h) for h in HOSTS):
-        raise ValueError("Unrecognized Unity artifact storage host")
-    return url
+def safe_url(url, base=API):
+    # Normalize before any request. Never send an HTTP request or accept credentials.
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("Artifact URL is empty or not a string")
+    value = url.strip()
+    if any(ord(c) < 32 or ord(c) == 127 for c in value) or "\\" in value:
+        raise ValueError("Artifact URL contains invalid characters")
+    p = urllib.parse.urlsplit(urllib.parse.urljoin(base, value))
+    trusted = bool(p.hostname and any(p.hostname == h or p.hostname.endswith("." + h) for h in HOSTS))
+    if p.scheme not in ("http", "https") or p.username is not None or p.password is not None or p.port not in (None, 443) or not trusted:
+        print("Artifact URL diagnostics:", json.dumps({
+            "scheme": p.scheme if p.scheme in ("http", "https") else "other",
+            "trusted_host": trusted,
+            "has_credentials": p.username is not None or p.password is not None,
+            "standard_port": p.port in (None, 443)
+        }))
+        raise ValueError("Artifact URL rejected; expected trusted HTTPS storage")
+    if p.scheme == "http":
+        print("Unity returned a legacy HTTP URL; upgrading to HTTPS before request.")
+    return urllib.parse.urlunsplit(p._replace(scheme="https", fragment=""))
 
 class Redirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        safe_url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return super().redirect_request(req, fp, code, msg, headers, safe_url(newurl, req.full_url))
 
 def open_url(url):
     return urllib.request.build_opener(Redirect()).open(
@@ -97,7 +109,7 @@ def download_share(link, dest):
     print("Share ID parsed; requesting Unity metadata (ID hidden).")
     with open_url(endpoint) as response:
         info = json.load(response)
-    url = urllib.parse.urljoin(API, primary_zip(info))
+    url = safe_url(primary_zip(info), endpoint)
     print("Primary artifact located; downloading ZIP.")
     # Unity's 303 API may return a JSON signed URL rather than a Location header.
     for _ in range(3):
@@ -107,14 +119,14 @@ def download_share(link, dest):
             if error.code != 303:
                 raise
             with error:
-                url = urllib.parse.urljoin(API, json.load(error))
+                url = safe_url(json.load(error), url)
             continue
         with response:
             if response.headers.get_content_type() == "application/json":
                 value = json.load(response)
                 if not isinstance(value, str):
                     raise ValueError("Download endpoint did not return a signed URL")
-                url = urllib.parse.urljoin(API, value)
+                url = safe_url(value, url)
                 continue
             with dest.open("wb") as out:
                 size = 0
@@ -224,3 +236,6 @@ if __name__ == "__main__":
         raise SystemExit("Unity download HTTP " + str(e.code) + "; check share link or use ZIP fallback") from None
     except urllib.error.URLError:
         raise SystemExit("Unity download network error; use ZIP fallback") from None
+    except (ValueError, TypeError, KeyError, zipfile.BadZipFile) as e:
+        # Avoid dumping response bodies or signed URLs in public logs.
+        raise SystemExit("Artifact preparation failed: " + type(e).__name__ + ". Check preceding stage messages; ZIP fallback is available.") from None

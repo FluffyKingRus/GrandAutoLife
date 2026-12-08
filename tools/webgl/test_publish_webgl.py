@@ -2,7 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 import zipfile
-from publish_webgl import prepare, share_id, primary_zip
+from publish_webgl import prepare, share_id, primary_zip, safe_url, download_share
+from unittest.mock import patch
+from io import BytesIO
+from email.message import Message
+import urllib.error
+import json
 
 class PublishTests(unittest.TestCase):
     def fixture(self, path, extra=None, missing=None):
@@ -69,6 +74,31 @@ class PublishTests(unittest.TestCase):
             share_id("https://example.com/alternate/route?shareId=abc123456")
         with self.assertRaises(ValueError):
             share_id("https://cloud.unity.com/alternate/route")
+    def test_artifact_urls(self):
+        self.assertEqual(safe_url("http://storage.googleapis.com/b/file.zip?signature=a%2Bb"), "https://storage.googleapis.com/b/file.zip?signature=a%2Bb")
+        self.assertEqual(safe_url("/v2/download/file"), "https://build-automation.services.api.unity.com/v2/download/file")
+        self.assertEqual(safe_url("//storage.googleapis.com/file.zip"), "https://storage.googleapis.com/file.zip")
+        for value in ["http://example.com/file", "ftp://storage.googleapis.com/file", "https://user@storage.googleapis.com/file", "https://storage.googleapis.com:80/file"]:
+            with self.assertRaises(ValueError):
+                safe_url(value)
+    def test_download_303_signed_url(self):
+        class Response(BytesIO):
+            def __init__(self, value, mime):
+                super().__init__(value)
+                self.headers = Message()
+                self.headers["Content-Type"] = mime
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.fixture(root / "source.zip")
+            meta = {"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"http://build-automation.services.api.unity.com/v2/download/fixture"}]}]}}
+            headers = Message()
+            redirect = urllib.error.HTTPError("https://build-automation.services.api.unity.com/v2/download/fixture",303,"See Other",headers,BytesIO(json.dumps("https://storage.googleapis.com/fixture.zip").encode()))
+            with patch("publish_webgl.open_url", side_effect=[Response(json.dumps(meta).encode(),"application/json"), redirect, Response((root / "source.zip").read_bytes(),"application/zip")]) as call:
+                download_share("abc123456", root / "download.zip")
+                self.assertEqual(call.call_args_list[1].args[0],"https://build-automation.services.api.unity.com/v2/download/fixture")
+                self.assertEqual(call.call_args_list[2].args[0],"https://storage.googleapis.com/fixture.zip")
+                prepare(root / "download.zip", root / "site")
+                self.assertTrue((root / "site/Build/game.wasm").is_file())
     def test_share_metadata(self):
         self.assertEqual(share_id("https://cloud.unity.com/public/build-automation/share?shareId=abc123456"),"abc123456")
         self.assertEqual(primary_zip({"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://storage.googleapis.com/example"}]}]}}),"https://storage.googleapis.com/example")
