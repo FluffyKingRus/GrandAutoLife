@@ -51,7 +51,7 @@ namespace GrandAutoLife.Editor
             PlayerSettings.productName = "GrandAutoLife";
             PlayerSettings.companyName = "GrandAutoLife";
             PlayerSettings.bundleVersion = "0.0.1";
-            PlayerSettings.defaultScreenOrientation = UIOrientation.Portrait;
+            // WebGL orientation follows the browser viewport; the runtime camera adapts to its aspect ratio.
             PlayerSettings.defaultWebScreenWidth = 540;
             PlayerSettings.defaultWebScreenHeight = 960;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;

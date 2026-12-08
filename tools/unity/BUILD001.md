@@ -13,3 +13,6 @@ Acceptance:
 7. Record build time and quota. Do not retry repeatedly without checking log.
 
 Official hook docs: https://docs.unity.com/en-us/build-automation/advanced-build-configuration/run-custom-scripts-during-the-build-process
+
+## Cloud build #1 diagnosis (2026-12-08)
+Cloud editor 6000.6.12f1 started with valid licensing; URP 17.6.0 resolved. Compilation failed at CloudBuild.cs:54 with CS0117 for PlayerSettings.defaultScreenOrientation. Removed the unsupported WebGL setting; runtime aspect-ratio handling remains unchanged. Start a new build from the latest main revision (not a replay of the failed revision). Editor compilation and actual WebGL rendering still require verification.
