@@ -63,7 +63,7 @@ jobs:
           set -euo pipefail
           if ! command -v xvfb-run >/dev/null; then sudo apt-get update && sudo apt-get install -y xvfb xauth; fi
           mkdir -p "$PWD/build/preview"
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 90 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 960x540 --script res://tests/render_preview.gd -- "$PWD/build/preview" 2>&1 | tee preview.log
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 --script res://tests/render_preview.gd -- "$PWD/build/preview" 2>&1 | tee preview.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' preview.log; then exit 1; fi
           grep -F GAL_RENDER_PREVIEW_OK preview.log
           test -s build/preview/01-overview.png
