@@ -1,0 +1,16 @@
+/UnityProject/[Ll]ibrary/
+/UnityProject/[Tt]emp/
+/UnityProject/[Oo]bj/
+/UnityProject/[Ll]ogs/
+/UnityProject/[Uu]ser[Ss]ettings/
+/UnityProject/[Bb]uild*/
+/UnityProject/.vs/
+/UnityProject/*.csproj
+/UnityProject/*.sln
+*.apk
+*.aab
+*.ulf
+*.lic
+*.keystore
+*.jks
+__pycache__/

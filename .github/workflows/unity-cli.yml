@@ -1,0 +1,65 @@
+name: Unity CLI
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unity-cli.yml'
+      - 'UnityProject/**'
+      - 'tools/unity/**'
+  workflow_dispatch:
+    inputs:
+      install_editor:
+        description: 'Download Unity Editor + Android/WebGL modules (no activation or build)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  cli-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UNITY_NO_CLOUD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install official Unity CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://unity.com/install.sh -o "$RUNNER_TEMP/unity-install.sh"
+          bash "$RUNNER_TEMP/unity-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Verify CLI and project scaffold
+        run: |
+          unity --version
+          unity --help
+          unity install --help
+          unity projects create --help
+          unity pipeline --help
+          python3 tools/unity/check_project.py
+  editor-download:
+    if: github.event_name == 'workflow_dispatch' && inputs.install_editor
+    needs: cli-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      UNITY_NO_CLOUD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install official Unity CLI
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://unity.com/install.sh -o "$RUNNER_TEMP/unity-install.sh"
+          bash "$RUNNER_TEMP/unity-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Download pinned editor and modules
+        run: |
+          set -euo pipefail
+          version="$(awk '/^m_EditorVersion:/{print $2}' UnityProject/ProjectSettings/ProjectVersion.txt)"
+          unity install "$version" -m android webgl --cm
+          unity editors -i
+          echo "Editor download only; license activation and builds are separate."
