@@ -49,13 +49,12 @@ namespace GrandAutoLife.Editor
             AssetDatabase.SaveAssets();
 
             PlayerSettings.productName = "GrandAutoLife";
-            PlayerSettings.companyName = "Risovalle Russo";
+            PlayerSettings.companyName = "GrandAutoLife";
             PlayerSettings.bundleVersion = "0.0.1";
             PlayerSettings.defaultScreenOrientation = UIOrientation.Portrait;
             PlayerSettings.defaultWebScreenWidth = 540;
             PlayerSettings.defaultWebScreenHeight = 960;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.memorySize = 128;
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
