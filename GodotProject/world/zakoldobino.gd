@@ -6,6 +6,7 @@ const Terrain = preload("res://world/coastal_terrain.gd")
 const Layout = preload("res://world/map_layout.gd")
 const Decor=preload("res://world/coastal_decor.gd")
 const Roadside=preload("res://world/roadside_props.gd")
+const Junkyard=preload("res://world/junkyard.gd")
 var camera: Camera3D
 var status: Label
 
@@ -47,6 +48,13 @@ func _ready() -> void:
 	if props.lamps<8 or props.fences<8 or props.poles<3 or props.signs<1:
 		push_error("Roadside placement incomplete")
 		return
+	var yard:=Junkyard.new()
+	yard.name="ZakoldobinoJunkyard"
+	add_child(yard)
+	yard.build(roads)
+	if yard.panels<20 or yard.containers!=2 or yard.workshop_count!=1 or yard.gate_width<5.0:
+		push_error("Junkyard level-one geometry incomplete")
+		return
 	var decor:=Decor.new()
 	decor.name="EnvironmentDetails"
 	add_child(decor)
@@ -73,9 +81,9 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_006_READY")
+	print("GAL_GODOT_BUILD_007_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 006\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 007\nFPS %d" % Engine.get_frames_per_second()
 

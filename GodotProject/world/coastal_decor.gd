@@ -93,7 +93,7 @@ func free_ground(p: Vector2,margin: float) -> bool:
 		var r: Vector2=lot["radii"]
 		var a: float=lot["rotation"]
 		var q: Vector2=(p-c).rotated(-a)/(r+Vector2.ONE*margin)
-		if q.length_squared()<1.0:
+		if pow(absf(q.x),3.1)+pow(absf(q.y),3.1)<1.12:
 			return false
 	for hill in plateaus:
 		if p.distance_to(Vector2(hill.x,hill.y))<hill.z+margin:
@@ -220,27 +220,26 @@ func rock_mesh() -> Mesh:
 
 func make_clouds() -> void:
 	cloud_group=Node3D.new()
-	cloud_group.name="Drifting clouds"
+	cloud_group.name="Drifting textured clouds"
 	add_child(cloud_group)
-	var m:=StandardMaterial3D.new()
-	m.albedo_color=Color("#f5f8fd")
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	var shape:=SphereMesh.new()
-	shape.radial_segments=16
-	shape.rings=9
-	for i in range(5):
+	var texture: Texture2D=preload("res://assets/textures/sky/cloud.svg")
+	var sizes: Array[float]=[33.0,41.0,29.0,46.0,35.0,38.0,27.0]
+	for i in range(7):
 		var cluster:=Node3D.new()
-		cluster.position=Vector3(-125.0+float(i)*60.0,25.0+float(i%2)*8.0,-96.0-float(i%3)*20.0)
+		cluster.position=Vector3(-157.0+float(i)*52.0,32.0+float(i%3)*10.0,-117.0-float(i%3)*27.0)
 		cloud_group.add_child(cluster)
 		cloud_origins.append(cluster.position)
-		for j in range(5):
-			var n:=MeshInstance3D.new()
-			n.mesh=shape
-			n.material_override=m
-			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.position=Vector3(float(j-2)*5.5,sin(j)*1.4,cos(float(j)*1.3)*1.4)
-			n.scale=Vector3(11.0,4.0+float(j%3),7.0)
-			cluster.add_child(n)
+		var sprite:=Sprite3D.new()
+		sprite.name="Soft cumulus"
+		sprite.texture=texture
+		sprite.pixel_size=sizes[i]/float(texture.get_width())
+		sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.shaded=false
+		sprite.double_sided=true
+		sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sprite.modulate=Color(1.0,1.0,1.0,0.94)
+		cluster.add_child(sprite)
+	print("GAL_CLOUDS_READY texture=%dx%d count=%d" % [texture.get_width(),texture.get_height(),cloud_origins.size()])
 
 func _process(delta: float) -> void:
 	cloud_clock+=delta

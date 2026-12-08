@@ -1,6 +1,7 @@
 extends Node3D
 const Layout = preload("res://world/map_layout.gd")
 const Surfaces=preload("res://world/surface_materials.gd")
+const Mountains=preload("res://world/mountain_materials.gd")
 
 func build() -> void:
 	var ground := PackedVector3Array()
@@ -30,19 +31,19 @@ func build() -> void:
 			var q: Vector2=lot_edge(center,radii,rotation,b)
 			v.append_array(PackedVector3Array([Vector3(center.x,0.012,center.y),Vector3(p.x,0.012,p.y),Vector3(q.x,0.012,q.y)]))
 		mesh(lot["id"],v,Color("#bda06b")).material_override=Surfaces.lot(Color("#bda06b"),center,radii,rotation)
-	# Distant hills sit north of the playable road corridor; no road is buried.
+	# Denser, angular ridges with valleys and snow determined by height and slope.
 	for band in range(3):
 		var ridge := PackedVector3Array()
-		for x in range(-210,210,5):
-			for z in range(-22,22,4):
+		for x in range(-240,240,3):
+			for z in range(-30,30,3):
 				var a: Vector3=mountain(x,z,band)
-				var b: Vector3=mountain(x+5,z,band)
-				var c: Vector3=mountain(x+5,z+4,band)
-				var d: Vector3=mountain(x,z+4,band)
+				var b: Vector3=mountain(x+3,z,band)
+				var c: Vector3=mountain(x+3,z+3,band)
+				var d: Vector3=mountain(x,z+3,band)
 				quad(ridge,a,b,c,d)
-		var colors: Array[Color]=[Color("#59784f"),Color("#617f89"),Color("#758ea5")]
-		var ridge_node:=mesh("Distant ridge "+str(band),ridge,colors[band])
-		ridge_node.material_override=Surfaces.textured(colors[band],6 if band>0 else 0)
+		var ridge_node:=mesh("Distant ridge "+str(band),ridge,Color.WHITE)
+		ridge_node.material_override=Mountains.material(band)
+	print("GAL_MOUNTAINS_READY detail=512 ridges=3")
 
 func lot_edge(center: Vector2,radii: Vector2,rotation: float,a: float) -> Vector2:
 	var x: float=cos(a)
@@ -51,8 +52,12 @@ func lot_edge(center: Vector2,radii: Vector2,rotation: float,a: float) -> Vector
 	return center+(p*radii*1.06).rotated(rotation)
 
 func mountain(x: float,z: float,band: int) -> Vector3:
-	var h: float=exp(-pow(z/13.0,2.0))*(19.0+band*12.0)*(0.72+0.24*sin(x*0.035+band)+0.13*cos(x*0.094)+0.08*sin(x*0.21+band))
-	return Vector3(x,h-0.2,-148.0-float(band)*35.0+z)
+	var ridge: float=0.46+0.37*pow(absf(sin(x*0.036+float(band)*0.8)),1.5)
+	ridge+=0.19*pow(absf(cos(x*0.093+z*0.038)),2.0)
+	var profile: float=maxf(0.0,1.0-absf(z+3.0*sin(x*0.05))/30.0)
+	var erosion: float=sin(x*0.21+z*0.15)*sin(x*0.13-z*0.28)*3.1
+	var h: float=profile*(32.0+float(band)*19.0)*ridge+erosion*profile
+	return Vector3(x,h-0.2,-153.0-float(band)*44.0+z)
 
 func quad(out: PackedVector3Array,a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
 	out.append_array(PackedVector3Array([a,b,c,a,c,d]))
