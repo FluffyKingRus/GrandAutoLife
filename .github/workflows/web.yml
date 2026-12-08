@@ -41,15 +41,16 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal003.html" 2>&1 | tee export.log
-          for f in gal003.html gal003.js gal003.wasm gal003.pck; do test -s "build/web/$f"; done
-          mv build/web/gal003.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal003.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal004.html" 2>&1 | tee export.log
+          for f in gal004.html gal004.js gal004.wasm gal004.pck; do test -s "build/web/$f"; done
+          mv build/web/gal004.html build/web/index.html
+          python3 tools/godot/inject_reference_picker.py build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal004.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
           grep -F 'GAL_GARAGE_READY meshes=89' pack.log
           grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=0' pack.log
           touch build/web/.nojekyll
-          printf '{"commit":"%s","map":"traffic-003"}\n' "$GITHUB_SHA" > build/web/version.json
+          printf '{"commit":"%s","map":"local-import-004"}\n' "$GITHUB_SHA" > build/web/version.json
       - name: Verify Web in Chromium
         run: |
           set -euo pipefail
@@ -57,6 +58,12 @@ jobs:
           npx playwright install --with-deps chromium
           python3 -m http.server 8765 --directory build/web > /tmp/gal-http.log 2>&1 &
           node tools/godot/web_smoke.cjs
+          test -s browser-reference-preview.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-reference-preview
+          path: browser-reference-preview.png
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web

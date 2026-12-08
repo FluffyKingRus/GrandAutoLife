@@ -5,12 +5,25 @@ var wheels: Array[Node3D] = []
 var used_reference := false
 var length_m := 4.1
 var width_m := 1.76
-func make(color: Color, reference_file: String) -> void:
+func make(color: Color, reference_file: String, reference_mesh: Mesh = null) -> void:
     var shell := _material(color)
     var glass := _material(Color("#344d5d"))
     var tire := _material(Color("#25292b"))
     var rim := _material(Color("#a9adb0"))
-    if not reference_file.is_empty() and ResourceLoader.exists(reference_file):
+    if reference_mesh != null:
+        var model := MeshInstance3D.new()
+        model.mesh = reference_mesh
+        var b := reference_mesh.get_aabb()
+        var factor := minf(4.1/maxf(.01,b.size.z),1.76/maxf(.01,b.size.x))
+        length_m = b.size.z*factor
+        width_m = b.size.x*factor
+        model.scale = Vector3.ONE*factor
+        var center := b.get_center()
+        model.position = Vector3(-center.x*factor,.27-b.position.y*factor,-center.z*factor)
+        model.material_override = shell
+        add_child(model)
+        used_reference = true
+    elif not reference_file.is_empty() and ResourceLoader.exists(reference_file):
         var packed := load(reference_file) as PackedScene
         if packed != null:
             var model := packed.instantiate() as Node3D

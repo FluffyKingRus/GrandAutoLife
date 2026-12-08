@@ -70,3 +70,20 @@ func advance(delta: float) -> void:
         car.position = p
         car.rotation.y = atan2(-tangent.x,-tangent.z)
         car.call("roll",speed*maxf(delta,0.0))
+
+func use_runtime_bodies(meshes: Dictionary) -> void:
+    reference_count = 0
+    for i in range(cars.size()):
+        var old := cars[i]
+        var mesh: Mesh = meshes.get("Vehicles/"+LOCAL_CARS[i%LOCAL_CARS.size()]) as Mesh
+        if mesh == null:
+            continue
+        var replacement := Car.new()
+        replacement.make(Color.html(COLORS[i%COLORS.size()]),"",mesh)
+        replacement.transform = old.transform
+        old.queue_free()
+        add_child(replacement)
+        cars[i] = replacement
+        if replacement.used_reference:
+            reference_count += 1
+    advance(0.0)
