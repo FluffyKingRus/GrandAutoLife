@@ -1,0 +1,37 @@
+name: REA smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/rea/**'
+      - '.github/workflows/rea.yml'
+permissions:
+  contents: read
+jobs:
+  rea:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+      - name: Install and test pinned REA CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rea-install" "$RUNNER_TEMP/rea-output"
+          cd "$RUNNER_TEMP/rea-install"
+          npm install --prefix "$PWD" --no-audit --no-fund --save-exact rea-agents@7.0.0
+          "$PWD/node_modules/.bin/rea" --version
+          "$PWD/node_modules/.bin/rea" analyze-javascript-application "$GITHUB_WORKSPACE/tools/rea/fixture" --json > "$RUNNER_TEMP/rea-output/report.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d,dict) and d and not d.get("error"); print("REA JSON report validated")' "$RUNNER_TEMP/rea-output/report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rea-own-fixture-report
+          path: ${{ runner.temp }}/rea-output/report.json
+          if-no-files-found: error
+          retention-days: 7
