@@ -15,12 +15,12 @@ void fragment() {
 	float w1=sin(p.x*0.60+p.y*0.83+t*0.52);
 	float w2=sin(p.x*1.03-p.y*0.35-t*0.38);
 	float crest=0.5+0.5*sin(p.y*1.38+0.64*w1+0.55*w2+t*0.66);
-	vec3 deep=vec3(0.035,0.24,0.42);
-	vec3 shallow=vec3(0.06,0.54,0.60);
+	vec3 deep=vec3(0.025,0.35,0.55);
+	vec3 shallow=vec3(0.04,0.68,0.70);
 	vec3 c=mix(deep,shallow,shallows);
 	vec3 water_art=texture(water_map,p*0.14+vec2(t*0.012,-t*0.008)+vec2(w1,w2)*0.018).rgb;
 	float detail=dot(water_art,vec3(0.299,0.587,0.114));
-	c=mix(c,water_art*0.68,0.30+0.15*shallows);
+	c=mix(c,water_art*0.83,0.23+0.11*shallows);
 	c*=0.91+0.16*detail;
 	c*=0.92+0.10*swell+0.08*crest;
 	float wave=0.5+0.5*sin(d*1.38+0.66*sin(p.x*0.65)+t*1.25);

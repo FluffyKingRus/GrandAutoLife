@@ -24,8 +24,8 @@ void fragment() {
 	float slope=1.0-abs(n.y);
 	float height=clamp(wp.y/38.0,0.0,1.0);
 	vec3 rock=mix(low_color.rgb,high_color.rgb,clamp(slope*1.5+height*0.55,0.0,1.0));
-	rock=mix(rock,stone*vec3(0.71,0.79,0.91),0.28);
-	rock*=0.76+0.36*ridges+0.13*fine;
+	rock=mix(rock,stone*vec3(0.82,0.90,1.0),0.17);
+	rock*=0.88+0.22*ridges+0.08*fine;
 	float snow=smoothstep(snow_line-4.0,snow_line+9.0,wp.y+(ridges-0.5)*15.0-slope*13.0);
 	vec3 ice=mix(vec3(0.55,0.67,0.78),vec3(0.94,0.96,0.97),ridges*0.75+0.22);
 	ALBEDO=mix(mix(rock,ice,snow),vec3(0.48,0.64,0.76),haze);

@@ -13,7 +13,9 @@ func build() -> void:
 			var c := Vector3(x+3,Layout.height_at(x+3,z+3),z+3)
 			var d := Vector3(x,Layout.height_at(x,z+3),z+3)
 			quad(ground,a,b,c,d)
-	mesh("Continuous coastal terrace",ground,Color("#b28a60")).material_override=Surfaces.textured(Color("#b28a60"),5)
+	var terrace:=mesh("Continuous coastal terrace",ground,Color("#b28a60"))
+	terrace.material_override=Surfaces.textured(Color("#c49b71"),5)
+	terrace.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ocean := PackedVector3Array()
 	quad(ocean,Vector3(-350,-6.0,-160),Vector3(350,-6.0,-160),Vector3(350,-6.0,300),Vector3(-350,-6.0,300))
 	var sea: MeshInstance3D=mesh("Ocean",ocean,Color("#258ba8"))
@@ -43,6 +45,7 @@ func build() -> void:
 				quad(ridge,a,b,c,d)
 		var ridge_node:=mesh("Distant ridge "+str(band),ridge,Color.WHITE)
 		ridge_node.material_override=Mountains.material(band)
+		ridge_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	print("GAL_MOUNTAINS_READY detail=512 ridges=3")
 
 func lot_edge(center: Vector2,radii: Vector2,rotation: float,a: float) -> Vector2:
@@ -52,11 +55,11 @@ func lot_edge(center: Vector2,radii: Vector2,rotation: float,a: float) -> Vector
 	return center+(p*radii*1.06).rotated(rotation)
 
 func mountain(x: float,z: float,band: int) -> Vector3:
-	var ridge: float=0.46+0.37*pow(absf(sin(x*0.036+float(band)*0.8)),1.5)
-	ridge+=0.19*pow(absf(cos(x*0.093+z*0.038)),2.0)
-	var profile: float=maxf(0.0,1.0-absf(z+3.0*sin(x*0.05))/30.0)
-	var erosion: float=sin(x*0.21+z*0.15)*sin(x*0.13-z*0.28)*3.1
-	var h: float=profile*(32.0+float(band)*19.0)*ridge+erosion*profile
+	var peak: float=0.24+0.76*pow(absf(sin(x*0.047+float(band)*0.9)),2.8)
+	peak+=0.15*pow(absf(cos(x*0.127+z*0.071)),3.0)
+	var profile: float=maxf(0.0,1.0-absf(z+6.0*sin(x*0.045))/30.0)
+	var erosion: float=sin(x*0.23+z*0.19)*sin(x*0.17-z*0.25)*3.0
+	var h: float=pow(profile,1.45)*(21.0+float(band)*21.0)*peak+erosion*profile
 	return Vector3(x,h-0.2,-153.0-float(band)*44.0+z)
 
 func quad(out: PackedVector3Array,a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:

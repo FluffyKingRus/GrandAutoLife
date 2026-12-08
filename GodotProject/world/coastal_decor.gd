@@ -46,7 +46,7 @@ func build(network: Node,reservations: Array[Vector3]=[]) -> void:
 				add_stone(Vector3(p.x,y+0.30*s,p.y),Vector3(1.6*s,0.8*s,1.25*s))
 			else:
 				shrubs.append(make_transform(Vector3(p.x,y+0.4*s,p.y),Vector3(1.3*s,0.72*s,1.0*s)))
-				shrub_colors.append(Color("#4f7123").lerp(Color("#83a43e"),rng.randf()))
+				shrub_colors.append(Color("#658d27").lerp(Color("#a2bc47"),rng.randf()))
 				if i%4==0:
 					for k in range(4):
 						var offset:=Vector2(rng.randf_range(-0.6,0.6),rng.randf_range(-0.6,0.6))*s
@@ -133,7 +133,7 @@ func make_plateau(p: Vector2,r: float,h: float) -> void:
 		for k in range(3):
 			side.append_array(PackedVector3Array([rings[k][i],rings[k+1][i],rings[k+1][j],rings[k][i],rings[k+1][j],rings[k][j]]))
 		top.append_array(PackedVector3Array([Vector3(p.x,h+0.12,p.y),rings[3][i],rings[3][j]]))
-	surface("Terraced sandstone",side,Surfaces.textured(Color("#b58a64"),2))
+	surface("Terraced sandstone",side,Surfaces.textured(Color("#d0a071"),2))
 	surface("Meadow on plateau",top,Surfaces.textured(Color("#63863a"),0))
 	plateaus.append(Vector3(p.x,p.y,r))
 	for k in range(3):
@@ -144,20 +144,20 @@ func make_plateau(p: Vector2,r: float,h: float) -> void:
 func tree(p: Vector2,y: float,s: float) -> void:
 	tree_count+=1
 	trunks.append(make_transform(Vector3(p.x,y+1.25*s,p.y),Vector3(s,2.5*s,s)))
-	var base:=Color("#365f21").lerp(Color("#69892f"),rng.randf())
+	var base:=Color("#537b25").lerp(Color("#8cad35"),rng.randf())
 	leaves.append(make_transform(Vector3(p.x,y+3.45*s,p.y),Vector3(3.9*s,3.25*s,3.65*s)))
 	leaf_colors.append(base)
 	for i in range(5):
 		var a: float=TAU*float(i)/5.0+rng.randf_range(-0.22,0.22)
 		var q:=Vector3(p.x+cos(a)*1.25*s,y+rng.randf_range(2.85,3.65)*s,p.y+sin(a)*1.25*s)
 		leaves.append(make_transform(q,Vector3(2.5*s,2.35*s,2.45*s)))
-		leaf_colors.append(base.lerp(Color("#88ab3c"),rng.randf_range(0.12,0.48)))
+		leaf_colors.append(base.lerp(Color("#a6be40"),rng.randf_range(0.12,0.48)))
 	leaves.append(make_transform(Vector3(p.x-0.18*s,y+4.4*s,p.y),Vector3(2.5*s,2.2*s,2.5*s)))
-	leaf_colors.append(base.lerp(Color("#98b54a"),0.45))
+	leaf_colors.append(base.lerp(Color("#c0d45b"),0.45))
 
 func add_stone(p: Vector3,s: Vector3) -> void:
 	stones.append(make_transform(p,s))
-	stone_colors.append(Color("#936c4e").lerp(Color("#c2a581"),rng.randf()))
+	stone_colors.append(Color("#af805c").lerp(Color("#e1bb8f"),rng.randf()))
 
 func make_transform(p: Vector3,s: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,rng.randf_range(0.0,TAU)).scaled(s),p)
@@ -223,10 +223,10 @@ func make_clouds() -> void:
 	cloud_group.name="Drifting textured clouds"
 	add_child(cloud_group)
 	var texture: Texture2D=preload("res://assets/textures/sky/cloud.svg")
-	var sizes: Array[float]=[33.0,41.0,29.0,46.0,35.0,38.0,27.0]
+	var sizes: Array[float]=[22.0,29.0,21.0,32.0,26.0,30.0,20.0]
 	for i in range(7):
 		var cluster:=Node3D.new()
-		cluster.position=Vector3(-157.0+float(i)*52.0,32.0+float(i%3)*10.0,-117.0-float(i%3)*27.0)
+		cluster.position=Vector3(-157.0+float(i)*52.0,41.0+float(i%3)*11.0,-146.0-float(i%3)*26.0)
 		cloud_group.add_child(cluster)
 		cloud_origins.append(cluster.position)
 		var sprite:=Sprite3D.new()

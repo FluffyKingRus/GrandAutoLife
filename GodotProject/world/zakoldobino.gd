@@ -14,20 +14,23 @@ func _ready() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("#87b8d5")
-	environment.fog_enabled=true
+	environment.fog_enabled=false
 	environment.fog_light_color=Color("#91b3c9")
 	environment.fog_density=0.0007
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#c1d3e2")
-	environment.ambient_light_energy = 0.28
+	environment.ambient_light_color = Color("#fff1da")
+	environment.ambient_light_energy = 0.52
 	var env := WorldEnvironment.new()
 	env.environment = environment
 	add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.rotation_degrees = Vector3(-53, -32, 0)
 	sun.light_color = Color("#fff4e3")
-	sun.light_energy = 0.74
+	sun.light_energy = 0.88
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance=160.0
+	sun.shadow_bias=0.07
+	sun.shadow_normal_bias=1.1
 	add_child(sun)
 	var terrain := Terrain.new()
 	terrain.name = "CoastalTerrain"
@@ -52,7 +55,7 @@ func _ready() -> void:
 	yard.name="ZakoldobinoJunkyard"
 	add_child(yard)
 	yard.build(roads)
-	if yard.panels<20 or yard.containers!=2 or yard.workshop_count!=1 or yard.gate_width<5.0:
+	if yard.panels<20 or yard.containers!=2 or yard.body_count!=2 or yard.tire_count<18 or yard.barrier_count!=2 or yard.gate_width<5.0:
 		push_error("Junkyard level-one geometry incomplete")
 		return
 	var decor:=Decor.new()
@@ -81,9 +84,10 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_007_READY")
+	print("GAL_DAYLIGHT_READY fog=false ambient=0.52 sun=0.88")
+	print("GAL_GODOT_BUILD_008_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 007\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 008\nFPS %d" % Engine.get_frames_per_second()
 

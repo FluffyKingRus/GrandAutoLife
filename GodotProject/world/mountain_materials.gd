@@ -17,12 +17,12 @@ static func relief_texture() -> ImageTexture:
 static func material(band: int) -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	mat.shader=ShaderAsset
-	var lows: Array[Color]=[Color("#56734a"),Color("#56787f"),Color("#647c94")]
-	var highs: Array[Color]=[Color("#a08b77"),Color("#788c99"),Color("#879baa")]
+	var lows: Array[Color]=[Color("#688e48"),Color("#588a9b"),Color("#6594bd")]
+	var highs: Array[Color]=[Color("#c79d75"),Color("#8d9fb5"),Color("#9eb6ce")]
 	mat.set_shader_parameter("rock_map",ROCK)
 	mat.set_shader_parameter("relief_map",relief_texture())
 	mat.set_shader_parameter("low_color",lows[band])
 	mat.set_shader_parameter("high_color",highs[band])
-	mat.set_shader_parameter("snow_line",62.0 if band==0 else 34.0+float(band)*6.0)
-	mat.set_shader_parameter("haze",0.10+float(band)*0.13)
+	mat.set_shader_parameter("snow_line",65.0 if band==0 else 27.0+float(band)*7.0)
+	mat.set_shader_parameter("haze",0.03+float(band)*0.08)
 	return mat

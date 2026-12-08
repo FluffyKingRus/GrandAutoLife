@@ -50,13 +50,28 @@ jobs:
           grep -F GAL_CAMERA_3X_OK camera.log
           "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' smoke.log; then exit 1; fi
-          grep -F GAL_GODOT_BUILD_007_READY smoke.log
+          grep -F GAL_GODOT_BUILD_008_READY smoke.log
           grep -F 'GAL_ROADS_READY routes=6' smoke.log
           grep -F 'GAL_DECOR_READY trees=' smoke.log
           grep -F 'GAL_ROADSIDE_READY lamps=' smoke.log
           grep -F 'GAL_JUNKYARD_READY level=1' smoke.log
+          grep -F 'GAL_DAYLIGHT_READY fog=false' smoke.log
           grep -F 'GAL_MOUNTAINS_READY detail=512' smoke.log
           grep -F 'GAL_CLOUDS_READY texture=1024x512' smoke.log
+      - name: Render actual Compatibility preview
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update && sudo apt-get install -y xvfb xauth; fi
+          mkdir -p "$PWD/build/preview"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 960x540 --script res://tests/render_preview.gd -- "$PWD/build/preview" 2>&1 | tee preview.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' preview.log; then exit 1; fi
+          grep -F GAL_RENDER_PREVIEW_OK preview.log
+          test -s build/preview/01-overview.png
+          test -s build/preview/02-junkyard.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-render-preview
+          path: build/preview/
       - name: Export Web
         run: |
           set -euo pipefail

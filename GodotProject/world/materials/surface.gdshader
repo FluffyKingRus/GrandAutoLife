@@ -43,7 +43,7 @@ vec3 rock_sample(vec3 p) {
 		+texture(stone_map,p.xy*0.31).rgb*weights.z;
 }
 vec3 grass_color(vec2 p,vec3 base,float broad,float medium,float grain) {
-	vec3 c=mix(base,grass_sample(p)*vec3(0.73,0.90,1.0),0.60);
+	vec3 c=mix(base,grass_sample(p)*vec3(0.98,1.02,0.84),0.48);
 	c*=mix(vec3(0.86,0.93,0.82),vec3(1.07,1.05,0.97),broad);
 	c*=0.91+0.13*medium+0.09*grain;
 	float dry=smoothstep(0.72,0.91,0.72*broad+0.28*medium);
@@ -54,7 +54,7 @@ vec3 stone_color(vec3 p,vec3 base,float medium,float grain) {
 	float warp=noise2(q*0.48);
 	float veins=1.0-smoothstep(0.035,0.15,abs(sin(q.x*1.12+warp*2.7)));
 	float strata=sin(p.y*1.3+noise2(p.xz*0.35)*1.6);
-	vec3 c=mix(base,rock_sample(p)*0.90,0.72)*(0.89+0.13*medium+0.05*grain+0.025*strata);
+	vec3 c=mix(base,rock_sample(p)*1.12,0.55)*(0.89+0.13*medium+0.05*grain+0.025*strata);
 	return mix(c,c*0.67,veins*0.42);
 }
 void fragment() {
@@ -83,7 +83,7 @@ void fragment() {
 	} else if (surface_kind==3) {
 		float aggregate=noise2(p*17.0);
 		float chips=smoothstep(0.83,0.98,noise2(p*6.0));
-		col=mix(col,texture(asphalt_map,p*0.85).rgb*0.93,0.78);
+		col=mix(col,texture(asphalt_map,p*0.85).rgb*1.10,0.55);
 		col*=0.94+0.07*broad+0.07*aggregate;
 		col=mix(col,col*1.27,chips*0.40);
 		roughness_value=0.97;
@@ -93,7 +93,7 @@ void fragment() {
 		vec2 f=fract(tile);
 		float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
 		float seam=1.0-smoothstep(0.016,0.065,edge);
-		col=mix(col,texture(paving_map,p*1.35).rgb*0.84,0.66);
+		col=mix(col,texture(paving_map,p*1.35).rgb*1.02,0.52);
 		col*=0.94+0.10*hash21(floor(tile))+0.04*grain;
 		col=mix(col,col*0.48,seam*0.82);
 	} else if (surface_kind==5) {

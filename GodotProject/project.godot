@@ -2,7 +2,7 @@
 config_version=5
 [application]
 config/name="GrandAutoLife"
-config/version="0.0.7"
+config/version="0.0.8"
 run/main_scene="res://world/zakoldobino.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 [display]

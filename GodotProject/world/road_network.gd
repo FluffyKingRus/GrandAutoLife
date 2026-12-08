@@ -112,11 +112,12 @@ func add_surface(label: String, vertices: PackedVector3Array,color: Color) -> vo
 	var instance := MeshInstance3D.new()
 	instance.name=label
 	instance.mesh=mesh
+	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.material_override=mat
 	if label=="Connected asphalt":
-		instance.material_override=Surfaces.textured(Color("#4b4c50"),3)
+		instance.material_override=Surfaces.textured(Color("#696064"),3)
 	elif label=="Continuous sidewalk":
-		instance.material_override=Surfaces.textured(Color("#b8aa94"),4)
+		instance.material_override=Surfaces.textured(Color("#d1b798"),4)
 	elif label=="Continuous curb":
 		instance.material_override=Surfaces.textured(Color("#c6baa5"),7)
 	add_child(instance)
