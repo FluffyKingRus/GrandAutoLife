@@ -16,9 +16,19 @@ func _initialize() -> void:
     var cam := scene.get_node_or_null("MapCamera") as Camera3D
     check(cam != null and cam.current, "Current map camera missing")
     if cam != null:
-        check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL, "Camera projection")
-        check(absf(rad_to_deg(cam.rotation.x) + 55.0) < 0.01, "Pitch changed")
-        check(absf(cam.size - 116.0) < 0.01, "Map scale changed")
+        check(cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "Perspective projection missing")
+        check(absf(cam.rotation_degrees.x + 35.0) < 0.02, "Pitch changed")
+        check(absf(cam.rotation_degrees.y - 35.0) < 0.02, "Yaw conversion changed")
+        check(absf(cam.fov - 50.0) < 0.01, "FOV changed")
+        check(absf(cam.near - 0.3) < 0.01 and absf(cam.far - 1000.0) < 0.01, "Clip planes changed")
+        check(cam.position.distance_to(cam.basis.z * 280.0) < 0.02, "Initial focus")
+        scene.call("_zoom", 0.5)
+        check(cam.position.distance_to(cam.basis.z * 140.0) < 0.02, "Zoom lost focus")
+        check(absf(cam.fov - 50.0) < 0.01, "Zoom altered FOV")
+        var before := cam.position
+        scene.call("_move", Vector2(30, 0))
+        check((cam.position - before).dot(cam.basis.x) < 0.0, "Horizontal pan direction")
+        check(absf(cam.position.y - before.y) < 0.01, "Pan changed elevation")
     var meshes := scene.get_node("MapGeometry").find_children("*", "MeshInstance3D", true, false)
     check(meshes.size() == 11, "Unexpected number of mesh layers")
     check(scene.find_children("*", "StaticBody3D", true, false).size() >= 7, "Missing terrain collision")

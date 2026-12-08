@@ -5,7 +5,11 @@ var _dragging := false
 var _focus := Vector2.ZERO
 var _touches: Dictionary = {}
 var _pinch_distance := 0.0
-const PITCH := deg_to_rad(55.0)
+const PITCH := deg_to_rad(35.0)
+const INITIAL_DISTANCE := 280.0
+const MIN_DISTANCE := 28.0
+const MAX_DISTANCE := 320.0
+var _distance := INITIAL_DISTANCE
 # Unlit blockout palette: reference geometry is evaluated without exposure or fog.
 const BLOCKOUT_COLORS := {
     "grass": "#acc74a", "grass_high": "#b0c94c", "water": "#0595ba",
@@ -16,6 +20,7 @@ const BLOCKOUT_COLORS := {
 const COLLIDABLE := ["grass", "grass_high", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2"]
 
 func _ready() -> void:
+    _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
         var key := String(instance.name)
@@ -28,15 +33,23 @@ func _ready() -> void:
         if key in COLLIDABLE and instance.mesh != null:
             instance.create_trimesh_collision()
 
+func _apply_camera() -> void:
+    camera.position = Vector3(_focus.x, 0.0, _focus.y) + camera.basis.z * _distance
+
 func _move(delta: Vector2) -> void:
-    var factor := camera.size / maxf(1.0, get_viewport().get_visible_rect().size.y)
-    _focus -= Vector2(delta.x, delta.y / sin(PITCH)) * factor
+    # Screen-relative pan, projected onto the horizontal ground plane.
+    var factor := 2.0 * _distance * tan(deg_to_rad(camera.fov) * 0.5) / maxf(1.0, get_viewport().get_visible_rect().size.y)
+    var right := Vector2(camera.basis.x.x, camera.basis.x.z).normalized()
+    var back := Vector2(camera.basis.z.x, camera.basis.z.z).normalized()
+    _focus -= (right * delta.x + back * delta.y / sin(PITCH)) * factor
     _focus.x = clampf(_focus.x, -100.0, 100.0)
     _focus.y = clampf(_focus.y, -85.0, 85.0)
-    camera.position = Vector3(_focus.x, 147.4474, 103.2438 + _focus.y)
+    _apply_camera()
 
 func _zoom(factor: float) -> void:
-    camera.size = clampf(camera.size * factor, 24.0, 160.0)
+    # Dolly zoom with fixed FOV and camera orientation; focus remains fixed.
+    _distance = clampf(_distance * factor, MIN_DISTANCE, MAX_DISTANCE)
+    _apply_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton:

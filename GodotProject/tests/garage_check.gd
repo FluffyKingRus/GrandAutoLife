@@ -27,6 +27,6 @@ func _initialize() -> void:
     check(not space.intersect_ray(fence_ray).is_empty(), "Fence not solid")
     var door_ray := PhysicsRayQueryParameters3D.create(g.to_global(Vector3(-5.4, 1.1, -11.2)), g.to_global(Vector3(-5.4, 1.1, -14.2)))
     check(space.intersect_ray(door_ray).is_empty(), "Garage door obstructed")
-    check(absf(scene.get_node("MapCamera").rotation_degrees.x + 55.0) < .02, "Camera changed")
+    check(absf(scene.get_node("MapCamera").rotation_degrees.x + 35.0) < .02, "Camera changed")
     print("GARAGE_CHECK ", failures, " failures; ", meshes.size(), " mesh parts")
     quit(1 if failures else 0)
