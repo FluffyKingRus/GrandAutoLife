@@ -4,15 +4,16 @@ const {chromium} = require('playwright');
   try {
     const page=await browser.newPage({viewport:{width:1152,height:648}});
     const errors=[];
-    let garageReady=false;
+    let garageReady=false, trafficReady=false;
     page.on('pageerror', e=>errors.push(String(e)));
-    page.on('console', m=>{ if(m.type()==='error') errors.push(m.text()); if(m.text().includes('GAL_GARAGE_READY meshes=89')) garageReady=true; });
+    page.on('console', m=>{ if(m.type()==='error') errors.push(m.text()); if(m.text().includes('GAL_GARAGE_READY meshes=89')) garageReady=true; if(m.text().includes('TRAFFIC_READY cars=12 routes=2 local_bodies=0')) trafficReady=true; });
     const pack=page.waitForResponse(r=>r.url().endsWith('.pck')&&r.ok(),{timeout:90000});
     await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
     await pack;
     await page.waitForFunction(()=>{const c=document.querySelector('canvas'),s=document.querySelector('#status');return c&&c.width>0&&c.height>0&&(!s||getComputedStyle(s).display==='none'||s.hidden);},{timeout:90000});
-    for(let i=0;i<60&&!garageReady;i++) await page.waitForTimeout(500);
+    for(let i=0;i<60&&!(garageReady&&trafficReady);i++) await page.waitForTimeout(500);
     if(!garageReady) throw Error('Garage scene startup marker missing');
+    if(!trafficReady) throw Error('Traffic startup marker missing');
     if(errors.length) throw Error(errors.join('\n'));
     console.log('WEB_SMOKE_OK');
   } finally {await browser.close();}

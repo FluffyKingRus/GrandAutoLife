@@ -1,6 +1,10 @@
 name: GrandAutoLife Web — verified release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-request.json'
 permissions:
   contents: read
 concurrency:
