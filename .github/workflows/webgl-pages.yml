@@ -5,16 +5,19 @@ on:
     paths:
       - 'tools/webgl/**'
       - '.github/workflows/webgl-pages.yml'
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       source:
         description: 'Use Unity share secret or an uploaded GitHub Release ZIP'
         type: choice
         options: [unity-share, release-zip]
-        default: unity-share
+        default: release-zip
       release_tag:
         description: 'Release tag for release-zip'
         type: string
+        default: unity-build-001
         required: false
 permissions:
   contents: read
@@ -27,27 +30,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - run: python3 -m unittest discover -s tools/webgl -p 'test_*.py' -v
   prepare:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-existing-webgl]')))
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'unity-build-')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - name: Fetch Unity share
-        if: github.event_name == 'push' || inputs.source == 'unity-share'
+        if: github.event_name == 'workflow_dispatch' && inputs.source == 'unity-share'
         env:
           UNITY_SHARE_LINK: ${{ secrets.UNITY_WEBGL_SHARE_LINK }}
         run: python3 tools/webgl/publish_webgl.py --share --output _site
       - name: Fetch uploaded release ZIP
-        if: inputs.source == 'release-zip'
+        if: github.event_name == 'release' || inputs.source == 'release-zip'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           set -euo pipefail
           test -n "$RELEASE_TAG"
