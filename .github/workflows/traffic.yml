@@ -1,16 +1,6 @@
 name: City traffic validation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'GodotProject/world/traffic/**'
-      - 'GodotProject/world/reference_layer.gd'
-      - 'GodotProject/main.tscn'
-      - 'GodotProject/world/layout.json'
-      - 'GodotProject/tests/traffic_check.gd'
-      - 'tools/traffic/**'
-      - '.github/workflows/traffic.yml'
 permissions:
   contents: read
 jobs:
@@ -40,17 +30,6 @@ jobs:
           grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
           grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=0' traffic.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log; then exit 1; fi
-      - name: Verify local reference body integration
-        if: hashFiles('GAL_local_mesh_trial.zip') != ''
-        run: |
-          set -euo pipefail
-          python3 tools/reference_trial/prepare.py
-          GODOT="$HOME/.local/bin/godot"
-          "$GODOT" --headless --path GodotProject --import 2>&1 | tee local-import.log
-          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/traffic_check.gd 2>&1 | tee local-traffic.log
-          grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=12' local-traffic.log
-          grep -F 'TRAFFIC_CHECK 0 failures' local-traffic.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' local-import.log local-traffic.log; then exit 1; fi
       - name: Capture actual game frames
         run: |
           set -euo pipefail

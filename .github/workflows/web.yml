@@ -11,46 +11,77 @@ concurrency:
   group: grandautolife-pages
   cancel-in-progress: false
 jobs:
-  garage_validation:
-    uses: ./.github/workflows/garage.yml
   web:
-    needs: garage_validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      release_sha: ${{ steps.commit_assets.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Install pinned Godot and templates
-        run: bash tools/godot/install.sh --templates
-      - name: Verify baked map and import
+          submodules: recursive
+      - name: Install pinned Blender and Godot
+        run: |
+          bash tools/blender/install.sh
+          bash tools/godot/install.sh --templates
+      - name: Model and export all eight original assets in Blender
         run: |
           set -euo pipefail
-          test -s GodotProject/world/map.glb
+          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/assets/build_originals.py -- "$PWD" 2>&1 | tee blender.log
+          grep -F 'ORIGINAL_ASSETS_OK 8' blender.log
+          test "$(find GodotProject/world/assets -name '*.glb' | wc -l)" = 8
+          test "$(find art/source -name '*.blend' | wc -l)" = 8
+      - name: Verify actual Godot scenes and traffic
+        run: |
+          set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
+          skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
+          python3 "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          "$GODOT" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee test.log
-          "$GODOT" --headless --path GodotProject --script res://tests/garage_check.gd 2>&1 | tee garage.log
+          for test in map garage traffic original_assets; do
+            timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
+          done
+          grep -F 'MAP_CHECK 0 failures' map.log
           grep -F 'GARAGE_CHECK 0 failures' garage.log
-          grep -F 'MAP_CHECK 0 failures' test.log
-          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/traffic_check.gd 2>&1 | tee traffic.log
           grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log test.log garage.log traffic.log; then exit 1; fi
+          grep -F 'ORIGINAL_ASSETS_CHECK 0 failures' original_assets.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log; then exit 1; fi
+      - name: Capture actual gallery and main map
+        run: |
+          set -euo pipefail
+          mkdir -p review
+          GODOT="$HOME/.local/bin/godot"
+          for mode in cars buildings map; do
+            scene=res://tests/assets_gallery.tscn
+            args=""
+            if [ "$mode" = buildings ]; then args="--buildings"; fi
+            if [ "$mode" = map ]; then scene=res://main.tscn; args="--assets-preview"; fi
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$PWD/review/$mode.png" --quit-after 3 --scene "$scene" -- $args 2>&1 | tee "review-$mode.log"
+            test -s "review/${mode}00000002.png"
+            if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "review-$mode.log"; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-assets-review
+          path: |
+            review/*00000002.png
+            GodotProject/world/assets/manifest.json
+          retention-days: 7
       - name: Export Web and verify packed scene
         run: |
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal004.html" 2>&1 | tee export.log
-          for f in gal004.html gal004.js gal004.wasm gal004.pck; do test -s "build/web/$f"; done
-          mv build/web/gal004.html build/web/index.html
-          python3 tools/godot/inject_reference_picker.py build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal004.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal005.html" 2>&1 | tee export.log
+          for f in gal005.html gal005.js gal005.wasm gal005.pck; do test -s "build/web/$f"; done
+          mv build/web/gal005.html build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal005.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
-          grep -F 'GAL_GARAGE_READY meshes=89' pack.log
-          grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=0' pack.log
+          grep -F 'ORIGINAL_BUILDINGS_READY count=2' pack.log
+          grep -F 'ORIGINAL_TRAFFIC_READY cars=12 types=6' pack.log
           touch build/web/.nojekyll
-          printf '{"commit":"%s","map":"local-import-004"}\n' "$GITHUB_SHA" > build/web/version.json
       - name: Verify Web in Chromium
         run: |
           set -euo pipefail
@@ -58,12 +89,24 @@ jobs:
           npx playwright install --with-deps chromium
           python3 -m http.server 8765 --directory build/web > /tmp/gal-http.log 2>&1 &
           node tools/godot/web_smoke.cjs
-          test -s browser-reference-preview.png
       - uses: actions/upload-artifact@v4
         with:
-          name: browser-reference-preview
-          path: browser-reference-preview.png
-          retention-days: 3
+          name: browser-original-preview
+          path: browser-original-preview.png
+          retention-days: 7
+      - name: Commit verified original model files
+        id: commit_assets
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git config user.name "GrandAutoLife asset builder"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f GodotProject/world/assets/*.glb GodotProject/world/assets/manifest.json art/source/*.blend
+          if ! git diff --cached --quiet; then git commit -m "Bake eight verified original Blender assets for build 005"; git push origin HEAD:main; fi
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          printf '{"commit":"%s","map":"original-assets-005"}\n' "$SHA" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web
@@ -88,10 +131,11 @@ jobs:
       - name: Verify deployed revision
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          RELEASE_SHA: ${{ needs.web.outputs.release_sha }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 12); do
-            if curl -fsSL "${PAGE_URL%/}/version.json?v=$GITHUB_SHA" | grep -F "$GITHUB_SHA"; then exit 0; fi
+            if curl -fsSL "${PAGE_URL%/}/version.json?v=$RELEASE_SHA" | grep -F "$RELEASE_SHA"; then exit 0; fi
             sleep 5
           done
           exit 1

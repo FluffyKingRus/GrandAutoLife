@@ -18,8 +18,17 @@ func _initialize() -> void:
     if cars.size()!=12 or routes.size()!=2:
         quit(1)
         return
-    var local := bool(scene.get_node("ReferenceLayer").get("enabled"))
-    check(int(traffic.get("reference_count"))==(12 if local else 0),"Local/fallback body selection")
+    var local := false
+    check(int(traffic.get("original_count"))==12 and int(traffic.get("reference_count"))==0,"Original body selection")
+    var types: Dictionary = {}
+    for car: Node3D in cars:
+        var id: String = car.get("asset_id")
+        types[id] = int(types.get(id,0))+1
+        var wheels: Array = car.get("wheels")
+        check(wheels.size()==4,"Four independent wheel pivots: "+id)
+    check(types.size()==6,"Six independent types")
+    for id in types:
+        check(types[id]==2,"Two cars per type: "+str(id))
     var space := scene.get_world_3d().direct_space_state
     var samples := 0
     var misses := 0

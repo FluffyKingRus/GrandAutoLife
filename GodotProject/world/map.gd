@@ -20,6 +20,9 @@ const BLOCKOUT_COLORS := {
 const COLLIDABLE := ["grass", "grass_high", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2"]
 
 func _ready() -> void:
+    if OS.has_feature("web") or "--assets-preview" in OS.get_cmdline_user_args():
+        _focus = Vector2(-51,4)
+        _distance = 64.0
     _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D

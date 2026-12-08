@@ -3,11 +3,12 @@ extends Node3D
 const Car = preload("res://world/traffic/traffic_car.gd")
 const ROUTES_FILE := "res://world/traffic/routes.json"
 const COLORS := ["#b84c42","#d8cdb5","#4f738f","#79956b","#d8ae51","#afb9bf"]
-const LOCAL_CARS := ["Car_Mercedes.glb","Car_cadillac.glb","Car_electro_white.glb"]
+const MODELS := ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]
 var cars: Array[Node3D] = []
 var routes: Array[Dictionary] = []
 var states: Array[Dictionary] = []
 var reference_count := 0
+var original_count := 0
 var clock := 0.0
 func _ready() -> void:
     var file := FileAccess.open(ROUTES_FILE,FileAccess.READ)
@@ -18,8 +19,6 @@ func _ready() -> void:
     if not data is Dictionary:
         push_error("Traffic routes invalid")
         return
-    var local_layer := get_node_or_null("../ReferenceLayer")
-    var local := local_layer != null and bool(local_layer.get("enabled"))
     var ri := 0
     for route: Dictionary in data["routes"]:
         var path := Path3D.new()
@@ -40,18 +39,20 @@ func _ready() -> void:
         for i in range(amount):
             var car := Car.new()
             car.name = "Car_%02d" % cars.size()
-            var path_to_body := ""
-            if local:
-                path_to_body = "res://world/reference_local/Vehicles/"+LOCAL_CARS[cars.size()%LOCAL_CARS.size()]
-            car.make(Color.html(COLORS[cars.size()%COLORS.size()]),path_to_body)
-            if car.used_reference:
-                reference_count += 1
+            var id: String = MODELS[cars.size()%MODELS.size()]
+            if car.make(id):
+                original_count += 1
+            else:
+                push_error("Original vehicle missing: "+id)
+                car.free()
+                return
             add_child(car)
             cars.append(car)
             states.append({"route":ri,"start":length*(float(i)+.33)/amount,"progress":0.0})
         ri += 1
     advance(0.0)
     print("TRAFFIC_READY cars=",cars.size()," routes=",routes.size()," local_bodies=",reference_count)
+    print("ORIGINAL_TRAFFIC_READY cars=",original_count," types=",MODELS.size())
 func _physics_process(delta: float) -> void:
     advance(delta)
 func advance(delta: float) -> void:
@@ -71,19 +72,3 @@ func advance(delta: float) -> void:
         car.rotation.y = atan2(-tangent.x,-tangent.z)
         car.call("roll",speed*maxf(delta,0.0))
 
-func use_runtime_bodies(meshes: Dictionary) -> void:
-    reference_count = 0
-    for i in range(cars.size()):
-        var old := cars[i]
-        var mesh: Mesh = meshes.get("Vehicles/"+LOCAL_CARS[i%LOCAL_CARS.size()]) as Mesh
-        if mesh == null:
-            continue
-        var replacement := Car.new()
-        replacement.make(Color.html(COLORS[i%COLORS.size()]),"",mesh)
-        replacement.transform = old.transform
-        old.queue_free()
-        add_child(replacement)
-        cars[i] = replacement
-        if replacement.used_reference:
-            reference_count += 1
-    advance(0.0)
