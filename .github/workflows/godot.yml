@@ -2,7 +2,7 @@ name: Godot Build and Pages
 on:
   push:
     branches: [main]
-    paths: ['GodotProject/**', 'tools/godot/**', '.github/workflows/godot.yml']
+    paths: ['GodotProject/**', 'tools/godot/**', 'tools/art/**', 'AssetLibrary/ThirdParty/Nature/**', '.github/workflows/godot.yml']
   workflow_dispatch:
     inputs:
       android:
@@ -15,7 +15,47 @@ concurrency:
   group: godot-pages
   cancel-in-progress: false
 jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/art
+            AssetLibrary/ThirdParty/Nature/quaternius-nature
+      - uses: actions/cache@v4
+        id: blender
+        with:
+          path: ~/.local/gal-blender
+          key: gal-blender-4.5.11-linux-x64-v1
+      - if: steps.blender.outputs.cache-hit != 'true'
+        run: bash tools/art/install_blender.sh
+      - name: Produce and validate actual Blender GLBs
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/art/build009.py
+          "$HOME/.local/gal-blender/blender" --background --factory-startup --python-exit-code 1 --python tools/art/build009.py -- --repo "$PWD" --output "$RUNNER_TEMP/gal-art" 2>&1 | tee art.log
+          grep -F 'GAL_BLENDER_ASSETS_OK count=7' art.log
+          test "$(find "$RUNNER_TEMP/gal-art/runtime" -name '*.glb' | wc -l)" -eq 7
+          test -s "$RUNNER_TEMP/gal-art/review/junkyard_level01.png"
+          test -s "$RUNNER_TEMP/gal-art/review/junkyard_level01.blend"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gal-runtime-models
+          path: ${{ runner.temp }}/gal-art/runtime/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gal-blender-review
+          path: |
+            ${{ runner.temp }}/gal-art/review/
+            ${{ runner.temp }}/gal-art/manifest.json
+          if-no-files-found: error
+          retention-days: 14
   web:
+    needs: assets
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -25,6 +65,10 @@ jobs:
           sparse-checkout: |
             GodotProject
             tools/godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: gal-runtime-models
+          path: GodotProject/assets/models/generated
       - uses: actions/cache@v4
         id: engine
         with:
@@ -50,11 +94,12 @@ jobs:
           grep -F GAL_CAMERA_3X_OK camera.log
           "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' smoke.log; then exit 1; fi
-          grep -F GAL_GODOT_BUILD_008_READY smoke.log
+          grep -F GAL_GODOT_BUILD_009_READY smoke.log
           grep -F 'GAL_ROADS_READY routes=6' smoke.log
           grep -F 'GAL_DECOR_READY trees=' smoke.log
           grep -F 'GAL_ROADSIDE_READY lamps=' smoke.log
-          grep -F 'GAL_JUNKYARD_READY level=1' smoke.log
+          grep -F 'GAL_NEW_JUNKYARD_READY glb=1' smoke.log
+          grep -F 'GAL_BLENDER_NATURE_READY mesh_groups=' smoke.log
           grep -F 'GAL_DAYLIGHT_READY fog=false' smoke.log
           grep -F 'GAL_MOUNTAINS_READY detail=512' smoke.log
           grep -F 'GAL_CLOUDS_READY texture=1024x512' smoke.log
@@ -101,6 +146,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deployment
   android:
+    needs: assets
     if: github.event_name == 'workflow_dispatch' && inputs.android
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -111,6 +157,10 @@ jobs:
           sparse-checkout: |
             GodotProject
             tools/godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: gal-runtime-models
+          path: GodotProject/assets/models/generated
       - uses: actions/cache@v4
         id: engine
         with:

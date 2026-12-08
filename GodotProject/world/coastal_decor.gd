@@ -1,18 +1,17 @@
 extends Node3D
 const Layout=preload("res://world/map_layout.gd")
 const Surfaces=preload("res://world/surface_materials.gd")
+const Models=preload("res://world/blender_models.gd")
 var rng:=RandomNumberGenerator.new()
 var roads: Node
 var roadside_reserved: Array[Vector3]=[]
 var plateaus: Array[Vector3]=[]
-var trunks: Array[Transform3D]=[]
-var leaves: Array[Transform3D]=[]
-var leaf_colors: Array[Color]=[]
+var trees_a: Array[Transform3D]=[]
+var trees_b: Array[Transform3D]=[]
 var shrubs: Array[Transform3D]=[]
-var shrub_colors: Array[Color]=[]
+var flowering_shrubs: Array[Transform3D]=[]
 var stones: Array[Transform3D]=[]
-var stone_colors: Array[Color]=[]
-var flowers: Array[Transform3D]=[]
+var stones_b: Array[Transform3D]=[]
 var cloud_group: Node3D
 var cloud_clock: float=0.0
 var cloud_origins: Array[Vector3]=[]
@@ -45,12 +44,11 @@ func build(network: Node,reservations: Array[Vector3]=[]) -> void:
 			if i%3==0:
 				add_stone(Vector3(p.x,y+0.30*s,p.y),Vector3(1.6*s,0.8*s,1.25*s))
 			else:
-				shrubs.append(make_transform(Vector3(p.x,y+0.4*s,p.y),Vector3(1.3*s,0.72*s,1.0*s)))
-				shrub_colors.append(Color("#658d27").lerp(Color("#a2bc47"),rng.randf()))
+				var t:=make_transform(Vector3(p.x,y+0.32*s,p.y),Vector3(1.7*s,1.2*s,1.7*s))
 				if i%4==0:
-					for k in range(4):
-						var offset:=Vector2(rng.randf_range(-0.6,0.6),rng.randf_range(-0.6,0.6))*s
-						flowers.append(make_transform(Vector3(p.x+offset.x,y+0.78*s,p.y+offset.y),Vector3(0.12,0.11,0.12)))
+					flowering_shrubs.append(t)
+				else:
+					shrubs.append(t)
 	# Rock groups along the actual coastline, below and above the waterline.
 	for i in range(98):
 		var x: float=-135.0+float(i)*2.8+rng.randf_range(-0.8,0.8)
@@ -61,24 +59,18 @@ func build(network: Node,reservations: Array[Vector3]=[]) -> void:
 		var y: float=Layout.height_at(x,z)
 		var s: float=rng.randf_range(0.75,2.1)
 		add_stone(Vector3(x,y+0.4*s,z),Vector3(1.7*s,1.25*s,1.5*s))
-	var trunk_mesh:=CylinderMesh.new()
-	trunk_mesh.top_radius=0.14
-	trunk_mesh.bottom_radius=0.30
-	trunk_mesh.height=1.0
-	trunk_mesh.radial_segments=9
-	trunk_mesh.rings=1
-	batch("Tree trunks",trunk_mesh,trunks,Color("#79512f"),[])
-	var crown:=SphereMesh.new()
-	crown.radius=0.5
-	crown.height=1.0
-	crown.radial_segments=12
-	crown.rings=7
-	batch("Tree canopy clusters",crown,leaves,Color.WHITE,leaf_colors)
-	batch("Low shrubs",crown,shrubs,Color.WHITE,shrub_colors)
-	batch("Wildflowers",crown,flowers,Color("#f5d960"),[])
-	batch("Sandstone boulders",rock_mesh(),stones,Color.WHITE,stone_colors)
+	var groups:int=0
+	groups+=Models.batch(self,"tree_a",trees_a)
+	groups+=Models.batch(self,"tree_b",trees_b)
+	groups+=Models.batch(self,"shrub",shrubs)
+	groups+=Models.batch(self,"shrub_flowers",flowering_shrubs)
+	groups+=Models.batch(self,"rock_a",stones)
+	groups+=Models.batch(self,"rock_b",stones_b)
+	if groups<6:
+		push_error("Missing imported nature geometry")
+	print("GAL_BLENDER_NATURE_READY mesh_groups=%d"%groups)
 	make_clouds()
-	print("GAL_DECOR_READY trees=%d stones=%d plateaus=%d" % [tree_count,stones.size(),plateaus.size()])
+	print("GAL_DECOR_READY trees=%d stones=%d plateaus=%d" % [tree_count,stones.size()+stones_b.size(),plateaus.size()])
 
 func free_ground(p: Vector2,margin: float) -> bool:
 	for r in roadside_reserved:
@@ -143,46 +135,21 @@ func make_plateau(p: Vector2,r: float,h: float) -> void:
 
 func tree(p: Vector2,y: float,s: float) -> void:
 	tree_count+=1
-	trunks.append(make_transform(Vector3(p.x,y+1.25*s,p.y),Vector3(s,2.5*s,s)))
-	var base:=Color("#537b25").lerp(Color("#8cad35"),rng.randf())
-	leaves.append(make_transform(Vector3(p.x,y+3.45*s,p.y),Vector3(3.9*s,3.25*s,3.65*s)))
-	leaf_colors.append(base)
-	for i in range(5):
-		var a: float=TAU*float(i)/5.0+rng.randf_range(-0.22,0.22)
-		var q:=Vector3(p.x+cos(a)*1.25*s,y+rng.randf_range(2.85,3.65)*s,p.y+sin(a)*1.25*s)
-		leaves.append(make_transform(q,Vector3(2.5*s,2.35*s,2.45*s)))
-		leaf_colors.append(base.lerp(Color("#a6be40"),rng.randf_range(0.12,0.48)))
-	leaves.append(make_transform(Vector3(p.x-0.18*s,y+4.4*s,p.y),Vector3(2.5*s,2.2*s,2.5*s)))
-	leaf_colors.append(base.lerp(Color("#c0d45b"),0.45))
+	var t:=make_transform(Vector3(p.x,y,p.y),Vector3.ONE*s)
+	if tree_count%2==0:
+		trees_a.append(t)
+	else:
+		trees_b.append(t)
 
 func add_stone(p: Vector3,s: Vector3) -> void:
-	stones.append(make_transform(p,s))
-	stone_colors.append(Color("#af805c").lerp(Color("#e1bb8f"),rng.randf()))
+	var t:=make_transform(p,s*1.45)
+	if (stones.size()+stones_b.size())%2==0:
+		stones.append(t)
+	else:
+		stones_b.append(t)
 
 func make_transform(p: Vector3,s: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,rng.randf_range(0.0,TAU)).scaled(s),p)
-
-func batch(label: String,shape: Mesh,transforms: Array[Transform3D],base: Color,colors: Array[Color]) -> void:
-	if transforms.is_empty():
-		return
-	var mm:=MultiMesh.new()
-	mm.transform_format=MultiMesh.TRANSFORM_3D
-	mm.use_colors=not colors.is_empty()
-	mm.mesh=shape
-	mm.instance_count=transforms.size()
-	for i in range(transforms.size()):
-		mm.set_instance_transform(i,transforms[i])
-		if mm.use_colors:
-			mm.set_instance_color(i,colors[i])
-	var m:=StandardMaterial3D.new()
-	m.albedo_color=base
-	m.vertex_color_use_as_albedo=mm.use_colors
-	m.roughness=0.92
-	var node:=MultiMeshInstance3D.new()
-	node.name=label
-	node.multimesh=mm
-	node.material_override=m
-	add_child(node)
 
 func surface(label: String,verts: PackedVector3Array,mat: Material) -> void:
 	var st:=SurfaceTool.new()
@@ -195,28 +162,6 @@ func surface(label: String,verts: PackedVector3Array,mat: Material) -> void:
 	node.mesh=st.commit()
 	node.material_override=mat
 	add_child(node)
-
-func rock_mesh() -> Mesh:
-	var st:=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var rings: Array[PackedVector3Array]=[]
-	for j in range(3):
-		var ring:=PackedVector3Array()
-		for i in range(9):
-			var a: float=TAU*float(i)/9.0+float(j)*0.12
-			var r: float=(0.45 if j==1 else 0.32)*rng.randf_range(0.78,1.18)
-			ring.append(Vector3(cos(a)*r,-0.43+float(j)*0.42+rng.randf_range(-0.10,0.10),sin(a)*r))
-		rings.append(ring)
-	for i in range(9):
-		var k: int=(i+1)%9
-		for j in range(2):
-			for p in [rings[j][i],rings[j+1][i],rings[j+1][k],rings[j][i],rings[j+1][k],rings[j][k]]:
-				st.add_vertex(p)
-		for p in [Vector3(0,0.52,0),rings[2][i],rings[2][k],Vector3(0,-0.50,0),rings[0][k],rings[0][i]]:
-			st.add_vertex(p)
-	st.generate_normals()
-	return st.commit()
 
 func make_clouds() -> void:
 	cloud_group=Node3D.new()

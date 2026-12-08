@@ -6,7 +6,7 @@ const Terrain = preload("res://world/coastal_terrain.gd")
 const Layout = preload("res://world/map_layout.gd")
 const Decor=preload("res://world/coastal_decor.gd")
 const Roadside=preload("res://world/roadside_props.gd")
-const Junkyard=preload("res://world/junkyard.gd")
+const Junkyard=preload("res://world/junkyard_level01.gd")
 var camera: Camera3D
 var status: Label
 
@@ -54,15 +54,14 @@ func _ready() -> void:
 	var yard:=Junkyard.new()
 	yard.name="ZakoldobinoJunkyard"
 	add_child(yard)
-	yard.build(roads)
-	if yard.panels<20 or yard.containers!=2 or yard.body_count!=2 or yard.tire_count<18 or yard.barrier_count!=2 or yard.gate_width<5.0:
-		push_error("Junkyard level-one geometry incomplete")
+	if not yard.build(roads):
+		push_error("New Blender junkyard import failed")
 		return
 	var decor:=Decor.new()
 	decor.name="EnvironmentDetails"
 	add_child(decor)
 	decor.build(roads,props.reserved)
-	if decor.tree_count<25 or decor.stones.size()<20 or decor.plateaus.is_empty():
+	if decor.tree_count<25 or decor.stones.size()+decor.stones_b.size()<20 or decor.plateaus.is_empty():
 		push_error("Environment placement failed")
 		return
 	camera = Camera3D.new()
@@ -85,9 +84,9 @@ func _ready() -> void:
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
 	print("GAL_DAYLIGHT_READY fog=false ambient=0.52 sun=0.88")
-	print("GAL_GODOT_BUILD_008_READY")
+	print("GAL_GODOT_BUILD_009_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 008\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 009\nFPS %d" % Engine.get_frames_per_second()
 

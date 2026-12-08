@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _initialize() -> void:
-	for path in ["res://world/materials/surface.gdshader","res://world/materials/water.gdshader","res://world/materials/mountain.gdshader","res://world/materials/chain_link.gdshader","res://world/materials/yard_soil.gdshader"]:
+	for path in ["res://world/materials/surface.gdshader","res://world/materials/water.gdshader","res://world/materials/mountain.gdshader"]:
 		var shader:=load(path) as Shader
 		if shader==null:
 			push_error("Missing shader "+path)
