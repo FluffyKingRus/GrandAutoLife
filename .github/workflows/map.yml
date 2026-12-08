@@ -1,0 +1,81 @@
+name: Map geometry validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GodotProject/world/layout.json'
+      - 'GodotProject/world/map.gd'
+      - 'GodotProject/main.tscn'
+      - 'GodotProject/project.godot'
+      - 'GodotProject/tests/**'
+      - 'tools/map/**'
+      - '.github/workflows/map.yml'
+permissions:
+  contents: read
+concurrency:
+  group: map-geometry-main
+  cancel-in-progress: false
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install geometry tooling
+        run: |
+          python -m pip install shapely==2.1.2
+          bash tools/blender/install.sh
+          bash tools/godot/install.sh
+      - name: Generate and verify geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/map-review"
+          python tools/map/geometry.py GodotProject/world/layout.json "$RUNNER_TEMP/mesh.json" | tee "$RUNNER_TEMP/map-review/geometry-report.json"
+          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/map/bake.py -- "$RUNNER_TEMP/mesh.json" GodotProject/world/map.glb
+          cp GodotProject/world/map.glb "$RUNNER_TEMP/map-review/"
+      - name: Verify Godot scene and collision
+        shell: bash
+        run: |
+          set -euo pipefail
+          skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
+          python "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
+          godot="$HOME/.local/bin/godot"
+          "$godot" --headless --path GodotProject --import 2>&1 | tee "$RUNNER_TEMP/map-review/import.log"
+          "$godot" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee "$RUNNER_TEMP/map-review/test.log"
+          "$godot" --headless --path GodotProject --fixed-fps 60 --quit-after 10 2>&1 | tee "$RUNNER_TEMP/map-review/smoke.log"
+          if grep -nE '^ *(SCRIPT ERROR|ERROR):' "$RUNNER_TEMP/map-review/"*.log; then exit 1; fi
+      - name: Capture actual game frame
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/map-review/frames"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/map-review/frames/map.png" --quit-after 3 2>&1 | tee "$RUNNER_TEMP/map-review/render.log"
+          test "$(find "$RUNNER_TEMP/map-review/frames" -name '*.png' | wc -l)" -gt 0
+          if grep -nE '^ *(SCRIPT ERROR|ERROR):' "$RUNNER_TEMP/map-review/render.log"; then exit 1; fi
+      - name: Upload map review (not a published build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-review
+          path: ${{ runner.temp }}/map-review/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Store verified generated mesh in repository
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add GodotProject/world/map.glb
+          if ! git diff --cached --quiet; then
+            git commit -m "Bake validated GrandAutoLife map geometry"
+            git push origin HEAD:main
+          fi
