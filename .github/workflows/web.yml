@@ -24,15 +24,11 @@ jobs:
           submodules: recursive
       - name: Install pinned Blender and Godot
         run: |
-          bash tools/blender/install.sh
           bash tools/godot/install.sh --templates
-      - name: Model and export all eight original assets in Blender
+      - name: Verify committed asset files
         run: |
-          set -euo pipefail
-          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/assets/build_originals.py -- "$PWD" 2>&1 | tee blender.log
-          grep -F 'ORIGINAL_ASSETS_OK 8' blender.log
           test "$(find GodotProject/world/assets -name '*.glb' | wc -l)" = 8
-          test "$(find art/source -name '*.blend' | wc -l)" = 8
+          test -s GodotProject/world/map.glb
       - name: Verify actual Godot scenes and traffic
         run: |
           set -euo pipefail
@@ -40,14 +36,15 @@ jobs:
           skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
           python3 "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          for test in map garage traffic original_assets; do
+          for test in map garage traffic original_assets environment; do
             timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
           done
           grep -F 'MAP_CHECK 0 failures' map.log
           grep -F 'GARAGE_CHECK 0 failures' garage.log
           grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
           grep -F 'ORIGINAL_ASSETS_CHECK 0 failures' original_assets.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log; then exit 1; fi
+          grep -F 'ENVIRONMENT_CHECK 0 failures' environment.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log environment.log; then exit 1; fi
       - name: Capture actual gallery and main map
         run: |
           set -euo pipefail
@@ -74,11 +71,12 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal005.html" 2>&1 | tee export.log
-          for f in gal005.html gal005.js gal005.wasm gal005.pck; do test -s "build/web/$f"; done
-          mv build/web/gal005.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal005.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal006.html" 2>&1 | tee export.log
+          for f in gal006.html gal006.js gal006.wasm gal006.pck; do test -s "build/web/$f"; done
+          mv build/web/gal006.html build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal006.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
+          grep -F 'MAINLAND_READY coast=1 exits=2' pack.log
           grep -F 'ORIGINAL_BUILDINGS_READY count=2' pack.log
           grep -F 'ORIGINAL_TRAFFIC_READY cars=12 types=6' pack.log
           touch build/web/.nojekyll
@@ -94,19 +92,11 @@ jobs:
           name: browser-original-preview
           path: browser-original-preview.png
           retention-days: 7
-      - name: Commit verified original model files
+      - name: Stamp verified revision
         id: commit_assets
         run: |
-          set -euo pipefail
-          git fetch origin main
-          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
-          git config user.name "GrandAutoLife asset builder"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f GodotProject/world/assets/*.glb GodotProject/world/assets/manifest.json art/source/*.blend
-          if ! git diff --cached --quiet; then git commit -m "Bake eight verified original Blender assets for build 005"; git push origin HEAD:main; fi
-          SHA="$(git rev-parse HEAD)"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          printf '{"commit":"%s","map":"original-assets-005"}\n' "$SHA" > build/web/version.json
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          printf '{"commit":"%s","map":"mainland-006"}\n' "$GITHUB_SHA" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web

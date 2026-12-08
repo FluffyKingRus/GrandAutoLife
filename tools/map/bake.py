@@ -6,6 +6,7 @@ source,out=map(Path,args)
 doc=json.loads(source.read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
 colors={'grass':'acc74a','grass_high':'b0c94c','water':'0595ba','rock_0':'c9995d','rock_1':'d4a36a','rock_2':'bc8b57','sidewalk':'e5bf97','asphalt':'665e5e','curb':'bb9c7d','white':'f4f1e8','yellow':'edc134'}
+colors.update({'shore_foam':'b9e8e4','extension_asphalt':'665e5e','extension_shoulder':'b6ad91','extension_mark':'edc134','tunnel_masonry':'aaa69a','tunnel_lining':'6e716e','tunnel_trim':'cbc8b8','tunnel_dark':'252f30','forest_trunk':'76634a','forest_green_0':'315a39','forest_green_1':'48794a'})
 def linear(c): return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
 def rgba(hexcolor): return tuple(linear(int(hexcolor[i:i+2],16)/255) for i in (0,2,4))+(1.0,)
 for name,data in doc['meshes'].items():
@@ -19,6 +20,8 @@ for name,data in doc['meshes'].items():
         if len(set(row))>=3: faces.append(row)
     mesh=bpy.data.meshes.new(name);mesh.from_pydata(vertices,[],faces);mesh.validate(verbose=False);mesh.update()
     assert len(mesh.polygons)>0,name
+    if name=='grass':
+        for p in mesh.polygons:p.use_smooth=True
     uv=mesh.uv_layers.new(name="UVMap")
     for poly in mesh.polygons:
         for i in poly.loop_indices:

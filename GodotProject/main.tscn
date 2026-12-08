@@ -11,7 +11,7 @@
 
 [sub_resource type="Environment" id="Environment_map"]
 background_mode = 1
-background_color = Color(0.55, 0.67, 0.26, 1)
+background_color = Color(0.60, 0.76, 0.84, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 0.97, 0.91, 1)
 ambient_light_energy = 0.42
@@ -41,7 +41,7 @@ projection = 0
 keep_aspect = 1
 fov = 50.0
 near = 0.3
-far = 1000.0
+far = 1500.0
 current = true
 
 [node name="ReferenceLayer" type="Node3D" parent="."]

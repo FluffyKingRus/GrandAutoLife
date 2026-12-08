@@ -1,0 +1,164 @@
+"""GrandAutoLife mainland 006. Deterministic authored terrain, forest and portals.
+Coordinates in metres: x east, z toward sea, h up. Blender receives x,-z,h.
+"""
+import math, random, bisect
+from shapely.geometry import Polygon, Point, LineString
+from shapely.ops import unary_union
+from math import sin,cos,pi,exp,sqrt
+def build_landscape(D,world,catmull,face,flat,road,walk):
+    # Preserve the approved waterfront between the two former island edges.
+    original=sorted([world(p) for p in D["coast"] if -20<=p[0]<=1650 and p[1]>=590])
+    assert len(original)>30
+    left,right=original[0],original[-1]
+    extent=2000.
+    # Along the outer map the coastline bends gently to approximately screen-horizontal.
+    def outer(x,anchor):
+        dx=x-anchor[0]
+        return anchor[1]-.52*dx+5*sin(dx/34)+12*sin(dx/113)
+    raw=[(float(x),outer(x,left)) for x in range(-2000,-int(abs(left[0])),20) if x<left[0]]
+    raw+=original
+    raw += [(float(x),outer(x,right)) for x in range(120,2001,20) if x>right[0]]
+    if raw[-1][0]!=extent:raw.append((extent,outer(extent,right)))
+    raw.sort()
+    # Variable resolution: 3.5 m around the town, coarser beyond.
+    xs=sorted(set([p[0] for p in raw]+[float(x) for x in range(-180,181,4)]+[-2000.,2000.]))
+    rx=[p[0] for p in raw]
+    def shore(x):
+        i=max(0,min(len(raw)-2,bisect.bisect_right(rx,x)-1))
+        a,b=raw[i:i+2]
+        return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])
+    coastline=[(x,shore(x)) for x in xs]
+    depth=3300.
+    land=Polygon(coastline+[(extent,shore(extent)-depth),(-extent,shore(-extent)-depth)]).buffer(0)
+    assert land.buffer(.001).covers(walk), "Original roads outside mainland"
+    # Two explicitly authored exits. Their first point is exactly an existing road endpoint.
+    exits=[
+        ("west", [world(D["nodes"]["west_end"]),(-64,-60.6),(-55,-66),(-49,-76),(-46,-91),(-45,-109),(-45,-125)],(-45,-109)),
+        ("north",[world(D["nodes"]["spur_end"]),(-20,-49),(-25,-55),(-28,-65),(-27,-78),(-25,-99),(-25,-115)],(-25,-99))]
+    routes=[];approaches=[]
+    for name,points,portal in exits:
+        line=LineString(catmull(points))
+        s=line.project(Point(portal))
+        approaches.append(LineString([line.interpolate(i).coords[0] for i in [*range(0,math.ceil(s+5)),s+5]]))
+        routes.append((name,line,s))
+    corridor=unary_union(approaches)
+    # Continuous non-periodic mountain ridges, lower foothills by town. The city is flat.
+    # Smooth masks preserve the existing road and building heights.
+    def smooth(a,b,x):
+        t=max(0.,min(1.,(x-a)/(b-a)));return t*t*(3-2*t)
+    peaks=[(-145,-154,64,80,74),(-45,-220,83,100,92),(93,-153,54,78,68),
+           (203,-255,105,108,116),(-260,-290,132,105,116),
+           (-390,-470,161,172,140),(-80,-520,157,150,155),
+           (236,-580,174,167,155),(445,-380,129,160,120)]
+    def height(x,z):
+        outside=max(abs(x)-111.,-64.-z,0.)
+        gate=smooth(0.,38.,outside)
+        coastmask=smooth(8.,42.,shore(x)-z)
+        if gate==0 or coastmask==0:return 0.
+        ridge=max(a*exp(-((x-cx)/sx)**2-((z-cz)/sz)**2) for cx,cz,a,sx,sz in peaks)
+        noise=(sin(x*.034+sin(z*.023)*1.5)*cos(z*.026)+.43*sin(x*.081-z*.053)+.20*cos(x*.17+z*.13))/1.63
+        far=smooth(130.,500.,outside)
+        h=gate*coastmask*max(0.,ridge*(.90+.23*noise)+8*(.5+.5*noise)+far*(35+18*sin(x*.009+z*.008)))
+        if z>-145 and abs(x)<125:
+            h*=smooth(5.5,18.,Point(x,z).distance(corridor))
+        return h
+    ds=[0.,2.,4.,8.,12.]+[float(x) for x in range(16,261,4)]+[float(x) for x in range(272,601,12)]+[float(x) for x in range(624,3300,36)]+[depth]
+    ds=sorted(set(ds))
+    grid=[]
+    for x,z0 in coastline:
+        grid.append([(x,-(z0-d),height(x,z0-d)) for d in ds])
+    for i in range(len(xs)-1):
+        for j in range(len(ds)-1):
+            a,b,c,d=grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]
+            face("grass",[a,b,c]);face("grass",[a,c,d])
+    # Only the genuine coastline has cliffs. Irregular layered rock, no island sides.
+    for i,((x,z),(xx,zz)) in enumerate(zip(coastline,coastline[1:])):
+        def p(x,z,k):
+            off=[0.,.47+.18*sin(x*.7),1.32+.35*sin(x*.41),2.42+.44*cos(x*.33)][k]
+            h=[0.,-1.6+.4*sin(x*.67),-4.1+.5*cos(x*.29),-7.35][k]
+            return (x,-(z+off),h)
+        for k in range(3):
+            a,b,c,d=p(x,z,k),p(xx,zz,k),p(xx,zz,k+1),p(x,z,k+1)
+            face("rock_"+str((i+k)%3),[a,b,c]);face("rock_"+str((i+k+1)%3),[a,c,d])
+        # foam hugs the base of the cliff, not a huge white outline.
+        a=2.58+.42*cos(x*.33);b=2.58+.42*cos(xx*.33)
+        w=.42+.35*(.5+.5*sin(x*.71))
+        ww=.42+.35*(.5+.5*sin(xx*.71))
+        face("shore_foam",[(x,-(z+a),-7.08),(x,-(z+a+w),-7.08),(xx,-(zz+b+ww),-7.08),(xx,-(zz+b),-7.08)])
+    water=Polygon(coastline+[(extent,2200),(-extent,2200)]).buffer(0)
+    flat("water",water,-7.15)
+    # Decorative extension roads never enter the traffic graph. No duplicate original surfaces.
+    for name,line,s in routes:
+        strip=line.buffer(3.5,quad_segs=8)
+        shoulder=strip.buffer(1.0,quad_segs=8).difference(strip).difference(walk)
+        flat("extension_asphalt",strip.difference(road),.06)
+        flat("extension_shoulder",shoulder,.035)
+        for i in range(3,math.floor(line.length),4):
+            seg=LineString([line.interpolate(i),line.interpolate(min(i+2.2,line.length))]).buffer(.085,cap_style=2).difference(road)
+            flat("extension_mark",seg,.075)
+        # Masonry portal with a genuine arched opening, a deep inner lining and dark end.
+        pos=line.interpolate(s);end=line.interpolate(s+1.0)
+        vx,vz=end.x-pos.x,end.y-pos.y;n=math.hypot(vx,vz);vx/=n;vz/=n
+        rx_,rz_=-vz,vx
+        def v(x,h,d=0.):
+            return (pos.x+rx_*x+vx*d,-(pos.y+rz_*x+vz*d),h)
+        N=16;inner=[(-3.85,0.),(-3.85,2.8)]+[(3.85*cos(pi-pi*i/N),2.8+3.0*sin(pi-pi*i/N)) for i in range(1,N+1)]+[(3.85,0.)]
+        outer=[(-5.1,0.),(-5.1,2.8)]+[(5.1*cos(pi-pi*i/N),2.8+4.0*sin(pi-pi*i/N)) for i in range(1,N+1)]+[(5.1,0.)]
+        for i in range(len(inner)-1):
+            a,b=inner[i:i+2];c,d=outer[i:i+2]
+            face("tunnel_masonry",[v(*a),v(*b),v(*d),v(*c)])
+            face("tunnel_masonry",[v(*c),v(*d),v(*d,1.5),v(*c,1.5)])
+            face("tunnel_lining",[v(*a),v(*b),v(*b,10.),v(*a,10.)])
+            # Contrasting narrow bevel edging follows the arch.
+            k=.20;aa=(a[0]*(1+k/3.85),a[1]+k if a[1]>2.7 else a[1]);bb=(b[0]*(1+k/3.85),b[1]+k if b[1]>2.7 else b[1])
+            face("tunnel_trim",[v(*a,-.04),v(*b,-.04),v(*bb,-.04),v(*aa,-.04)])
+        face("tunnel_dark",[v(*p,10.05) for p in inner])
+        # Flared retaining walls alongside road approach.
+        for side in (-1,1):
+            pts=[v(side*4.85,0,-.2),v(side*5.6,0,-6.5),v(side*5.6,1.15,-6.5),v(side*4.85,3.8,-.2)]
+            face("tunnel_masonry",pts)
+            face("tunnel_trim",[pts[2],pts[3],v(side*5.1,3.8,-.2),v(side*5.85,1.15,-6.5)])
+    # Sample actual triangulated ground for tree placement; no floating trees.
+    def ground(x,z):
+        i=max(0,min(len(xs)-2,bisect.bisect_right(xs,x)-1));t=(x-xs[i])/(xs[i+1]-xs[i])
+        d=shore(x)-z;j=max(0,min(len(ds)-2,bisect.bisect_right(ds,d)-1));u=max(0.,min(1.,(d-ds[j])/(ds[j+1]-ds[j])))
+        a,b,c,e=grid[i][j][2],grid[i+1][j][2],grid[i+1][j+1][2],grid[i][j+1][2]
+        return a+(b-a)*t+(c-b)*u if t>=u else a+(e-a)*u+(c-e)*t
+    rng=random.Random(606)
+    trees=0
+    def tree(x,z,h,s,variant,far):
+        # Tapered trunk, irregular layered foliage rings, independent shapes per tree.
+        n=5 if far else 7
+        a=rng.uniform(0,2*pi)
+        def ring(r,y,jitter=0.):
+            return [(x+cos(a+2*pi*i/n)*r*(1+rng.uniform(-jitter,jitter)),-z+sin(a+2*pi*i/n)*r*(1+rng.uniform(-jitter,jitter)),h+y) for i in range(n)]
+        def sides(key,A,B):
+            for i in range(n):face(key,[A[i],A[(i+1)%n],B[(i+1)%n],B[i]])
+        A=ring(s*.07,-.24);B=ring(s*.036,s*.64);sides("forest_trunk",A,B)
+        if variant==0:
+            # Spruce: narrow upper crown with irregular drooping skirt.
+            for level in range(3 if not far else 2):
+                y=s*(.17+.20*level);r=s*(.26-.052*level)
+                A=ring(r*.68,y,.12);B=ring(r,y+s*.09,.18);C=ring(r*.12,y+s*.48,.12)
+                key="forest_green_"+str(level%2)
+                sides(key,A,B);sides(key,B,C)
+                face(key,C)
+        else:
+            # Broad-leaf pine/birch silhouette: rounded, asymmetric lobes.
+            A=ring(s*.12,s*.30,.16);B=ring(s*.30,s*.53,.18);C=ring(s*.25,s*.77,.20);E=ring(s*.05,s*.98,.12)
+            sides("forest_green_0",A,B);sides("forest_green_1",B,C);sides("forest_green_1",C,E);face("forest_green_1",E)
+    for spacing,bounds,prob in [(9,(-280,285,-340,-72),.52),(24,(-660,665,-760,-170),.32)]:
+        x0,x1,z0,z1=bounds
+        for ix in range(x0,x1,spacing):
+            for iz in range(z0,z1,spacing):
+                x=ix+rng.uniform(-spacing*.32,spacing*.32);z=iz+rng.uniform(-spacing*.32,spacing*.32)
+                if spacing==24 and -290<x<295 and z>-350:continue
+                if abs(x)<113 and z>-72:continue
+                if shore(x)-z<18 or Point(x,z).distance(corridor)<11:continue
+                h=ground(x,z)
+                if h>108 or h<.8:continue
+                cluster=.66+.25*sin(x*.055+z*.022)+.18*cos(z*.061-x*.019)
+                if rng.random()>prob*cluster:continue
+                tree(x,z,h-.05,rng.uniform(4.0,8.0) if spacing==9 else rng.uniform(6.,10.),rng.randrange(2),spacing==24);trees+=1
+    assert trees>200,trees
+    return land,{"terrain_seed":606,"terrain_x_extent_m":[-extent,extent],"terrain_depth_m":depth,"forest_instances":trees,"exits":[{"name":n,"length_m":round(l.length,1),"portal_m":[round(l.interpolate(s).x,2),round(l.interpolate(s).y,2)]} for n,l,s in routes]}

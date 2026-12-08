@@ -1,0 +1,29 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 meadow : source_color = vec4(0.55,0.70,0.30,1.0);
+uniform vec4 pasture : source_color = vec4(0.40,0.57,0.29,1.0);
+uniform vec4 upland : source_color = vec4(0.33,0.49,0.37,1.0);
+uniform vec4 stone : source_color = vec4(0.55,0.56,0.50,1.0);
+uniform vec4 snow : source_color = vec4(0.83,0.86,0.84,1.0);
+varying vec3 world_p;
+varying vec3 world_n;
+float hash2(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float noise2(vec2 p) {
+    vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+    return mix(mix(hash2(i),hash2(i+vec2(1.0,0.0)),f.x),mix(hash2(i+vec2(0.0,1.0)),hash2(i+vec2(1.0,1.0)),f.x),f.y);
+}
+void vertex() {
+    world_p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+    world_n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+}
+void fragment() {
+    vec2 p=world_p.xz;
+    float height=max(world_p.y,0.0);
+    float slope=1.0-abs(normalize(world_n).y);
+    float field=noise2(p*0.055)*0.72+noise2(p*0.23)*0.20+noise2(p*0.95)*0.08;
+    vec3 col=mix(meadow.rgb,pasture.rgb,smoothstep(0.13,0.88,field)*0.65);
+    col=mix(col,upland.rgb,smoothstep(17.0,95.0,height)*0.80);
+    col=mix(col,stone.rgb,smoothstep(0.18,0.58,slope)*smoothstep(8.0,65.0,height));
+    col=mix(col,snow.rgb,smoothstep(126.0,164.0,height)*(1.0-smoothstep(0.42,0.8,slope)));
+    ALBEDO=col; ROUGHNESS=1.0; SPECULAR=0.0;
+}

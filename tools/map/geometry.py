@@ -1,5 +1,6 @@
 """Build meter-space geometry from the manually traced approved reference. No runtime image."""
 import json, math, sys
+from landscape import build_landscape
 from pathlib import Path
 from shapely import constrained_delaunay_triangles
 from shapely.geometry import LineString, Point, Polygon, box
@@ -49,19 +50,14 @@ node={k:world(v) for k,v in D['nodes'].items()}; paths=[]; degree={k:0 for k in 
 for a,b,kind,pts in D['roads']:
     line=LineString(catmull([node[a],*[world(p) for p in pts],node[b]])); paths.append((a,b,kind,line)); degree[a]+=1;degree[b]+=1
 road=unary_union([l.buffer(HALF,quad_segs=12) for _,_,_,l in paths]).buffer(2.0,quad_segs=12).buffer(-2.0,quad_segs=12).simplify(.015,preserve_topology=True)
-walk=road.buffer(SIDE,quad_segs=12); land=Polygon([world(p) for p in D['coast']]).buffer(0)
-assert land.buffer(.001).covers(walk), f'road/sidewalk outside land: {walk.difference(land).area:.2f} m2'
+walk=road.buffer(SIDE,quad_segs=12)
+land,environment_report=build_landscape(D,world,catmull,face,flat,road,walk)
 assert road.geom_type=='Polygon', 'road network disconnected'
-flat('grass',land,0); cliff('rock',land,0,-7.0); flat('water',box(-300,-220,300,220),-7.15)
 flat('sidewalk',walk.difference(road),.13); flat('asphalt',road,.06)
 for p in polys(road):
     for ring in [p.exterior,*p.interiors]:
         for (x,z),(xx,zz) in zip(ring.coords,list(ring.coords)[1:]):
             face('curb',[(x,-z,.06),(xx,-zz,.06),(xx,-zz,.13),(x,-z,.13)])
-for t in D['terraces']:
-    h=t['height']; g=Polygon([world(p,h) for p in t['top']]).buffer(0).intersection(land).difference(walk.buffer(2.0)).simplify(.25,preserve_topology=True)
-    for poly in polys(g):
-        if poly.area>20: flat('grass_high',poly,h);cliff('rock',poly,h,0)
 clear=unary_union([Point(node[k]).buffer(5.5) for k,v in degree.items() if v>=3])
 for a,b,kind,line in paths:
     for dist in range(1,math.floor(line.length),4):
@@ -107,4 +103,5 @@ def visit(start,blocked=None):
 assert len(visit('west_end'))==len(node)
 assert 'east_entry' not in visit('west_end',frozenset(('gate','east_entry')))
 report={'lane_width_m':HALF,'road_width_m':HALF*2,'sidewalk_width_m':SIDE,'width_samples':len(widths),'sampled_width_range_m':[round(min(widths),3),round(max(widths),3)],'road_segments':len(paths),'junctions':sum(v>=3 for v in degree.values()),'road_area_m2':round(road.area,1),'plots':plots,'camera_pitch_deg':D['camera_pitch_deg'],'mesh_triangles':{k:sum(len(f)-2 for f in m['faces']) for k,m in meshes.items()}}
+report['environment']=environment_report
 Path(sys.argv[2]).write_text(json.dumps({'meshes':meshes,'report':report},separators=(',',':')));print(json.dumps(report,indent=2))

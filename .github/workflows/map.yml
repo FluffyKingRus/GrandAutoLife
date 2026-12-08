@@ -8,7 +8,9 @@ on:
       - 'GodotProject/world/map.gd'
       - 'GodotProject/main.tscn'
       - 'GodotProject/project.godot'
-      - 'GodotProject/tests/**'
+      - 'GodotProject/tests/map_check.gd'
+      - 'GodotProject/tests/environment_check.gd'
+      - 'GodotProject/world/environment/**'
       - 'tools/map/**'
       - '.github/workflows/map.yml'
 permissions:
@@ -47,7 +49,11 @@ jobs:
           python "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
           godot="$HOME/.local/bin/godot"
           "$godot" --headless --path GodotProject --import 2>&1 | tee "$RUNNER_TEMP/map-review/import.log"
-          "$godot" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee "$RUNNER_TEMP/map-review/test.log"
+          for name in map garage traffic original_assets environment; do
+            timeout 90 "$godot" --headless --path GodotProject --script "res://tests/${name}_check.gd" 2>&1 | tee "$RUNNER_TEMP/map-review/$name.log"
+          done
+          grep -F "ENVIRONMENT_CHECK 0 failures" "$RUNNER_TEMP/map-review/environment.log"
+          grep -F "TRAFFIC_CHECK 0 failures" "$RUNNER_TEMP/map-review/traffic.log"
           "$godot" --headless --path GodotProject --fixed-fps 60 --quit-after 10 2>&1 | tee "$RUNNER_TEMP/map-review/smoke.log"
           if grep -nE '^ *(SCRIPT ERROR|ERROR):' "$RUNNER_TEMP/map-review/"*.log; then exit 1; fi
       - name: Capture actual game frame
@@ -55,9 +61,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/map-review/frames"
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/map-review/frames/map.png" --quit-after 3 2>&1 | tee "$RUNNER_TEMP/map-review/render.log"
-          test "$(find "$RUNNER_TEMP/map-review/frames" -name '*.png' | wc -l)" -gt 0
-          if grep -nE '^ *(SCRIPT ERROR|ERROR):' "$RUNNER_TEMP/map-review/render.log"; then exit 1; fi
+          for mode in coast-view wide-view west-view east-view mountain-view shore-close; do
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/map-review/frames/$mode.png" --quit-after 3 -- --$mode 2>&1 | tee "$RUNNER_TEMP/map-review/$mode.log"
+            test -s "$RUNNER_TEMP/map-review/frames/${mode}00000002.png"
+          done
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 720x1280 --write-movie "$RUNNER_TEMP/map-review/frames/portrait.png" --quit-after 3 -- --wide-view 2>&1 | tee "$RUNNER_TEMP/map-review/portrait.log"
+          test -s "$RUNNER_TEMP/map-review/frames/portrait00000002.png"
+          if grep -nE '^ *(SCRIPT ERROR|SHADER ERROR|ERROR):' "$RUNNER_TEMP/map-review/"*.log; then exit 1; fi
       - name: Upload map review (not a published build)
         uses: actions/upload-artifact@v4
         with:

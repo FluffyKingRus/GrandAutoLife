@@ -20,7 +20,7 @@ func _initialize() -> void:
         check(absf(cam.rotation_degrees.x + 35.0) < 0.02, "Pitch changed")
         check(absf(cam.rotation_degrees.y - 35.0) < 0.02, "Yaw conversion changed")
         check(absf(cam.fov - 50.0) < 0.01, "FOV changed")
-        check(absf(cam.near - 0.3) < 0.01 and absf(cam.far - 1000.0) < 0.01, "Clip planes changed")
+        check(absf(cam.near - 0.3) < 0.01 and absf(cam.far - 1500.0) < 0.01, "Clip planes changed")
         check(cam.position.distance_to(cam.basis.z * 280.0) < 0.02, "Initial focus")
         scene.call("_zoom", 0.5)
         check(cam.position.distance_to(cam.basis.z * 140.0) < 0.02, "Zoom lost focus")
@@ -30,7 +30,7 @@ func _initialize() -> void:
         check((cam.position - before).dot(cam.basis.x) < 0.0, "Horizontal pan direction")
         check(absf(cam.position.y - before.y) < 0.01, "Pan changed elevation")
     var meshes := scene.get_node("MapGeometry").find_children("*", "MeshInstance3D", true, false)
-    check(meshes.size() == 11, "Unexpected number of mesh layers")
+    check(meshes.size() == 21, "Unexpected number of mainland mesh layers: "+str(meshes.size()))
     check(scene.find_children("*", "StaticBody3D", true, false).size() >= 7, "Missing terrain collision")
     for n in meshes:
         check((n as MeshInstance3D).mesh != null, "Empty mesh " + String(n.name))

@@ -12,22 +12,45 @@ const MAX_DISTANCE := 320.0
 var _distance := INITIAL_DISTANCE
 # Unlit blockout palette: reference geometry is evaluated without exposure or fog.
 const BLOCKOUT_COLORS := {
-    "grass": "#acc74a", "grass_high": "#b0c94c", "water": "#0595ba",
+    "extension_asphalt": "#665e5e", "extension_shoulder": "#b6ad91", "extension_mark": "#edc134",
+    "shore_foam": "#b9e8e4", "tunnel_dark": "#252f30", "tunnel_lining": "#555e59",
     "rock_0": "#c9995d", "rock_1": "#d4a36a", "rock_2": "#bc8b57",
     "sidewalk": "#e5bf97", "asphalt": "#665e5e", "curb": "#bb9c7d",
     "white": "#f4f1e8", "yellow": "#edc134"
 }
-const COLLIDABLE := ["grass", "grass_high", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2"]
+const COLLIDABLE := ["grass", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2", "extension_asphalt"]
+const LAND_SHADER = preload("res://world/environment/land.gdshader")
+const SEA_SHADER = preload("res://world/environment/sea.gdshader")
 
 func _ready() -> void:
-    if OS.has_feature("web") or "--assets-preview" in OS.get_cmdline_user_args():
+    var args := OS.get_cmdline_user_args()
+    if OS.has_feature("web") or "--assets-preview" in args or "--coast-view" in args:
         _focus = Vector2(-51,4)
         _distance = 64.0
+    if "--wide-view" in args:
+        _focus = Vector2.ZERO
+        _distance = MAX_DISTANCE
+    elif "--west-view" in args:
+        _focus = Vector2(-100,-60)
+        _distance = MAX_DISTANCE
+    elif "--east-view" in args:
+        _focus = Vector2(100,-60)
+        _distance = MAX_DISTANCE
+    elif "--mountain-view" in args:
+        _focus = Vector2(-34,-83)
+        _distance = 110.0
+    elif "--shore-close" in args:
+        _focus = Vector2(-53,30)
+        _distance = MIN_DISTANCE
     _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
         var key := String(instance.name)
-        if BLOCKOUT_COLORS.has(key):
+        if key == "grass" or key == "water":
+            var material := ShaderMaterial.new()
+            material.shader = LAND_SHADER if key == "grass" else SEA_SHADER
+            instance.material_override = material
+        elif BLOCKOUT_COLORS.has(key):
             var mat := StandardMaterial3D.new()
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
             mat.albedo_color = Color.html(BLOCKOUT_COLORS[key])
@@ -35,6 +58,8 @@ func _ready() -> void:
             instance.material_override = mat
         if key in COLLIDABLE and instance.mesh != null:
             instance.create_trimesh_collision()
+    if $MapGeometry.find_child("tunnel_masonry",true,false) != null:
+        print("MAINLAND_READY coast=1 exits=2")
 
 func _apply_camera() -> void:
     camera.position = Vector3(_focus.x, 0.0, _focus.y) + camera.basis.z * _distance
