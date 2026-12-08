@@ -34,6 +34,13 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/trial/preview.png" --quit-after 3 --scene res://tests/reference_trial.tscn 2>&1 | tee render.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' render.log; then exit 1; fi
           test "$(find "$RUNNER_TEMP/trial" -name '*.png' | wc -l)" -gt 0
+          for mode in close east before; do
+            extra="--trial-$mode"
+            if [ "$mode" = before ]; then extra="--trial-close --trial-before"; fi
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/trial/$mode.png" --quit-after 3 --scene res://tests/reference_trial.tscn -- $extra 2>&1 | tee "$mode.log"
+            if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "$mode.log"; then exit 1; fi
+            test -s "$RUNNER_TEMP/trial/${mode}00000002.png"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: reference-trial-preview

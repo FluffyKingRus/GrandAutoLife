@@ -12,8 +12,11 @@ var colors: Dictionary = {}
 var cached: Dictionary = {}
 
 func _ready() -> void:
-    world.set("_focus", Vector2(-46, 1))
-    world.set("_distance", 95.0)
+    var args := OS.get_cmdline_user_args()
+    var east := "--trial-east" in args
+    var closeup := "--trial-close" in args
+    world.set("_focus", Vector2(26, -10) if east else (Vector2(-54, -3) if closeup else Vector2(-46, 1)))
+    world.set("_distance", 63.0 if east else (58.0 if closeup else 95.0))
     world.call("_apply_camera")
     # Use original geometry, only uniform scale and our own neutral colors.
     _place("Buildings/Car_Service.glb", Vector3(-47, .02, -7), 1.8, 0, "#e1c8a9")
@@ -31,7 +34,7 @@ func _ready() -> void:
     _place("Vegetation/square_bush.glb", Vector3(-66,.02,23.8),1.0,20,"#63853f")
     # Cars normalized to approx. 4.3–5 m, ground-aligned from original lower bound.
     _place("Vehicles/Car_Mercedes.glb",Vector3(-39,.12,-13),2.0,35,"#a44535",true)
-    _place("Vehicles/Car_cadillac.glb",Vector3(-52,.06,-12),1.85,72,"#d4c2a2",true)
+    _place("Vehicles/Car_cadillac.glb",Vector3(-53,.06,5.1),1.85,-115,"#d4c2a2",true)
     _place("Vehicles/Car_electro_white.glb",Vector3(23,.06,-4.5),2.0,90,"#b7d5da",true)
     _place("Vehicles/Car_Mercedes.glb",Vector3(33,.06,-8),2.0,-90,"#405f83",true)
     # Existing street at z=-6.256; keep existing lane markings above the surface.
@@ -55,6 +58,8 @@ func _ready() -> void:
     material.position = Vector2(160,48)
     material.pressed.connect(_materials)
     hud.add_child(material)
+    if "--trial-before" in args:
+        layer.visible = false
     _label()
     if errors != 0:
         push_error("REFERENCE_TRIAL missing assets: " + str(errors))
