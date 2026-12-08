@@ -1,0 +1,41 @@
+name: Local mesh trial — render only
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GodotProject/tests/reference_trial.*'
+      - 'tools/reference_trial/**'
+      - '.github/workflows/reference-trial.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/reference_trial/prepare.py
+      - run: bash tools/godot/install.sh
+      - name: Verify actual Godot scene
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          timeout 60 "$GODOT" --headless --path GodotProject --scene res://tests/reference_trial.tscn -- --trial-check 2>&1 | tee trial.log
+          grep -F 'REFERENCE_TRIAL_READY instances=25' trial.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log trial.log; then exit 1; fi
+      - name: Render real scene, not an image mockup
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trial"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/trial/preview.png" --quit-after 3 --scene res://tests/reference_trial.tscn 2>&1 | tee render.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' render.log; then exit 1; fi
+          test "$(find "$RUNNER_TEMP/trial" -name '*.png' | wc -l)" -gt 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-trial-preview
+          path: ${{ runner.temp }}/trial/*.png
+          retention-days: 3

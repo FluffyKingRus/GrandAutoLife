@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 *.blend1
 *.log
+
+GodotProject/world/reference_local/
