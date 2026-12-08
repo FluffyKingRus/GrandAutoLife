@@ -1,7 +1,6 @@
 extends Node3D
 const Layout = preload("res://world/map_layout.gd")
-var waves: Array[MeshInstance3D] = []
-var clock: float=0.0
+const Surfaces=preload("res://world/surface_materials.gd")
 
 func build() -> void:
 	var grass := PackedVector3Array()
@@ -16,18 +15,13 @@ func build() -> void:
 				quad(cliff,a,b,c,d)
 			else:
 				quad(grass,a,b,c,d)
-	mesh("Terrace grass",grass,Color("#80a84b"))
-	mesh("Sandstone coast",cliff,Color("#c69a6a"))
+	mesh("Terrace grass",grass,Color("#83ad4c")).material_override=Surfaces.textured(Color("#83ad4c"),0)
+	mesh("Sandstone coast",cliff,Color("#c69a6a")).material_override=Surfaces.textured(Color("#d0a073"),2)
 	var ocean := PackedVector3Array()
 	quad(ocean,Vector3(-350,-6.0,-160),Vector3(350,-6.0,-160),Vector3(350,-6.0,300),Vector3(-350,-6.0,300))
-	mesh("Ocean",ocean,Color("#258ba8"))
-	for i in range(3):
-		var line := PackedVector3Array()
-		for x in range(-180,180,2):
-			var z: float=Layout.shore(x)+float(i)*1.3
-			var z2: float=Layout.shore(x+2)+float(i)*1.3
-			quad(line,Vector3(x,-5.94,z),Vector3(x+2,-5.94,z2),Vector3(x+2,-5.94,z2+0.38),Vector3(x,-5.94,z+0.38))
-		waves.append(mesh("Surf "+str(i),line,Color("#a9e3df")))
+	var sea: MeshInstance3D=mesh("Ocean",ocean,Color("#258ba8"))
+	sea.material_override=Surfaces.water()
+	sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for lot in Layout.lots():
 		var center: Vector2=lot["center"]
 		var radii: Vector2=lot["radii"]
@@ -39,7 +33,7 @@ func build() -> void:
 			var p: Vector2=center+Vector2(cos(a)*radii.x,sin(a)*radii.y).rotated(rotation)
 			var q: Vector2=center+Vector2(cos(b)*radii.x,sin(b)*radii.y).rotated(rotation)
 			v.append_array(PackedVector3Array([Vector3(center.x,0.012,center.y),Vector3(p.x,0.012,p.y),Vector3(q.x,0.012,q.y)]))
-		mesh(lot["id"],v,Color("#c9aa72"))
+		mesh(lot["id"],v,Color("#c9aa72")).material_override=Surfaces.textured(Color("#d5b87f"),1)
 	# Distant hills sit north of the playable road corridor; no road is buried.
 	for band in range(3):
 		var ridge := PackedVector3Array()
@@ -54,7 +48,7 @@ func build() -> void:
 		mesh("Distant ridge "+str(band),ridge,colors[band])
 
 func mountain(x: float,z: float,band: int) -> Vector3:
-	var h: float=exp(-pow(z/12.0,2.0))*(15.0+band*9.0)*(0.8+0.24*sin(x*0.035+band)+0.12*cos(x*0.094))
+	var h: float=exp(-pow(z/13.0,2.0))*(19.0+band*12.0)*(0.72+0.24*sin(x*0.035+band)+0.13*cos(x*0.094)+0.08*sin(x*0.21+band))
 	return Vector3(x,h-0.2,-148.0-float(band)*35.0+z)
 
 func quad(out: PackedVector3Array,a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
@@ -77,7 +71,3 @@ func mesh(label: String,vertices: PackedVector3Array,color: Color) -> MeshInstan
 	add_child(instance)
 	return instance
 
-func _process(delta: float) -> void:
-	clock+=delta
-	for i in range(waves.size()):
-		waves[i].position.z=sin(clock*0.9-float(i)*0.7)*0.7

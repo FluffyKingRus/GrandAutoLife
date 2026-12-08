@@ -4,6 +4,7 @@ const CameraRig = preload("res://world/camera_rig.gd")
 const Roads = preload("res://world/road_network.gd")
 const Terrain = preload("res://world/coastal_terrain.gd")
 const Layout = preload("res://world/map_layout.gd")
+const Decor=preload("res://world/coastal_decor.gd")
 var camera: Camera3D
 var status: Label
 
@@ -11,6 +12,9 @@ func _ready() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("#a6cfe1")
+	environment.fog_enabled=true
+	environment.fog_light_color=Color("#abcbdc")
+	environment.fog_density=0.0015
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#e1eaf2")
 	environment.ambient_light_energy = 0.65
@@ -20,7 +24,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_color = Color("#fff1d2")
-	sun.light_energy = 1.15
+	sun.light_energy = 1.30
 	sun.shadow_enabled = true
 	add_child(sun)
 	var terrain := Terrain.new()
@@ -35,6 +39,13 @@ func _ready() -> void:
 		if roads.distance_at(j) >= -2.0:
 			push_error("Junction not connected: %s" % j)
 			return
+	var decor:=Decor.new()
+	decor.name="EnvironmentDetails"
+	add_child(decor)
+	decor.build(roads)
+	if decor.tree_count<25 or decor.stones.size()<20 or decor.plateaus.is_empty():
+		push_error("Environment placement failed")
+		return
 	camera = Camera3D.new()
 	camera.set_script(CameraRig)
 	add_child(camera)
@@ -54,9 +65,9 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_002_READY")
+	print("GAL_GODOT_BUILD_003_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 002\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 003\nFPS %d" % Engine.get_frames_per_second()
 

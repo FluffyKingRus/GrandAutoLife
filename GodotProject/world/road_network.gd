@@ -1,5 +1,6 @@
 extends Node3D
 const Layout = preload("res://world/map_layout.gd")
+const Surfaces=preload("res://world/surface_materials.gd")
 # Rasterized signed-distance union of all centerlines, then clip each triangle
 # exactly at material boundaries. No stacked circular junction patches.
 const STEP: float = 0.75
@@ -112,6 +113,10 @@ func add_surface(label: String, vertices: PackedVector3Array,color: Color) -> vo
 	instance.name=label
 	instance.mesh=mesh
 	instance.material_override=mat
+	if label=="Connected asphalt":
+		instance.material_override=Surfaces.textured(Color("#65646a"),3)
+	elif label=="Continuous sidewalk":
+		instance.material_override=Surfaces.textured(Color("#d2c1a8"),4)
 	add_child(instance)
 
 func near_junction(p: Vector2,radius: float) -> bool:
