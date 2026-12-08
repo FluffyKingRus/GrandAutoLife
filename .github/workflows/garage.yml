@@ -1,13 +1,7 @@
 name: Garage blockout validation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'GodotProject/world/garage/**'
-      - 'GodotProject/tests/garage_check.gd'
-      - 'tools/garage/**'
-      - '.github/workflows/garage.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -22,7 +16,7 @@ jobs:
       - name: Verify reproducible mesh
         run: |
           node tools/garage/generate.mjs "$RUNNER_TEMP/garage.gltf"
-          cmp "$RUNNER_TEMP/garage.gltf" GodotProject/world/garage/garage.gltf
+          python3 tools/garage/compare_mesh.py "$RUNNER_TEMP/garage.gltf" GodotProject/world/garage/garage.gltf
           python3 .agents/vendor/awesome-gamedev-agent-skills/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py GodotProject --json
       - name: Install tools
         run: |

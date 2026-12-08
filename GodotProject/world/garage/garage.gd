@@ -1,7 +1,8 @@
 extends Node3D
 ## Separate replaceable blockout meshes; actual geometry and collision, not a billboard.
 func _ready() -> void:
-    for child in find_children("*", "MeshInstance3D", true, false):
+    var meshes := find_children("*", "MeshInstance3D", true, false)
+    for child in meshes:
         var m := child as MeshInstance3D
         if m.mesh == null:
             continue
@@ -9,3 +10,5 @@ func _ready() -> void:
         if key == "Yard" or key == "Driveway" or key == "Garage_Floor":
             continue # existing world surface is the temporary ground collider
         m.create_trimesh_collision()
+
+    print("GAL_GARAGE_READY meshes=", meshes.size())
