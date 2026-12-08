@@ -14,6 +14,7 @@ var stone_colors: Array[Color]=[]
 var flowers: Array[Transform3D]=[]
 var cloud_group: Node3D
 var cloud_clock: float=0.0
+var cloud_origins: Array[Vector3]=[]
 var tree_count: int=0
 
 func build(network: Node) -> void:
@@ -43,7 +44,7 @@ func build(network: Node) -> void:
 				add_stone(Vector3(p.x,y+0.30*s,p.y),Vector3(1.6*s,0.8*s,1.25*s))
 			else:
 				shrubs.append(make_transform(Vector3(p.x,y+0.4*s,p.y),Vector3(1.3*s,0.72*s,1.0*s)))
-				shrub_colors.append(Color("#688d24").lerp(Color("#b0c94a"),rng.randf()))
+				shrub_colors.append(Color("#4f7123").lerp(Color("#83a43e"),rng.randf()))
 				if i%4==0:
 					for k in range(4):
 						var offset:=Vector2(rng.randf_range(-0.6,0.6),rng.randf_range(-0.6,0.6))*s
@@ -107,18 +108,18 @@ func plateau_clear(p: Vector2,radius: float) -> bool:
 
 func make_plateau(p: Vector2,r: float,h: float) -> void:
 	var rings: Array[PackedVector3Array]=[]
-	var steps: int=20
+	var steps: int=28
 	var variations:=PackedFloat32Array()
 	for i in range(steps):
-		variations.append(rng.randf_range(0.86,1.0))
+		variations.append(rng.randf_range(0.78,1.0))
 	for level in range(4):
 		var verts:=PackedVector3Array()
-		var factors: Array[float]=[1.0,0.92,0.77,0.67]
+		var factors: Array[float]=[1.0,0.94,0.79,0.70]
 		var heights: Array[float]=[-0.30,h*0.30,h*0.79,h]
 		for i in range(steps):
 			var a: float=TAU*float(i)/float(steps)
-			var radius: float=r*factors[level]*variations[i]
-			verts.append(Vector3(p.x+cos(a)*radius,heights[level]+sin(a*3.0)*0.35,p.y+sin(a)*radius))
+			var radius: float=r*factors[level]*variations[i]*(1.0+0.042*sin(a*7.0+float(level)*0.85))
+			verts.append(Vector3(p.x+cos(a)*radius,heights[level]+sin(a*3.0)*0.57+sin(a*7.0+float(level))*0.26,p.y+sin(a)*radius))
 		rings.append(verts)
 	var side:=PackedVector3Array()
 	var top:=PackedVector3Array()
@@ -127,8 +128,8 @@ func make_plateau(p: Vector2,r: float,h: float) -> void:
 		for k in range(3):
 			side.append_array(PackedVector3Array([rings[k][i],rings[k+1][i],rings[k+1][j],rings[k][i],rings[k+1][j],rings[k][j]]))
 		top.append_array(PackedVector3Array([Vector3(p.x,h+0.12,p.y),rings[3][i],rings[3][j]]))
-	surface("Terraced sandstone",side,Surfaces.textured(Color("#d0a073"),2))
-	surface("Meadow on plateau",top,Surfaces.textured(Color("#84a94d"),0))
+	surface("Terraced sandstone",side,Surfaces.textured(Color("#b58a64"),2))
+	surface("Meadow on plateau",top,Surfaces.textured(Color("#63863a"),0))
 	plateaus.append(Vector3(p.x,p.y,r))
 	for k in range(3):
 		var a: float=TAU*float(k)/3.0+rng.randf_range(-0.3,0.3)
@@ -138,20 +139,20 @@ func make_plateau(p: Vector2,r: float,h: float) -> void:
 func tree(p: Vector2,y: float,s: float) -> void:
 	tree_count+=1
 	trunks.append(make_transform(Vector3(p.x,y+1.25*s,p.y),Vector3(s,2.5*s,s)))
-	var base:=Color("#487f25").lerp(Color("#83aa32"),rng.randf())
+	var base:=Color("#365f21").lerp(Color("#69892f"),rng.randf())
 	leaves.append(make_transform(Vector3(p.x,y+3.45*s,p.y),Vector3(3.9*s,3.25*s,3.65*s)))
 	leaf_colors.append(base)
 	for i in range(5):
 		var a: float=TAU*float(i)/5.0+rng.randf_range(-0.22,0.22)
 		var q:=Vector3(p.x+cos(a)*1.25*s,y+rng.randf_range(2.85,3.65)*s,p.y+sin(a)*1.25*s)
 		leaves.append(make_transform(q,Vector3(2.5*s,2.35*s,2.45*s)))
-		leaf_colors.append(base.lerp(Color("#a9c84a"),rng.randf_range(0.12,0.48)))
+		leaf_colors.append(base.lerp(Color("#88ab3c"),rng.randf_range(0.12,0.48)))
 	leaves.append(make_transform(Vector3(p.x-0.18*s,y+4.4*s,p.y),Vector3(2.5*s,2.2*s,2.5*s)))
-	leaf_colors.append(base.lerp(Color("#b7cf55"),0.45))
+	leaf_colors.append(base.lerp(Color("#98b54a"),0.45))
 
 func add_stone(p: Vector3,s: Vector3) -> void:
 	stones.append(make_transform(p,s))
-	stone_colors.append(Color("#b68761").lerp(Color("#e1c49b"),rng.randf()))
+	stone_colors.append(Color("#936c4e").lerp(Color("#c2a581"),rng.randf()))
 
 func make_transform(p: Vector3,s: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,rng.randf_range(0.0,TAU)).scaled(s),p)
@@ -223,16 +224,22 @@ func make_clouds() -> void:
 	shape.radial_segments=16
 	shape.rings=9
 	for i in range(5):
+		var cluster:=Node3D.new()
+		cluster.position=Vector3(-125.0+float(i)*60.0,25.0+float(i%2)*8.0,-96.0-float(i%3)*20.0)
+		cloud_group.add_child(cluster)
+		cloud_origins.append(cluster.position)
 		for j in range(5):
 			var n:=MeshInstance3D.new()
 			n.mesh=shape
 			n.material_override=m
 			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.position=Vector3(-125.0+float(i)*60.0+float(j-2)*5.5,28.0+float(i%2)*8.0+sin(j)*1.4,-100.0-float(i%3)*20.0)
+			n.position=Vector3(float(j-2)*5.5,sin(j)*1.4,cos(float(j)*1.3)*1.4)
 			n.scale=Vector3(11.0,4.0+float(j%3),7.0)
-			cloud_group.add_child(n)
+			cluster.add_child(n)
 
 func _process(delta: float) -> void:
 	cloud_clock+=delta
 	if is_instance_valid(cloud_group):
-		cloud_group.position.x=sin(cloud_clock*0.045)*7.0
+		for i in range(cloud_origins.size()):
+			var cluster:=cloud_group.get_child(i) as Node3D
+			cluster.position=cloud_origins[i]+Vector3(sin(cloud_clock*0.035+float(i)*0.7)*6.0,0.0,sin(cloud_clock*0.018+float(i))*1.6)

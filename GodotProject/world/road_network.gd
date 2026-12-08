@@ -44,7 +44,7 @@ func build() -> void:
 				emit_polygon(curb,clip(outer,0.22,true),0.14)
 				emit_polygon(walk,clip(clip(outer,0.22,false),1.55,true),0.12)
 	add_surface("Connected asphalt",pavement,Color("#646568"))
-	add_surface("Continuous curb",curb,Color("#e4d8bc"))
+	add_surface("Continuous curb",curb,Color("#c6baa5"))
 	add_surface("Continuous sidewalk",walk,Color("#c6b79c"))
 	build_markings()
 	print("GAL_ROADS_READY routes=%d asphalt_triangles=%d sidewalk_triangles=%d" % [routes.size(),pavement.size()/3,walk.size()/3])
@@ -114,9 +114,9 @@ func add_surface(label: String, vertices: PackedVector3Array,color: Color) -> vo
 	instance.mesh=mesh
 	instance.material_override=mat
 	if label=="Connected asphalt":
-		instance.material_override=Surfaces.textured(Color("#65646a"),3)
+		instance.material_override=Surfaces.textured(Color("#4b4c50"),3)
 	elif label=="Continuous sidewalk":
-		instance.material_override=Surfaces.textured(Color("#d2c1a8"),4)
+		instance.material_override=Surfaces.textured(Color("#b8aa94"),4)
 	add_child(instance)
 
 func near_junction(p: Vector2,radius: float) -> bool:

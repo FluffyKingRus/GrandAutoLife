@@ -11,20 +11,20 @@ var status: Label
 func _ready() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#a6cfe1")
+	environment.background_color = Color("#87b8d5")
 	environment.fog_enabled=true
-	environment.fog_light_color=Color("#abcbdc")
-	environment.fog_density=0.0015
+	environment.fog_light_color=Color("#91b3c9")
+	environment.fog_density=0.0007
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#e1eaf2")
-	environment.ambient_light_energy = 0.65
+	environment.ambient_light_color = Color("#c1d3e2")
+	environment.ambient_light_energy = 0.28
 	var env := WorldEnvironment.new()
 	env.environment = environment
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_color = Color("#fff1d2")
-	sun.light_energy = 1.30
+	sun.light_color = Color("#fff4e3")
+	sun.light_energy = 0.74
 	sun.shadow_enabled = true
 	add_child(sun)
 	var terrain := Terrain.new()
@@ -65,9 +65,9 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_003_READY")
+	print("GAL_GODOT_BUILD_004_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 003\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 004\nFPS %d" % Engine.get_frames_per_second()
 

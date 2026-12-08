@@ -45,7 +45,7 @@ jobs:
           grep -F GAL_SHADER_CHECK_OK shaders.log
           "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' smoke.log; then exit 1; fi
-          grep -F GAL_GODOT_BUILD_003_READY smoke.log
+          grep -F GAL_GODOT_BUILD_004_READY smoke.log
           grep -F 'GAL_ROADS_READY routes=6' smoke.log
           grep -F 'GAL_DECOR_READY trees=' smoke.log
       - name: Export Web
