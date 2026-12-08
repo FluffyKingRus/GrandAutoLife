@@ -8,7 +8,7 @@ Unity Cloud компилирует вручную (auto-build off). После �
 1. GitHub Settings → Pages → Source: GitHub Actions.
 2. Создать fine-grained PAT, доступ только к GrandAutoLife, Contents read and write, Metadata read (автоматически). Ограниченный срок. Существующий read-only токен Unity для клонирования оставить без изменения. Не отправлять токен в чат и не коммитить.
 3. Unity Build Automation → GrandAutoLife-Web → Advanced settings → Environment variables: GAL_GITHUB_PUBLISH_TOKEN, значение PAT, включить secret/masked при наличии.
-4. Script hooks → Post-Build Script: tools/webgl/cloud/post-build.sh (путь относительно корня репозитория). Pre-Export Method оставить GrandAutoLife.Editor.CloudBuild.PreExport. Save. Windows builder.
+4. Script hooks → Post-Build Script: tools/webgl/cloud/post-build.sh (путь поддерживается как относительно корня репозитория, так и относительно UnityProject). Pre-Export Method оставить GrandAutoLife.Editor.CloudBuild.PreExport. Save. Windows builder.
 5. Следующая плановая сборка: Build из актуального main. Не Replay старого коммита. Облачный билд #2 ранее был успешен, но экспорт ZIP недоступен в UI (No Install). Не запускай новую платную компиляцию только ради проверки без согласования.
 
 ## Проверка
@@ -22,3 +22,5 @@ Unity Cloud компилирует вручную (auto-build off). После �
 Документация: https://docs.unity.com/en-us/build-automation/advanced-build-configuration/run-custom-scripts-during-the-build-process
 https://docs.github.com/en/rest/releases/releases
 https://docs.github.com/en/rest/releases/assets
+
+2026-12-08, Unity build #4: checkout correct 20d497e, invalid dependency com.unity.modules.inputlegacy (removed; UnityEngine.Input is built in), Post-Build Script not found under tools/webgl/cloud/post-build.sh. Canonical scripts now live in UnityProject/tools/webgl/cloud; repository root hook forwards to them. Same configured path works for either resolution root. Explicit failed build skips upload, BUILD_REVISION used when provided. GAL_POSTBUILD_ENTERED confirms invocation. Rebuild latest main; actual Editor and release remain unverified.

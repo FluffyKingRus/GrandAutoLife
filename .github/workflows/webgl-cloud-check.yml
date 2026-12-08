@@ -2,7 +2,7 @@ name: Validate Unity cloud publisher
 on:
   push:
     branches: [main]
-    paths: ['tools/webgl/cloud/**', '.github/workflows/webgl-cloud-check.yml']
+    paths: ['tools/webgl/cloud/**', 'UnityProject/tools/webgl/cloud/**', '.github/workflows/webgl-cloud-check.yml']
 permissions:
   contents: read
 jobs:
@@ -12,6 +12,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check both hook entrypoints and Unity package manifest
+        shell: bash
+        run: |
+          bash -n tools/webgl/cloud/post-build.sh
+          bash -n UnityProject/tools/webgl/cloud/post-build.sh
+          BUILD_RESULT=FAILURE bash tools/webgl/cloud/post-build.sh | grep 'GAL_PAGES_UPLOAD_SKIPPED'
+          BUILD_RESULT=FAILURE bash UnityProject/tools/webgl/cloud/post-build.sh | grep 'GAL_PAGES_UPLOAD_SKIPPED'
+          python -c "import json; d=json.load(open('UnityProject/Packages/manifest.json')); assert 'com.unity.modules.inputlegacy' not in d['dependencies']"
       - name: Validate Windows ZIP preparation without credentials or network publication
         shell: powershell
         run: |
@@ -20,13 +28,13 @@ jobs:
           New-Item -ItemType Directory -Path "$p/Build" -Force | Out-Null
           Set-Content "$p/index.html" '<html><head></head><body>createUnityInstance()</body></html>'
           foreach ($n in @('game.loader.js','game.framework.js','game.wasm','game.data')) { Set-Content "$p/Build/$n" 'fixture' }
-          & tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
+          & UnityProject/tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
           if (-not $?) { throw 'Validation failed' }
       - name: Reject incomplete player
         shell: powershell
         run: |
           $p = Join-Path $env:RUNNER_TEMP 'webgl-fixture'
           Remove-Item "$p/Build/game.data"
-          powershell.exe -NoProfile -File tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
+          powershell.exe -NoProfile -File UnityProject/tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
           if ($LASTEXITCODE -ne 1) { throw 'Incomplete player should fail' }
           exit 0
