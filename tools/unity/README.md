@@ -7,7 +7,7 @@
 curl -fsSL https://unity.com/install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
 unity --version
-unity install 6000.3.30f1 -m android webgl --cm
+unity install 6000.6.12f1 -m android webgl --cm
 unity open ./UnityProject
 ```
 
@@ -26,4 +26,4 @@ unity command
 Документы:
 - https://docs.unity.com/en-us/unity-cli/use-unity-cli
 - https://docs.unity.com/en-us/unity-cli/unity-pipeline/unity-pipeline-package
-- https://unity.com/releases/editor/whats-new/6000.3.30f1
+- https://unity.com/releases/editor/whats-new/6000.6.12f1

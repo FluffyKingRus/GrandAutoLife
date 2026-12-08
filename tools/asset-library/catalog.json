@@ -1,0 +1,69 @@
+[
+  {
+    "id": "quaternius-downtown",
+    "name": "Downtown City MegaKit",
+    "author": "Quaternius",
+    "category": "Buildings",
+    "page": "https://quaternius.itch.io/downtown-city-megakit",
+    "licensePage": "https://quaternius.com/packs/downtowncitymegakit.html",
+    "filename": "Downtown City MegaKit[Standard].zip",
+    "edition": "Standard",
+    "method": "itch",
+    "license": "CC0-1.0",
+    "licenseChecked": "2026-12-08"
+  },
+  {
+    "id": "quaternius-nature",
+    "name": "Stylized Nature MegaKit",
+    "author": "Quaternius",
+    "category": "Nature",
+    "page": "https://quaternius.itch.io/stylized-nature-megakit",
+    "licensePage": "https://quaternius.com/packs/stylizednaturemegakit.html",
+    "filename": "Stylized Nature MegaKit[Standard].zip",
+    "edition": "Standard",
+    "method": "itch",
+    "license": "CC0-1.0",
+    "licenseChecked": "2026-12-08"
+  },
+  {
+    "id": "quaternius-characters",
+    "name": "Universal Base Characters",
+    "author": "Quaternius",
+    "category": "Characters",
+    "page": "https://quaternius.itch.io/universal-base-characters",
+    "licensePage": "https://quaternius.com/packs/universalbasecharacters.html",
+    "filename": "Universal Base Characters[Standard].zip",
+    "edition": "Standard",
+    "method": "itch",
+    "license": "CC0-1.0",
+    "licenseChecked": "2026-12-08"
+  },
+  {
+    "id": "kenney-cars",
+    "name": "Car Kit",
+    "author": "Kenney",
+    "category": "Vehicles",
+    "page": "https://kenney.nl/assets/car-kit",
+    "licensePage": "https://kenney.nl/assets/car-kit",
+    "url": "https://kenney.nl/media/pages/assets/car-kit/1a312ec241-1775131960/kenney_car-kit.zip",
+    "filename": "kenney_car-kit.zip",
+    "edition": "3.1",
+    "method": "direct",
+    "license": "CC0-1.0",
+    "licenseChecked": "2026-12-08"
+  },
+  {
+    "id": "kenney-roads",
+    "name": "City Kit (Roads)",
+    "author": "Kenney",
+    "category": "Roads",
+    "page": "https://kenney.nl/assets/city-kit-roads",
+    "licensePage": "https://kenney.nl/assets/city-kit-roads",
+    "url": "https://kenney.nl/media/pages/assets/city-kit-roads/74288c9459-1791628607/kenney_city-kit-roads.zip",
+    "filename": "kenney_city-kit-roads.zip",
+    "edition": "2.2",
+    "method": "direct",
+    "license": "CC0-1.0",
+    "licenseChecked": "2026-12-08"
+  }
+]
