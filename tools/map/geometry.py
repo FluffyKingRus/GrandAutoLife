@@ -51,13 +51,17 @@ for a,b,kind,pts in D['roads']:
     line=LineString(catmull([node[a],*[world(p) for p in pts],node[b]])); paths.append((a,b,kind,line)); degree[a]+=1;degree[b]+=1
 road=unary_union([l.buffer(HALF,quad_segs=12) for _,_,_,l in paths]).buffer(2.0,quad_segs=12).buffer(-2.0,quad_segs=12).simplify(.015,preserve_topology=True)
 walk=road.buffer(SIDE,quad_segs=12)
-land,environment_report=build_landscape(D,world,catmull,face,flat,road,walk)
+land,environment_report,extension_strip=build_landscape(D,world,catmull,face,flat,road,walk)
 assert road.geom_type=='Polygon', 'road network disconnected'
-flat('sidewalk',walk.difference(road),.13); flat('asphalt',road,.06)
+flat('sidewalk',walk.difference(road.union(extension_strip)),.13); flat('asphalt',road,.06)
 for p in polys(road):
     for ring in [p.exterior,*p.interiors]:
         for (x,z),(xx,zz) in zip(ring.coords,list(ring.coords)[1:]):
-            face('curb',[(x,-z,.06),(xx,-zz,.06),(xx,-zz,.13),(x,-z,.13)])
+            part=LineString([(x,z),(xx,zz)]).difference(extension_strip.buffer(.018))
+            for seg in (part.geoms if hasattr(part,'geoms') else [part]):
+                if seg.geom_type!='LineString' or seg.length<.001:continue
+                for a,b in zip(seg.coords,list(seg.coords)[1:]):
+                    face('curb',[(a[0],-a[1],.06),(b[0],-b[1],.06),(b[0],-b[1],.13),(a[0],-a[1],.13)])
 clear=unary_union([Point(node[k]).buffer(5.5) for k,v in degree.items() if v>=3])
 for a,b,kind,line in paths:
     for dist in range(1,math.floor(line.length),4):

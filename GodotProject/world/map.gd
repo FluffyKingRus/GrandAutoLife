@@ -46,9 +46,9 @@ func _ready() -> void:
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
         var key := String(instance.name)
-        if key == "grass" or key == "water":
+        if key in ["grass","water","tunnel_hills"]:
             var material := ShaderMaterial.new()
-            material.shader = LAND_SHADER if key == "grass" else SEA_SHADER
+            material.shader = SEA_SHADER if key == "water" else LAND_SHADER
             instance.material_override = material
         elif BLOCKOUT_COLORS.has(key):
             var mat := StandardMaterial3D.new()

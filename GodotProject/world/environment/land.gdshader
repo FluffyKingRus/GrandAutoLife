@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform vec4 meadow : source_color = vec4(0.55,0.70,0.30,1.0);
-uniform vec4 pasture : source_color = vec4(0.40,0.57,0.29,1.0);
-uniform vec4 upland : source_color = vec4(0.33,0.49,0.37,1.0);
-uniform vec4 stone : source_color = vec4(0.55,0.56,0.50,1.0);
-uniform vec4 snow : source_color = vec4(0.83,0.86,0.84,1.0);
+uniform vec4 meadow : source_color = vec4(0.29,0.40,0.13,1.0);
+uniform vec4 pasture : source_color = vec4(0.20,0.32,0.13,1.0);
+uniform vec4 upland : source_color = vec4(0.15,0.25,0.19,1.0);
+uniform vec4 stone : source_color = vec4(0.35,0.36,0.32,1.0);
+uniform vec4 snow : source_color = vec4(0.64,0.69,0.67,1.0);
 varying vec3 world_p;
 varying vec3 world_n;
 float hash2(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }

@@ -30,7 +30,7 @@ func _initialize() -> void:
         check((cam.position - before).dot(cam.basis.x) < 0.0, "Horizontal pan direction")
         check(absf(cam.position.y - before.y) < 0.01, "Pan changed elevation")
     var meshes := scene.get_node("MapGeometry").find_children("*", "MeshInstance3D", true, false)
-    check(meshes.size() == 21, "Unexpected number of mainland mesh layers: "+str(meshes.size()))
+    check(meshes.size() == 22, "Unexpected number of mainland mesh layers: "+str(meshes.size()))
     check(scene.find_children("*", "StaticBody3D", true, false).size() >= 7, "Missing terrain collision")
     for n in meshes:
         check((n as MeshInstance3D).mesh != null, "Empty mesh " + String(n.name))

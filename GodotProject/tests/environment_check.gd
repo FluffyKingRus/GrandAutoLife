@@ -10,7 +10,7 @@ func _initialize() -> void:
     await process_frame
     await physics_frame
     var g := scene.get_node("MapGeometry")
-    for id in ["grass","water","shore_foam","forest_trunk","forest_green_0","forest_green_1","extension_asphalt","extension_shoulder","extension_mark","tunnel_masonry","tunnel_lining","tunnel_trim","tunnel_dark"]:
+    for id in ["grass","water","shore_foam","forest_trunk","forest_green_0","forest_green_1","extension_asphalt","extension_shoulder","extension_mark","tunnel_hills","tunnel_masonry","tunnel_lining","tunnel_trim","tunnel_dark"]:
         var node := g.find_child(id,true,false) as MeshInstance3D
         check(node!=null and node.mesh!=null,"Missing landscape mesh "+id)
     var land := g.find_child("grass",true,false) as MeshInstance3D

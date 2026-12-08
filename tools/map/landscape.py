@@ -39,7 +39,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
     for name,points,portal in exits:
         line=LineString(catmull(points))
         s=line.project(Point(portal))
-        approaches.append(LineString([line.interpolate(i).coords[0] for i in [*range(0,math.ceil(s+5)),s+5]]))
+        approaches.append(LineString([line.interpolate(i).coords[0] for i in [*range(0,math.ceil(s+12)),s+12]]))
         routes.append((name,line,s))
     corridor=unary_union(approaches)
     # Continuous non-periodic mountain ridges, lower foothills by town. The city is flat.
@@ -60,7 +60,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         far=smooth(130.,500.,outside)
         h=gate*coastmask*max(0.,ridge*(.90+.23*noise)+8*(.5+.5*noise)+far*(35+18*sin(x*.009+z*.008)))
         if z>-145 and abs(x)<125:
-            h*=smooth(5.5,18.,Point(x,z).distance(corridor))
+            h*=smooth(10.,23.,Point(x,z).distance(corridor))
         return h
     ds=[0.,2.,4.,8.,12.]+[float(x) for x in range(16,261,4)]+[float(x) for x in range(272,601,12)]+[float(x) for x in range(624,3300,36)]+[depth]
     ds=sorted(set(ds))
@@ -87,6 +87,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         face("shore_foam",[(x,-(z+a),-7.08),(x,-(z+a+w),-7.08),(xx,-(zz+b+ww),-7.08),(xx,-(zz+b),-7.08)])
     water=Polygon(coastline+[(extent,2200),(-extent,2200)]).buffer(0)
     flat("water",water,-7.15)
+    extension_strip=unary_union([line.buffer(3.5,quad_segs=8) for _,line,_ in routes])
     # Decorative extension roads never enter the traffic graph. No duplicate original surfaces.
     for name,line,s in routes:
         strip=line.buffer(3.5,quad_segs=8)
@@ -113,6 +114,33 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
             k=.20;aa=(a[0]*(1+k/3.85),a[1]+k if a[1]>2.7 else a[1]);bb=(b[0]*(1+k/3.85),b[1]+k if b[1]>2.7 else b[1])
             face("tunnel_trim",[v(*a,-.04),v(*b,-.04),v(*bb,-.04),v(*aa,-.04)])
         face("tunnel_dark",[v(*p,10.05) for p in inner])
+        # A continuous overburden covers the tunnel lining and joins the mountain.
+        # The front surface follows the outer arch; the actual aperture stays open.
+        cap=[]
+        sections=[(.035,5.1,6.8),(1.6,6.3,8.0),(4.,9.,12.0),(8.,13.,17.5),(12.,17.,22.0),(18.,20.,25.),(25.,22.,24.),(32.,24.,0.)]
+        for j,(d,w,h) in enumerate(sections):
+            row=[]
+            for i in range(25):
+                q=-1.+i/12.
+                x=q*w
+                wp=v(x,0.,d)
+                terrain=height(wp[0],-wp[1])
+                if j==0:
+                    y=2.8+4.0*sqrt(max(0.,1.-q*q))
+                else:
+                    y=max(terrain+.025,h*max(0.,1.-q*q)**.67)
+                row.append(v(x,y,d))
+            cap.append(row)
+        for j in range(len(cap)-1):
+            for i in range(24):
+                a,b,c,d=cap[j][i],cap[j][i+1],cap[j+1][i+1],cap[j+1][i]
+                face("tunnel_hills",[a,b,c]);face("tunnel_hills",[a,c,d])
+        # Fill side skirts so the overburden is a closed landform, not a floating roof.
+        for i in (0,24):
+            for j in range(len(cap)-1):
+                a,b=cap[j][i],cap[j+1][i]
+                aa=(a[0],a[1],height(a[0],-a[1])-.05);bb=(b[0],b[1],height(b[0],-b[1])-.05)
+                face("tunnel_hills",[a,b,bb,aa])
         # Flared retaining walls alongside road approach.
         for side in (-1,1):
             pts=[v(side*4.85,0,-.2),v(side*5.6,0,-6.5),v(side*5.6,1.15,-6.5),v(side*4.85,3.8,-.2)]
@@ -124,6 +152,34 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         d=shore(x)-z;j=max(0,min(len(ds)-2,bisect.bisect_right(ds,d)-1));u=max(0.,min(1.,(d-ds[j])/(ds[j+1]-ds[j])))
         a,b,c,e=grid[i][j][2],grid[i+1][j][2],grid[i+1][j+1][2],grid[i][j+1][2]
         return a+(b-a)*t+(c-b)*u if t>=u else a+(e-a)*u+(c-e)*t
+    # Verify the actual triangulated ground never intrudes into the approach roads.
+    max_ground=0.
+    clearance_samples=0
+    for name,line,s in routes:
+        for i in range(math.floor(s+10)):
+            a=line.interpolate(i); b=line.interpolate(min(i+.3,line.length))
+            dx,dz=b.x-a.x,b.y-a.y
+            n=max(.0001,math.hypot(dx,dz))
+            for offset in (-3.15,0.,3.15):
+                h=ground(a.x-dz/n*offset,a.y+dx/n*offset)
+                max_ground=max(max_ground,h)
+                clearance_samples+=1
+    assert max_ground<.055, ("Terrain enters roadway",max_ground)
+    # Shore boulders: asymmetrical rock rings with partially submerged bases.
+    rock_rng=random.Random(608)
+    for x in range(-150,151,7):
+        if rock_rng.random()>.70:continue
+        z=shore(x)+rock_rng.uniform(2.4,5.8)
+        x+=rock_rng.uniform(-2.2,2.2)
+        r=rock_rng.uniform(.8,2.2);h=rock_rng.uniform(1.2,3.8);a=rock_rng.uniform(0,2*pi)
+        rings=[]
+        for radius,y in [(r*.83,-7.65),(r,-7.0),(r*.64,-7.+h*.78),(r*.18,-7.+h)]:
+            rings.append([(x+cos(a+2*pi*i/6)*radius*(1+rock_rng.uniform(-.17,.17)),-z+sin(a+2*pi*i/6)*radius*(1+rock_rng.uniform(-.17,.17)),y) for i in range(6)])
+        for k in range(3):
+            for i in range(6):
+                a,b,c,d=rings[k][i],rings[k][(i+1)%6],rings[k+1][(i+1)%6],rings[k+1][i]
+                face("rock_"+str((i+k)%3),[a,b,c]);face("rock_"+str((i+k+1)%3),[a,c,d])
+        face("rock_1",rings[-1])
     rng=random.Random(606)
     trees=0
     def tree(x,z,h,s,variant,far):
@@ -147,7 +203,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
             # Broad-leaf pine/birch silhouette: rounded, asymmetric lobes.
             A=ring(s*.12,s*.30,.16);B=ring(s*.30,s*.53,.18);C=ring(s*.25,s*.77,.20);E=ring(s*.05,s*.98,.12)
             sides("forest_green_0",A,B);sides("forest_green_1",B,C);sides("forest_green_1",C,E);face("forest_green_1",E)
-    for spacing,bounds,prob in [(9,(-280,285,-340,-72),.52),(24,(-660,665,-760,-170),.32)]:
+    for spacing,bounds,prob in [(7,(-280,285,-340,-72),.63),(24,(-660,665,-760,-170),.32)]:
         x0,x1,z0,z1=bounds
         for ix in range(x0,x1,spacing):
             for iz in range(z0,z1,spacing):
@@ -157,8 +213,8 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
                 if shore(x)-z<18 or Point(x,z).distance(corridor)<11:continue
                 h=ground(x,z)
                 if h>108 or h<.8:continue
-                cluster=.66+.25*sin(x*.055+z*.022)+.18*cos(z*.061-x*.019)
+                cluster=.47+.35*sin(x*.055+z*.022)+.25*cos(z*.061-x*.019)
                 if rng.random()>prob*cluster:continue
-                tree(x,z,h-.05,rng.uniform(4.0,8.0) if spacing==9 else rng.uniform(6.,10.),rng.randrange(2),spacing==24);trees+=1
+                tree(x,z,h-.05,rng.uniform(4.0,8.0) if spacing==7 else rng.uniform(6.,10.),rng.randrange(2),spacing==24);trees+=1
     assert trees>200,trees
-    return land,{"terrain_seed":606,"terrain_x_extent_m":[-extent,extent],"terrain_depth_m":depth,"forest_instances":trees,"exits":[{"name":n,"length_m":round(l.length,1),"portal_m":[round(l.interpolate(s).x,2),round(l.interpolate(s).y,2)]} for n,l,s in routes]}
+    return land,{"approach_clearance_samples":clearance_samples,"max_ground_on_approach_m":round(max_ground,5),"terrain_seed":606,"terrain_x_extent_m":[-extent,extent],"terrain_depth_m":depth,"forest_instances":trees,"exits":[{"name":n,"length_m":round(l.length,1),"portal_m":[round(l.interpolate(s).x,2),round(l.interpolate(s).y,2)]} for n,l,s in routes]},extension_strip
