@@ -1,24 +1,26 @@
 extends Camera3D
-var focus := Vector3(0,0,0)
+const HOME := Vector3(0,0,6)
+var focus := HOME
 var zoom: float = 1.0
 var touches: Dictionary = {}
 var mouse_drag := false
 
 func _ready() -> void:
 	projection = PROJECTION_ORTHOGONAL
-	far = 250.0
+	far = 500.0
 	get_viewport().size_changed.connect(update_view)
 	update_view()
 
 func update_view() -> void:
 	var rect := get_viewport().get_visible_rect()
 	var aspect := rect.size.x / maxf(rect.size.y,1.0)
-	size = maxf(34.0, 34.0/aspect) * zoom
-	position = focus + Vector3(16, 49, 39)
+	var width: float = 142.0 if aspect >= 1.0 else 92.0
+	size = maxf(70.0, width/aspect) * zoom
+	position = focus + Vector3(19, 88, 105)
 	look_at(focus)
 
 func reset_view() -> void:
-	focus = Vector3.ZERO
+	focus = HOME
 	zoom = 1.0
 	update_view()
 
@@ -28,9 +30,9 @@ func pan(delta: Vector2) -> void:
 	var forward := -global_transform.basis.z
 	forward.y = 0.0
 	focus -= right * delta.x * ratio
-	focus -= forward.normalized() * delta.y * ratio
-	focus.x = clampf(focus.x,-35,35)
-	focus.z = clampf(focus.z,-27,20)
+	focus += forward.normalized() * delta.y * ratio
+	focus.x = clampf(focus.x,-75,75)
+	focus.z = clampf(focus.z,-55,40)
 	update_view()
 
 func _unhandled_input(event: InputEvent) -> void:

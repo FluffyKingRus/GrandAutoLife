@@ -42,7 +42,8 @@ jobs:
           ! grep -E '^ *(SCRIPT ERROR|ERROR):' import.log
           "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
           ! grep -E '^ *(SCRIPT ERROR|ERROR):' smoke.log
-          grep -F GAL_GODOT_BUILD_001_READY smoke.log
+          grep -F GAL_GODOT_BUILD_002_READY smoke.log
+          grep -F 'GAL_ROADS_READY routes=6' smoke.log
       - name: Export Web
         run: |
           set -euo pipefail
