@@ -1,0 +1,54 @@
+name: Garage blockout validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GodotProject/world/garage/**'
+      - 'GodotProject/tests/garage_check.gd'
+      - 'tools/garage/**'
+      - '.github/workflows/garage.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify reproducible mesh
+        run: |
+          node tools/garage/generate.mjs "$RUNNER_TEMP/garage.gltf"
+          cmp "$RUNNER_TEMP/garage.gltf" GodotProject/world/garage/garage.gltf
+          python3 .agents/vendor/awesome-gamedev-agent-skills/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py GodotProject --json
+      - name: Install tools
+        run: |
+          bash tools/godot/install.sh
+          bash tools/blender/install.sh
+      - name: Blender roundtrip
+        run: |
+          mkdir -p "$RUNNER_TEMP/garage-review"
+          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/garage/verify_blender.py -- GodotProject/world/garage/garage.gltf "$RUNNER_TEMP/garage-review/garage.glb"
+      - name: Godot import and collision tests
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          "$GODOT" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee map.log
+          "$GODOT" --headless --path GodotProject --script res://tests/garage_check.gd 2>&1 | tee garage.log
+          grep -F 'GARAGE_CHECK 0 failures' garage.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log; then exit 1; fi
+      - name: Capture actual game
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/garage-review/map.png" --quit-after 3 2>&1 | tee render.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' render.log; then exit 1; fi
+          test "$(find "$RUNNER_TEMP/garage-review" -name 'map*.png' | wc -l)" -gt 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garage-review
+          path: ${{ runner.temp }}/garage-review/
+          if-no-files-found: error
