@@ -1,0 +1,69 @@
+extends SceneTree
+var failures := 0
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        failures += 1
+        push_error(label)
+func _initialize() -> void:
+    var scene := (load("res://main.tscn") as PackedScene).instantiate() as Node3D
+    root.add_child.call_deferred(scene)
+    await process_frame
+    await physics_frame
+    await physics_frame
+    var traffic := scene.get_node("Traffic")
+    traffic.set_physics_process(false)
+    var cars: Array = traffic.get("cars")
+    var routes: Array = traffic.get("routes")
+    check(cars.size()==12 and routes.size()==2,"Traffic count")
+    if cars.size()!=12 or routes.size()!=2:
+        quit(1)
+        return
+    var local := bool(scene.get_node("ReferenceLayer").get("enabled"))
+    check(int(traffic.get("reference_count"))==(12 if local else 0),"Local/fallback body selection")
+    var space := scene.get_world_3d().direct_space_state
+    var samples := 0
+    var misses := 0
+    for route: Dictionary in routes:
+        var curve: Curve3D = route["curve"]
+        var length: float = route["length"]
+        for i in range(ceili(length/1.5)):
+            var s := float(i)*length/ceili(length/1.5)
+            var p := curve.sample_baked(s)
+            var f := (curve.sample_baked(fposmod(s+.8,length))-curve.sample_baked(fposmod(s-.8,length))).normalized()
+            var right := Vector3(-f.z,0,f.x)
+            for x in [-.9,.9]:
+                for z in [-2.1,2.1]:
+                    var corner: Vector3 = p+right*x+f*z
+                    var ray := PhysicsRayQueryParameters3D.create(Vector3(corner.x,.22,corner.z),Vector3(corner.x,.04,corner.z))
+                    var hit := space.intersect_ray(ray)
+                    samples += 1
+                    if hit.is_empty():
+                        misses += 1
+                    else:
+                        var hit_pos: Vector3 = hit["position"]
+                        if absf(hit_pos.y-.06)>.015:
+                            misses += 1
+    check(misses==0,"Road footprint misses: "+str(misses)+"/"+str(samples))
+    var initial: Array[Vector3] = []
+    for car: Node3D in cars:
+        initial.append(car.position)
+    var min_gap := INF
+    var max_step := 0.0
+    for tick in range(5400):
+        var before: Array[Vector3] = []
+        for car: Node3D in cars:
+            before.append(car.position)
+        traffic.call("advance",1.0/30.0)
+        for i in range(cars.size()):
+            var a: Node3D = cars[i]
+            max_step = maxf(max_step,a.position.distance_to(before[i]))
+            for j in range(i+1,cars.size()):
+                var b: Node3D = cars[j]
+                min_gap = minf(min_gap,a.position.distance_to(b.position))
+    check(max_step>.1 and max_step<.4,"Movement/wrap jump "+str(max_step))
+    check(min_gap>5.0,"Car spacing "+str(min_gap))
+    for i in range(cars.size()):
+        var car: Node3D = cars[i]
+        check(car.position.distance_to(initial[i])>1.0,"Car did not move")
+    print("TRAFFIC_CHECK ",failures," failures; samples=",samples," misses=",misses," min_gap=",min_gap," max_step=",max_step," local=",local)
+    quit(1 if failures else 0)

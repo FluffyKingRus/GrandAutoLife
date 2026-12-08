@@ -1,0 +1,68 @@
+name: City traffic validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GodotProject/world/traffic/**'
+      - 'GodotProject/world/reference_layer.gd'
+      - 'GodotProject/main.tscn'
+      - 'GodotProject/world/layout.json'
+      - 'GodotProject/tests/traffic_check.gd'
+      - 'tools/traffic/**'
+      - '.github/workflows/traffic.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Check route reproducibility
+        run: |
+          node tools/traffic/generate.mjs GodotProject/world/layout.json "$RUNNER_TEMP/routes.json"
+          python3 -c 'import json,sys; a,b=[json.load(open(p)) for p in sys.argv[1:]]; assert a["routes"]==b["routes"]; print("ROUTES_MATCH")' "$RUNNER_TEMP/routes.json" GodotProject/world/traffic/routes.json
+      - run: bash tools/godot/install.sh
+      - name: Validate standalone main and traffic
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
+          python3 "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          "$GODOT" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee map.log
+          "$GODOT" --headless --path GodotProject --script res://tests/garage_check.gd 2>&1 | tee garage.log
+          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/traffic_check.gd 2>&1 | tee traffic.log
+          grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
+          grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=0' traffic.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log; then exit 1; fi
+      - name: Verify local reference body integration
+        if: hashFiles('GAL_local_mesh_trial.zip') != ''
+        run: |
+          set -euo pipefail
+          python3 tools/reference_trial/prepare.py
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee local-import.log
+          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/traffic_check.gd 2>&1 | tee local-traffic.log
+          grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=12' local-traffic.log
+          grep -F 'TRAFFIC_CHECK 0 failures' local-traffic.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' local-import.log local-traffic.log; then exit 1; fi
+      - name: Capture actual game frames
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/traffic-review"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1152x648 --fixed-fps 12 --write-movie "$RUNNER_TEMP/traffic-review/frame.png" --quit-after 25 2>&1 | tee render.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' render.log; then exit 1; fi
+          test -s "$RUNNER_TEMP/traffic-review/frame00000024.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traffic-review
+          path: |
+            ${{ runner.temp }}/traffic-review/frame00000000.png
+            ${{ runner.temp }}/traffic-review/frame00000012.png
+            ${{ runner.temp }}/traffic-review/frame00000024.png
+          retention-days: 3

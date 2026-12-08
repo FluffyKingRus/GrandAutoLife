@@ -29,20 +29,23 @@ jobs:
           "$GODOT" --headless --path GodotProject --script res://tests/garage_check.gd 2>&1 | tee garage.log
           grep -F 'GARAGE_CHECK 0 failures' garage.log
           grep -F 'MAP_CHECK 0 failures' test.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log test.log garage.log; then exit 1; fi
+          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/traffic_check.gd 2>&1 | tee traffic.log
+          grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log test.log garage.log traffic.log; then exit 1; fi
       - name: Export Web and verify packed scene
         run: |
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal002.html" 2>&1 | tee export.log
-          for f in gal002.html gal002.js gal002.wasm gal002.pck; do test -s "build/web/$f"; done
-          mv build/web/gal002.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal002.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal003.html" 2>&1 | tee export.log
+          for f in gal003.html gal003.js gal003.wasm gal003.pck; do test -s "build/web/$f"; done
+          mv build/web/gal003.html build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal003.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
           grep -F 'GAL_GARAGE_READY meshes=89' pack.log
+          grep -F 'TRAFFIC_READY cars=12 routes=2 local_bodies=0' pack.log
           touch build/web/.nojekyll
-          printf '{"commit":"%s","map":"garage-blockout-002"}\n' "$GITHUB_SHA" > build/web/version.json
+          printf '{"commit":"%s","map":"traffic-003"}\n' "$GITHUB_SHA" > build/web/version.json
       - name: Verify Web in Chromium
         run: |
           set -euo pipefail
