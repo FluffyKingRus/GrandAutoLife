@@ -48,7 +48,7 @@ def cliff(name,poly,top,bottom):
 node={k:world(v) for k,v in D['nodes'].items()}; paths=[]; degree={k:0 for k in node}
 for a,b,kind,pts in D['roads']:
     line=LineString(catmull([node[a],*[world(p) for p in pts],node[b]])); paths.append((a,b,kind,line)); degree[a]+=1;degree[b]+=1
-road=unary_union([l.buffer(HALF,quad_segs=12) for _,_,_,l in paths]).buffer(1.0,quad_segs=8).buffer(-1.0,quad_segs=8).simplify(.015,preserve_topology=True)
+road=unary_union([l.buffer(HALF,quad_segs=12) for _,_,_,l in paths]).buffer(2.0,quad_segs=12).buffer(-2.0,quad_segs=12).simplify(.015,preserve_topology=True)
 walk=road.buffer(SIDE,quad_segs=12); land=Polygon([world(p) for p in D['coast']]).buffer(0)
 assert land.buffer(.001).covers(walk), f'road/sidewalk outside land: {walk.difference(land).area:.2f} m2'
 assert road.geom_type=='Polygon', 'road network disconnected'
@@ -59,7 +59,7 @@ for p in polys(road):
         for (x,z),(xx,zz) in zip(ring.coords,list(ring.coords)[1:]):
             face('curb',[(x,-z,.06),(xx,-zz,.06),(xx,-zz,.13),(x,-z,.13)])
 for t in D['terraces']:
-    h=t['height']; g=Polygon([world(p,h) for p in t['top']]).buffer(0).intersection(land).difference(walk.buffer(2.0))
+    h=t['height']; g=Polygon([world(p,h) for p in t['top']]).buffer(0).intersection(land).difference(walk.buffer(2.0)).simplify(.25,preserve_topology=True)
     for poly in polys(g):
         if poly.area>20: flat('grass_high',poly,h);cliff('rock',poly,h,0)
 clear=unary_union([Point(node[k]).buffer(5.5) for k,v in degree.items() if v>=3])
@@ -76,6 +76,24 @@ for px,py,angle in D['crosswalks']:
         off=j*.69
         corners=[(x+ux*a+vx*(off+b),z+uz*a+vz*(off+b)) for a,b in [(-1,-.20),(1,-.20),(1,.20),(-1,.20)]]
         flat('white',Polygon(corners).intersection(road.buffer(-.12)),.08)
+# Two yield marking bands from the reference.
+for cx,cy,angle in [(545,514,-48),(485,580,132)]:
+    theta=math.radians(angle); ux,uz=math.cos(theta),math.sin(theta)/SIN; norm=math.hypot(ux,uz);ux/=norm;uz/=norm;vx,vz=-uz,ux
+    x,z=world((cx,cy))
+    for j in [-1,0,1]:
+        off=j*1.7
+        tri=Polygon([(x+ux*a+vx*(off+b),z+uz*a+vz*(off+b)) for a,b in [(0.8,0),(-0.55,-0.65),(-0.55,0.65)]])
+        outline=tri.difference(tri.buffer(-.13)).intersection(road.buffer(-.15))
+        flat('white',outline,.085)
+# Measure the road profile in world metres away from other road segments.
+widths=[]
+for index,(a,b,kind,line) in enumerate(paths):
+    others=unary_union([l for i,(_,_,_,l) in enumerate(paths) if i!=index])
+    for distance in range(8,math.floor(line.length)-7,3):
+        p=line.interpolate(distance)
+        if p.distance(others)>10 and p.distance(clear)>2:
+            widths.append(p.distance(road.boundary)*2)
+assert len(widths)>25 and max(abs(w-2*HALF) for w in widths)<.18, (min(widths),max(widths))
 plots={k:list(world(p)) for k,p in D['reserved_plots']}; assert all(land.contains(Point(p)) and not walk.contains(Point(p)) for p in plots.values()),'reserved plot intersects road'
 graph={k:set() for k in node}
 for a,b,_,l in paths:graph[a].add(b);graph[b].add(a)
@@ -88,5 +106,5 @@ def visit(start,blocked=None):
     return seen
 assert len(visit('west_end'))==len(node)
 assert 'east_entry' not in visit('west_end',frozenset(('gate','east_entry')))
-report={'lane_width_m':HALF,'road_width_m':HALF*2,'sidewalk_width_m':SIDE,'road_segments':len(paths),'junctions':sum(v>=3 for v in degree.values()),'road_area_m2':round(road.area,1),'plots':plots,'camera_pitch_deg':D['camera_pitch_deg'],'mesh_triangles':{k:sum(len(f)-2 for f in m['faces']) for k,m in meshes.items()}}
+report={'lane_width_m':HALF,'road_width_m':HALF*2,'sidewalk_width_m':SIDE,'width_samples':len(widths),'sampled_width_range_m':[round(min(widths),3),round(max(widths),3)],'road_segments':len(paths),'junctions':sum(v>=3 for v in degree.values()),'road_area_m2':round(road.area,1),'plots':plots,'camera_pitch_deg':D['camera_pitch_deg'],'mesh_triangles':{k:sum(len(f)-2 for f in m['faces']) for k,m in meshes.items()}}
 Path(sys.argv[2]).write_text(json.dumps({'meshes':meshes,'report':report},separators=(',',':')));print(json.dumps(report,indent=2))

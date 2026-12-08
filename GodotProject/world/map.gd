@@ -6,12 +6,26 @@ var _focus := Vector2.ZERO
 var _touches: Dictionary = {}
 var _pinch_distance := 0.0
 const PITCH := deg_to_rad(55.0)
+# Unlit blockout palette: reference geometry is evaluated without exposure or fog.
+const BLOCKOUT_COLORS := {
+    "grass": "#acc74a", "grass_high": "#b0c94c", "water": "#0595ba",
+    "rock_0": "#c9995d", "rock_1": "#d4a36a", "rock_2": "#bc8b57",
+    "sidewalk": "#e5bf97", "asphalt": "#665e5e", "curb": "#bb9c7d",
+    "white": "#f4f1e8", "yellow": "#edc134"
+}
 const COLLIDABLE := ["grass", "grass_high", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2"]
 
 func _ready() -> void:
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
-        if String(instance.name) in COLLIDABLE and instance.mesh != null:
+        var key := String(instance.name)
+        if BLOCKOUT_COLORS.has(key):
+            var mat := StandardMaterial3D.new()
+            mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+            mat.albedo_color = Color.html(BLOCKOUT_COLORS[key])
+            mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+            instance.material_override = mat
+        if key in COLLIDABLE and instance.mesh != null:
             instance.create_trimesh_collision()
 
 func _move(delta: Vector2) -> void:
