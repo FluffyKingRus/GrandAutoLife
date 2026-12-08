@@ -1,0 +1,1925 @@
+{
+  "id": "quaternius-downtown",
+  "name": "Downtown City MegaKit",
+  "author": "Quaternius",
+  "category": "Buildings",
+  "page": "https://quaternius.itch.io/downtown-city-megakit",
+  "licensePage": "https://quaternius.com/packs/downtowncitymegakit.html",
+  "filename": "Downtown City MegaKit[Standard].zip",
+  "edition": "Standard",
+  "method": "itch",
+  "license": "CC0-1.0",
+  "licenseChecked": "2026-12-08",
+  "archive_sha256": "5b1a945576d54cdbb4ccc9c3d52711e6d530da74c74c586407ecc28b165335da",
+  "fbx_files": 306,
+  "import_files": 381,
+  "bytes": 227033152,
+  "files": [
+    {
+      "path": "Preview_1.jpg",
+      "bytes": 510040,
+      "sha256": "f3a3d0cb4e82cd332b8f9a76138dac3cb9573db1c4f1dc5b77b787c3e605d4c8"
+    },
+    {
+      "path": "Preview_2.jpg",
+      "bytes": 586856,
+      "sha256": "f15b477dc597969ea0691fc75002861e8045e7ce22abdc37b29b1ef26ed1e1a3"
+    },
+    {
+      "path": "Preview_3.jpg",
+      "bytes": 505075,
+      "sha256": "920613466dd0a44c8efef6ced1ba5c9ad7d8c62226a1fc82296f690fcfde9e4d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_90Angle_L.fbx",
+      "bytes": 23740,
+      "sha256": "f65896e3fd0621aa232f336818256bf2f5635a2f0aa13114dc5caa8906436ac4"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_90Angle_R.fbx",
+      "bytes": 23772,
+      "sha256": "5703c52681951a3434fd9e7fa414dbc84b7abc9dedfd4a700ad576931ddd9142"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_BottomTrim.fbx",
+      "bytes": 28748,
+      "sha256": "6534db5b3d229378070306a11fcdd767635d9575ec174851ed9943add793efd2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Column_RedBricks.fbx",
+      "bytes": 29164,
+      "sha256": "1f37e2ca1b234a902fcd581d919cf2a52572a7c1fed98e50790d11e13ca59daf"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Column_Small.fbx",
+      "bytes": 21196,
+      "sha256": "50206c75f538f121f3c1461be96a859194332a5f735c3c2d74a40bdccadcf2c8"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Column_TrimBricks.fbx",
+      "bytes": 30572,
+      "sha256": "cdd1ff1774682db15ba114121b7dc8ce4834d44267363ecbc5b44d42c207e67e"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_Bottom.fbx",
+      "bytes": 26652,
+      "sha256": "ac0b11ff6c5fbb11f23e8d0165858f4c1475103898ffd267f25bdb4fd829931d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_Cap.fbx",
+      "bytes": 27036,
+      "sha256": "7fcc5bd1f43d717ff305bf3e91cae93e1aa277fe9754304adaf77f2525d7a102"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_CapShort.fbx",
+      "bytes": 21948,
+      "sha256": "676a78296b1b4d8d1cde544f7dc070b27d40f9468022a804617587839d73787d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_Center.fbx",
+      "bytes": 21900,
+      "sha256": "7fe57e28ac11bc3c6b43feeb90844c98f0481e074eee702348ec1c44f82bc1d8"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_Center_Half.fbx",
+      "bytes": 22460,
+      "sha256": "105303ac59dd8c22f732f0d06c3a93ae3f823ed384ddd1e4cda6019e34548164"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_CornerColumn_Top.fbx",
+      "bytes": 26636,
+      "sha256": "a4329876c74953b6ee059439acb782c0d37dc0b548f1b8bb90b8dc57d91804a8"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Corner_Plain.fbx",
+      "bytes": 23788,
+      "sha256": "ac841da2f7dc6b2cf76c3cf709130e2194e12f0bfa5d728451185cc3edd031f6"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_HalfColumn_Bottom.fbx",
+      "bytes": 26236,
+      "sha256": "a685c523d30c796c4f0179ada638d16453ca7de2c3460a695be527b7f553853f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_HalfColumn_Center.fbx",
+      "bytes": 21548,
+      "sha256": "f3eb3f7c39fbd6b04fefe763e1bc55253b7ec2f66090be6c558d99d66bcb3610"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_HalfColumn_Top.fbx",
+      "bytes": 26540,
+      "sha256": "71830b2330248e317ddaae8aea9b0d840d95ec4af64cdf44c434f8db80266ed4"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_HalfTrim.fbx",
+      "bytes": 27340,
+      "sha256": "0e603729056ce04c47b54457bcae421040dab4d7f94f38b37e726e94d85d5575"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Inset.fbx",
+      "bytes": 28700,
+      "sha256": "76a5808c601f2cbf94e0d63cd75baffadaaa6f1c7cc04f15e1523aa6bc6e34f3"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Inset_Window.fbx",
+      "bytes": 42220,
+      "sha256": "17692958738eec4e0e2cd1fbc5fa6ed26711750aa26cadeff577d15f00905b80"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Inset_Window_Curved.fbx",
+      "bytes": 47356,
+      "sha256": "0ff56b4dec2a29057f15b296ec48a7d955ffd3878d21cb82ab2c3e6d762ec721"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Inset_Window_Curved_Small.fbx",
+      "bytes": 43724,
+      "sha256": "afd7cf79e97b2e4b3414d2863608ba09f1d4248339bcccd775e9f29d4df66a88"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_InteriorWall_1.fbx",
+      "bytes": 20652,
+      "sha256": "66d67d146800fb8d08f4b6816d40ca7b0090ba9e1cacef06a0a4ae10ddd940ae"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_InteriorWall_3.fbx",
+      "bytes": 20780,
+      "sha256": "076b7fdaa21221e1ba31d3e616cc8c021f11f2176e18051680b93d49e23ae544"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_InteriorWall_4.fbx",
+      "bytes": 20780,
+      "sha256": "ce6c60ad9f01df692fe85dd1dc9e0feafd1d6052a274d77b8409814910a5d013"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Ornament_Horizontal.fbx",
+      "bytes": 27452,
+      "sha256": "f9dddbfd0dcdd7879ed543d350531c7579aec239fde952b43a6e56060a8a02de"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Plain_1.fbx",
+      "bytes": 23276,
+      "sha256": "7d4265164de99347b2cb2089b978492d69ec5f6928a48df2e9bedb983a802f9a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Plain_3.fbx",
+      "bytes": 23276,
+      "sha256": "0080309883ded3d6a180a6418b1cdf9743d06c320a4df6e5137a0836c88eb79c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Plain_3_noWear.fbx",
+      "bytes": 23276,
+      "sha256": "3500eaa25cf695bf779ee1f5bcbc3c9b971c77a280b39dc25afad54b726740ec"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Plain_4.fbx",
+      "bytes": 23356,
+      "sha256": "e56c89d11bc481116e3f1e896b405519f57e37cc978224dadce839093b6f06dc"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_RedWhite_DoubleWindow.fbx",
+      "bytes": 54380,
+      "sha256": "31e75e5a1c14a5fd88ea1c30f84b6797883e036864bed74e4166ed43f4f5a0df"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_TopTrim.fbx",
+      "bytes": 27420,
+      "sha256": "3bc500124401ef982652ff1b6e212c947566bfa5908bd620fd5b5e13b2ef2df9"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_TopTrim_90Angle_L.fbx",
+      "bytes": 27868,
+      "sha256": "4e37fd9b3279bbb3c358e576f0b3805bc23d510699432170ffcb5ec6c7a07f36"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_TopTrim_90Angle_R.fbx",
+      "bytes": 27836,
+      "sha256": "30f2803f9314406bf7628b5fe37ea8a22e2219fe1bf62658d538ffc74afab10d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_TopTrim_Corner.fbx",
+      "bytes": 27500,
+      "sha256": "672379d6f6730152ba7d6fca68e3c8d53a6ded321ce531e845987dd5681d5a75"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Window_CurvedDouble.fbx",
+      "bytes": 62428,
+      "sha256": "40ed805808a83112f1d85ba5b22d8ebc698494e11403ef50b29e1c5601340424"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Window_Square_Single.fbx",
+      "bytes": 35324,
+      "sha256": "409a6d7067734baa120aebaa0af04f803fec4ef67fd3b3cbbebc4c2e42dbf5f3"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Window_Trim.fbx",
+      "bytes": 47324,
+      "sha256": "a372a8755eaac3d095a4846d0bc0011c9b6f31a4ebdec58281cd27fe12f60787"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Brick_Window_Trim_Single.fbx",
+      "bytes": 41516,
+      "sha256": "e92a19398d6dbaa4b94603764004e5c24d6aee39ec500bb920e264ca7e3ef81f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Building_Large_2.fbx",
+      "bytes": 841452,
+      "sha256": "a03432dc29d99ea378b6111f233b34d447041340dcfe5478a954e5a60b4d2a7c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Building_Medium_2_001.fbx",
+      "bytes": 627532,
+      "sha256": "d8b63f79dc675f4cf5bcccc83278e25b6155f800fb123ae1187d79b38d468c22"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Building_Small_1.fbx",
+      "bytes": 440924,
+      "sha256": "b480fb44f735e44bfc2988743a87a176c4819f880cf557885f916066f0fbfed7"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Brick_90Angle_L.fbx",
+      "bytes": 21420,
+      "sha256": "e85382434c1dc4075624588313b3bf654f6732c4f6549a60f9887621a7ddcf14"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Brick_90Angle_R.fbx",
+      "bytes": 21388,
+      "sha256": "1c76d8f796beb76a83b5d01323ff93c02ab6daf787a1788a03b8089cb4acfc77"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Brick_Center.fbx",
+      "bytes": 20940,
+      "sha256": "ee0e4caa681d3a2064e2855ca012fbe10b236d9f094f3e3c63353a23425c73fe"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Brick_L.fbx",
+      "bytes": 20876,
+      "sha256": "78056b925805a3d4616147fe11b64a9e2b4ebac188dfd287294d7528dd43db6d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Brick_R.fbx",
+      "bytes": 20876,
+      "sha256": "dd99f1fdc0797a50633961179623738767d073c150eeb54d47fb7da0fd14a6f0"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Metal_90Angle_L.fbx",
+      "bytes": 23516,
+      "sha256": "87ecc083ee5629090d29bf7ed113b33fb64f27cdcefda5f6fd9687e149383841"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Metal_90Angle_R.fbx",
+      "bytes": 23548,
+      "sha256": "7da77c66dd258133406c669c8c8840bd70b1bb55bdbf7e2cf5acb9e05a253135"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Metal_Center.fbx",
+      "bytes": 21772,
+      "sha256": "6bbc0b870558464cf701c667edf1f21538417e3e0f2562fa8c5ba06f2be863cf"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Metal_L.fbx",
+      "bytes": 23580,
+      "sha256": "c62996fd9a3882c3a6b6d3744fc159bbedecc6870b665a15a2869cbd43ff516f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Metal_R.fbx",
+      "bytes": 23580,
+      "sha256": "fa4e663dd5db7e413e1ac25ca2a551ec88c9553487a71c793dd42b228897056c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Trim_90Angle_L.fbx",
+      "bytes": 27212,
+      "sha256": "97093ac7d25611db5985fa9f59d24a87d3ecbe30261b05afbaa28a98f7b6961f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Trim_90Angle_R.fbx",
+      "bytes": 27148,
+      "sha256": "78d1e3cc823fdeb16530f1a60f3236e63ba7bc86095b0f106b7ac07c7fd3f64a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Trim_Center.fbx",
+      "bytes": 23916,
+      "sha256": "c0dc36072fc3af9c3e507a5e71ac5723bc2de7b3e33f2ccffc50f267fdac4133"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Trim_L.fbx",
+      "bytes": 24748,
+      "sha256": "40497db4c55a73170ed4be6477743486dcdf7d65bea73c2d7fdbfcf2aeea5159"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Cornice_Trim_R.fbx",
+      "bytes": 24684,
+      "sha256": "cb0f9c9526496ec6102cf56bc734db68055c5a2f61b51ba9edc95e0f57e08c0d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_ArrowForwardLeft.fbx",
+      "bytes": 19532,
+      "sha256": "0b5bdbe19ff1645fe087cf1d028196a8c3465699ebf36846e21d76a371e2998f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_ArrowForwardRight.fbx",
+      "bytes": 19532,
+      "sha256": "1cd98cee1bc5482f9cd69ac7aa8a34e584d171ba32c4051294b47893885195e2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_ArrowStraight.fbx",
+      "bytes": 19148,
+      "sha256": "ef11ce92b54b734f769fe2c10d17ca1b83c6d52726470f9462755cb438f4202c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_ArrowTurnLeft.fbx",
+      "bytes": 19244,
+      "sha256": "fd9f6a4b5f440375f3ca3ac3b04cc61b84b08824632225c747fe02f25ab9f839"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_ArrowTurnRight.fbx",
+      "bytes": 19692,
+      "sha256": "4f79ab53a7934e1e7051372ca70d85ddabdf43e9a99c3c77fe8e33dad7a41b77"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Bikelane.fbx",
+      "bytes": 19324,
+      "sha256": "a31be51d5d6cc36a290b94c1412f802f9a0a59e1f1e4a3dbd47eee5867c56ba0"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_BrokenLine_Straight.fbx",
+      "bytes": 19660,
+      "sha256": "b3ce4e567ae5e8dd517436953f81710aef9f4f688d924ff85f7b7781950e8c65"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Crosswalk.fbx",
+      "bytes": 19148,
+      "sha256": "52aebdb1226754570ae94b70f1c32840b6ec958fe6ee8ded674498fa49e10375"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Crosswalk_Wide.fbx",
+      "bytes": 19324,
+      "sha256": "dfb41d83741b5675e1e1251084c74ff9b3b735b99eca3bae5bcad075fe896998"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Curve_2Lane_Stripe.fbx",
+      "bytes": 20508,
+      "sha256": "4682a91ca7b936ac40210c2e88ef516e11e3be60860ac462c5a0feb242b04006"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Curve_4LaneShort.fbx",
+      "bytes": 20908,
+      "sha256": "b778a9493dc333451fb3cbbb976d90dc889c075140f02fa290b8e21d7d9045e5"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Curve_4LaneShort_DoubleYellow.fbx",
+      "bytes": 20908,
+      "sha256": "23f7617b4bd9968da674022e765de186e3cc58f0066165d4319680653aae21fe"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Curve_4LaneShort_Stripe.fbx",
+      "bytes": 20940,
+      "sha256": "932c916c68889d18a261f271cbde03db4d7b04c9cce529c0a28ae0bd13f6d92a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_DoubleYellow_Straight.fbx",
+      "bytes": 19164,
+      "sha256": "0542bb3131d96a42042b6b114f9279730dae418b9a84fb488a49c8649b6a50a3"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Only.fbx",
+      "bytes": 19132,
+      "sha256": "41fe0bc5b1df3679734560d2d25015763b696196b8fd1bfd6c5517a1245fa4a9"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Slow.fbx",
+      "bytes": 19132,
+      "sha256": "74436ee7872423856eee83d78aa4dfce7fa8a18d4cb2c71795c423e9ac27cd43"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Decal_Stop.fbx",
+      "bytes": 19132,
+      "sha256": "af4ec353a8a5399f6b1235069152def55a2b6d5744f0f17374ae3f5b9dbeea46"
+    },
+    {
+      "path": "Exports/FBX (Unity)/DoorFrame_Metal_Single.fbx",
+      "bytes": 27292,
+      "sha256": "b23e49104a68fdd618a3246e8596febb4dc475dfe661cd84e1d815cdc09ae1fd"
+    },
+    {
+      "path": "Exports/FBX (Unity)/DoorFrame_Trim.fbx",
+      "bytes": 55564,
+      "sha256": "0b2730cd637eaff1681a865a829f886b9ea37ca7b5a8dc8888a81e6818677026"
+    },
+    {
+      "path": "Exports/FBX (Unity)/DoorFrame_Wooden.fbx",
+      "bytes": 33644,
+      "sha256": "c384e2c30e7880a708067ea1cefc8412f1736e1443dbe7355801eac388502944"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Door_1.fbx",
+      "bytes": 38572,
+      "sha256": "2ab7d1031b0e57866a4b746eb1c7beaf601a3a2617e546c52741e4fcf54043a0"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Door_2.fbx",
+      "bytes": 27596,
+      "sha256": "56484028a7e6cc21f98215a0f3fbb34f1df120622eb41e13c2f65ca6943584b5"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Door_3.fbx",
+      "bytes": 29804,
+      "sha256": "0d7b811d513255ab5748ce91e0de28dc88e26329272fbc1e23c8feece78fa301"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Entrance_Concrete_2x1.fbx",
+      "bytes": 20828,
+      "sha256": "84666ee8ccf19e43c87d25742a5fb411a428de94d3db07dc25c849249d783b4c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Entrance_Concrete_2x2.fbx",
+      "bytes": 20796,
+      "sha256": "29768f30767ab4b52ee0fe9bd43cdb5f753300a819cb4a102b024e1b29c121e9"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Floor_2x2.fbx",
+      "bytes": 23452,
+      "sha256": "bacd2cdc3bc34eee4eaf6106ab559683ef7d427b42b0e6bf9b777d7c1b67b8b2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Floor_4x4.fbx",
+      "bytes": 24348,
+      "sha256": "96b0f11af3d622236bb2beefc458295e70a77de8048e706b11fdcd7b8df0c0dd"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Floor_Inset.fbx",
+      "bytes": 24028,
+      "sha256": "cede57bb7574c75f459ab7903299bd88866e38367b3b3677fabe1ca0587b925b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Bottom.fbx",
+      "bytes": 23500,
+      "sha256": "ce638f9f66e9a5a5b4755068b81f6d40e4beaa50719d9bd1c459467a51f78a7b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Center.fbx",
+      "bytes": 21100,
+      "sha256": "e52a0390adb589df73afd5ae6ff82594f578ba891cfcb5ab662add51eb4ace31"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Small_Bottom.fbx",
+      "bytes": 23676,
+      "sha256": "366dbda681d5895ca77a05f99765bf300d0f6d1ecfbcba89a806b7bd8de16e0a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Small_Center.fbx",
+      "bytes": 21100,
+      "sha256": "776e5a3d396f4699b6611bc5b5f2b4f72ccb994f07d02562fc7120834a993f4b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Small_Top.fbx",
+      "bytes": 24332,
+      "sha256": "620135420320a985be718a6ffed19a39e8557dd4c1c29b77c120ef3c5b056d4c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Column_Top.fbx",
+      "bytes": 24316,
+      "sha256": "5789f172eefbec62f4761a3fb333c9f05f9b5e36bb6558fd9ed41e0fed4c9233"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_FirstFloor_Wall.fbx",
+      "bytes": 29244,
+      "sha256": "b5775a5efc9397caf2a97f6c73d64810ce671fa84f74fe3eb31ea072aa9e37e3"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_FirstFloor_Wall_1.fbx",
+      "bytes": 24652,
+      "sha256": "49ee80cad031b3e8ecac5937def9fce3f9a5b5be7190fd7f46f5a391d9622d9a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_FirstFloor_Window.fbx",
+      "bytes": 35708,
+      "sha256": "94dfaa525fde0344e38f9dde7ea1efc420a2a8e7da31eba1cb2349cabe8ef1b2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_FullWindow.fbx",
+      "bytes": 28732,
+      "sha256": "fb9b770f25b45dc0a22e247716149c0621547a499ad0eb9e6d7eb89d04c7364b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Plain_1.fbx",
+      "bytes": 24540,
+      "sha256": "f303445eff9af5f3904e7ea4e8bdf1f61fab7290318ae42decbe1a983dea2f8d"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Plain_3.fbx",
+      "bytes": 25020,
+      "sha256": "57cf4fe6ce2c2774737d0515238db4484cfd4384c0ebe20c2022af80db66d61b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Window.fbx",
+      "bytes": 42620,
+      "sha256": "8419de99033818a6cd1fa7ea071815c505a5e52e211a8ac3d2cb3807f1ea96d5"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Metal_Window_Half.fbx",
+      "bytes": 33692,
+      "sha256": "72333da7c0ce3d64862369d54ff32dee620073ae719d6ec8ebec37116d7adfaa"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Prop_ACUnit.fbx",
+      "bytes": 25036,
+      "sha256": "149251ed04869c6835c44e4db66d63da7e73afa8a375b1be9ea5f83ff74e6b6f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Prop_Bollard.fbx",
+      "bytes": 26988,
+      "sha256": "b2b72ef925b72f38e60a8f75a2de5b42baee479e8ce60f06a7c74d8dbf3fb25c"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Prop_Drain.fbx",
+      "bytes": 20060,
+      "sha256": "50d69eb946255b24be841555c8ab436506f8be4443ea07e3814e675f5c5e1e8e"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Prop_ManholeCover.fbx",
+      "bytes": 22380,
+      "sha256": "5a220f2a51bee4e2494e477d91b53c850e86c4debf57b450fab8ce9b519c78a2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Prop_Planter_Single.fbx",
+      "bytes": 27276,
+      "sha256": "dc4e4ecec8daf753aa21f3ef7a78c6cbb05288f568e9dd303951d77b0bd72c68"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_2x2.fbx",
+      "bytes": 19740,
+      "sha256": "fa912f72d8ae847d6b93d06062d991c3b1f683ea7f98e18a423d57ba203d78f6"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_2x2_90Angle_Center.fbx",
+      "bytes": 19756,
+      "sha256": "b0aaf39451a0b6601715254817cd7bbb0cbcfe97ee024c84a4f9b8c8fc5789a1"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_2x2_90Angle_L.fbx",
+      "bytes": 19916,
+      "sha256": "0e05bbec65965888ff0328654f62eec0027fbea82ceb2b15355a21870fea9a84"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_2x2_90Angle_R.fbx",
+      "bytes": 19916,
+      "sha256": "8de10ec94965170b0e19216ca258d4e2b7e3b9effdcc035e58af76e5de0afcbb"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_4x4.fbx",
+      "bytes": 19852,
+      "sha256": "8d430051d60c29aef48e76abedafc075c38ad2cf0bc44fc44a2649b4e99e88b9"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_SlateCornice_Center.fbx",
+      "bytes": 28300,
+      "sha256": "6f3dddd4e94f870edd31cd3eece1d772b7d9d3213fdc013e578a2b670ad5cbb7"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_SlateCornice_Corner.fbx",
+      "bytes": 27532,
+      "sha256": "ab18b7b07c1d07eeea586a55a19c4ba503ba28111ee28946fefdf722d207c932"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_SlateCornice_InnerCorner.fbx",
+      "bytes": 29020,
+      "sha256": "0db2b0058ce3072bd88fe15b35fbd7203e36cf2e4b0a373197d2708d3a957d2f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_SlateCornice_Window_1.fbx",
+      "bytes": 41852,
+      "sha256": "d7aed09650f98c6fd64e550708803131c499d8a07529d5a9f244f2f1e0f8369f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_Slate_Center.fbx",
+      "bytes": 24060,
+      "sha256": "a9647cff1b30bfbf04a1353adbd768f71a161e3eee7b929969cbe538a8181892"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_Slate_Corner.fbx",
+      "bytes": 22668,
+      "sha256": "1c46ced7f58205c2f091c4ab8666a53d6b21e8d0e13fe8c24253a411ccc3533b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_Slate_InnerCorner.fbx",
+      "bytes": 24316,
+      "sha256": "4df9070c62e1dab47846486ab598a878a8ef40da0dfb2d429856646dafd35175"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Roof_Slate_Window_1.fbx",
+      "bytes": 41196,
+      "sha256": "7d2ea282513082d26e63a4f2bf52ae08b095a25ccc60983e0ee52a1a07e65d90"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Corner_Flat_3m.fbx",
+      "bytes": 24012,
+      "sha256": "6c275efcbe22ad4c30cf18a851d0a532ab071fdba554820c8f4f94ff177b3512"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Corner_Flat_3m_Stripe.fbx",
+      "bytes": 20316,
+      "sha256": "17e31f08bd347aa936333234504152d4074665e1ba1d6eacb3d4c191d6850cda"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Corner_Round_3m.fbx",
+      "bytes": 26188,
+      "sha256": "4177e84ba0d1560fb161360a69abcd3981c3f90e43c82056a7c29cd68abadc9f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Corner_Round_3m_Stripe.fbx",
+      "bytes": 19724,
+      "sha256": "dbffd2712b7627695cad14dc5e51c2aa2f5d6361b6281a92ac8c553a479919cb"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_NoCurb_3m.fbx",
+      "bytes": 21452,
+      "sha256": "5b223072e0511802a00295ba8601637f41408096ef5c80094981c8d5f7a8bd42"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Planter.fbx",
+      "bytes": 36716,
+      "sha256": "ba7d55788d8a7a7fd351855ea7bd6c5b9915b1df9c8748f1cba3abd07201718f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Straight_3m.fbx",
+      "bytes": 22588,
+      "sha256": "bcfb02d59e66c5b67631c03d57a6c2d01fc7fded6c96a39b385787525fb03d05"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Sidewalk_Straight_3m_Stripe.fbx",
+      "bytes": 19164,
+      "sha256": "0548603bb6a569d5ca8aaadae6f351fe3af71d8bf65191aa744990a46a9f51f1"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Stairs_Entrance_Concrete.fbx",
+      "bytes": 27532,
+      "sha256": "74fce888573b6d0a11400767b2bf855abc82816556cd667b80b4f0335644c6f4"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Stairs_Rails_Metal.fbx",
+      "bytes": 32924,
+      "sha256": "6360907b5276cef60c97c08059cf6a8de508bfe8181d2c25b80b2a719cd82e69"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Stairs_Rails_Metal_Straight_1.fbx",
+      "bytes": 23964,
+      "sha256": "3d66f940503776289f3d6435ffe975da6a1043f6955f210257910fd1b451414f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Stairs_Rails_Metal_Straight_2.fbx",
+      "bytes": 26364,
+      "sha256": "6408cf239a41eee79073fd290d93b10f992d65f2b43fdbd1b18dfcfd99d611c0"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_2Lane.fbx",
+      "bytes": 33644,
+      "sha256": "c2161af30c65a3001c309497fd0e1ccb83bcdf6f8e2695a771126ab639c92796"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_2Lane_noSidewalk.fbx",
+      "bytes": 24524,
+      "sha256": "dcc53d999ad89bb94f25ee8fa9f53c7f1081c2f01b47cfddfdc328a533eb4860"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_4Lane.fbx",
+      "bytes": 33516,
+      "sha256": "1ba148e4fa5129656a21755c02fb3ede800d8659d8506ee0dd42b58c0f929f7b"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_4Lane_noSidewalk.fbx",
+      "bytes": 24412,
+      "sha256": "44d4456141abee573ceca4a91cb1954470823d85173991f1c7cd3cbeb1685b48"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_4WayIntersection.fbx",
+      "bytes": 47708,
+      "sha256": "82a239d64e0876478a3fc57fbb627a7f2fdcdb432e5f9665d3a4b419bedc1766"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Asphalt_6x6.fbx",
+      "bytes": 19756,
+      "sha256": "dc1799571ffa226c97f5efdb13e12f35dba43f3d70bb30d83274f9b221669165"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Asphalt_9x9.fbx",
+      "bytes": 19756,
+      "sha256": "d8de7e55c7ffef07091f5ae8916ef6523bfb0e189a99d3a254661a5048472662"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Asphalt_Curve_2Lane.fbx",
+      "bytes": 22412,
+      "sha256": "e2f541ed4594f426ef9c53d5f0a8b9b2934c2f3f943fc08b4912a8ee44adb1c0"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Asphalt_Curve_4Lane_Short.fbx",
+      "bytes": 22284,
+      "sha256": "ec20827cc1ffb7d075bc4556cfc5a27d3f72c8b3f4f964c28487422414074fa7"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Curve_2Lane.fbx",
+      "bytes": 43500,
+      "sha256": "83dc14923b3bf5dc432bedff80db6d2b413c9a884419555c3bef095c20cc34f2"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Curve_2Lane_Curb.fbx",
+      "bytes": 27996,
+      "sha256": "432f91f637f654defbe69f0316b8768e75e320f6f7c954692d82963d7a6d3642"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Curve_4LaneShort.fbx",
+      "bytes": 48284,
+      "sha256": "96d2ad44e8aa2dae3e54ac56002b0d17a2979f84819caa12a0311479f7142a3f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_Curve_4Lane_Short_Curb.fbx",
+      "bytes": 30988,
+      "sha256": "746218f78b5ef7f68d2029731e15ab7e920dfe6145180dcc3c9177912bd2d24e"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Street_TIntersection.fbx",
+      "bytes": 48012,
+      "sha256": "a3dd4b04968f1bfdb1ae209c515595d0180eb3d7578fbaa2e1d50a2c6a80ce1f"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_90Angle_TopCover.fbx",
+      "bytes": 24668,
+      "sha256": "080b7f850f71d134787b0d2279248e9a7bf37d5ae445a7bb056bef0775736e99"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Column_Bottom.fbx",
+      "bytes": 26828,
+      "sha256": "408494325ee920164dc2fde68975baf5c181ad8078e7bca90c76b19b9f741440"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Column_Center.fbx",
+      "bytes": 21916,
+      "sha256": "d509fdceb7e51f90fea1260e8463528b385cda6ec39ef42523b9905b816c4bdb"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Column_Top.fbx",
+      "bytes": 27516,
+      "sha256": "682418828731fd26820bd56c763ea697cecbd68c9f21e2111c138d6cdfd66367"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Corner.fbx",
+      "bytes": 26796,
+      "sha256": "790e09bd7f9b7d4cf0f2acce0e153bd6dd8040c64b54368d1a7d9ec00b381374"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_FirstFloor_Wall.fbx",
+      "bytes": 25788,
+      "sha256": "1c18a6cfc6e76ee774712d2964e4b71027b45b8c9095f7c638e9ee89fe4e09ee"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_FirstFloor_Window_001.fbx",
+      "bytes": 31756,
+      "sha256": "8b19cd3bc621ddc233478b488a9f9ff357d357fcb04a6af6e005de2401c8ae7a"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_FirstFloor_Window_Columns.fbx",
+      "bytes": 21516,
+      "sha256": "16c03b6a60d1547933afbeb2fe72c0c2b170094402cf86e98803d4d3639e8e04"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Plain_3.fbx",
+      "bytes": 25292,
+      "sha256": "ec27ff39874221a19edcb6f4b275a041c78d7c59a1a573e056ce623e94ce1884"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Wall_Guard.fbx",
+      "bytes": 21356,
+      "sha256": "40f5d3629a5a95980cb7827c38aea901a0d416d9744b6ff1406ab866e0de660e"
+    },
+    {
+      "path": "Exports/FBX (Unity)/Trim_Window.fbx",
+      "bytes": 43020,
+      "sha256": "6818b62d5ddea1089245e222f572519e5dc52ded52efd688c20b0b723472a418"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_90Angle_L.fbx",
+      "bytes": 24316,
+      "sha256": "09cc807564bc46c8e84b8a9453e605943e749b85708cb12fe439023f859ac875"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_90Angle_R.fbx",
+      "bytes": 24332,
+      "sha256": "f77d008d196b00d317d596160d0aeeb08273d5d8ac30625d2e02f7f30bbaefaf"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_BottomTrim.fbx",
+      "bytes": 29308,
+      "sha256": "2e5ae3617cf38e102e1025e5c434338d4cec040030731c1f430e2af2413237dd"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Column_RedBricks.fbx",
+      "bytes": 29532,
+      "sha256": "2cc5d158695c00dfc47d530d1eda859565edee0b46edef0be943f4e74f415663"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Column_Small.fbx",
+      "bytes": 21756,
+      "sha256": "2f37dedbb68a521cb3def4d6241bf361823c94c396d0e0125ca3889d3a151f66"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Column_TrimBricks.fbx",
+      "bytes": 30988,
+      "sha256": "e971c8d8826a45ab921e6545c95a134e6c326925cdfe5fb9c3dd4f47d5ca4a3c"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_Bottom.fbx",
+      "bytes": 27180,
+      "sha256": "652b4f43e1a033674424dad9414d395dd57a249c061b1b283a326670ace50607"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_Cap.fbx",
+      "bytes": 27596,
+      "sha256": "c05340bc02773198d1d935cab8e0a7fb6b74248af02cfa89ad0861bbc55e9105"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_CapShort.fbx",
+      "bytes": 22572,
+      "sha256": "4f1f388ab271257123edf7768fbd7b36f8ad12b18ecea923ed6e834420b61308"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_Center.fbx",
+      "bytes": 22476,
+      "sha256": "129c599d35c1ecc5d030815f2a575920bb89a2857577beb04632ef343182ed79"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_Center_Half.fbx",
+      "bytes": 22972,
+      "sha256": "a95161e3ecf186e89bf12e65dbb8c582cc45954494ec12badde51c868c59ea69"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_CornerColumn_Top.fbx",
+      "bytes": 27164,
+      "sha256": "195c6aa9ae228f81a0465385f8e2db012026509acfae339962052dce65434b4a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Corner_Plain.fbx",
+      "bytes": 24316,
+      "sha256": "18e5aafbb9a0bb4773007f764fb7e04bdcffb67ea9a4c4e5ff2341c2eb5b2289"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_HalfColumn_Bottom.fbx",
+      "bytes": 26732,
+      "sha256": "40e0ace45fc35d65cb62abd9d3ad48fe8df352973c30ae1b2ad8a74f7ee48ee9"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_HalfColumn_Center.fbx",
+      "bytes": 22108,
+      "sha256": "543a21a4ad066f1ba35900e8c9d670303c512f24b3a00a768bf254442e2158d0"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_HalfColumn_Top.fbx",
+      "bytes": 27020,
+      "sha256": "676563f06d66b421ddbc6b21d45f70ce74e01fdea563ba4d6048934247ea4584"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_HalfTrim.fbx",
+      "bytes": 27900,
+      "sha256": "0c0ae3156ba1a7760043b4cff91907684b4d719e0c0806d0581cd901dd152215"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Inset.fbx",
+      "bytes": 29212,
+      "sha256": "45eed094af9a4fb32f8cbc2d09a677aca896c00f6ffed96aca3565d5587a09f0"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Inset_Window.fbx",
+      "bytes": 42652,
+      "sha256": "aabd6b023e59cacf564ac830d467f56105f4f69354acc26f83dbfa5360440a6e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Inset_Window_Curved.fbx",
+      "bytes": 47932,
+      "sha256": "aba9719c9e46a166177eca4183f8bd5f0273fcd62f37a0b28e5e614b89aa8709"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Inset_Window_Curved_Small.fbx",
+      "bytes": 44236,
+      "sha256": "245d554bde6e26bd553c2b42709f6627ce7c6f4b47ecd162d7b180ba0e6fc829"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_InteriorWall_1.fbx",
+      "bytes": 21164,
+      "sha256": "dacf60a6ed17d206e4672d056e82d13fa344b976640d04be56ca09a8f56ba93e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_InteriorWall_3.fbx",
+      "bytes": 21308,
+      "sha256": "40aca5717cfc398f66e22a432bc2fea467268fe4efdd1b4ea400802d50c372ae"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_InteriorWall_4.fbx",
+      "bytes": 21292,
+      "sha256": "bec1da9a798551b0318d20f65190c718e60eba5789d2759cc131ae277329fcb9"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Ornament_Horizontal.fbx",
+      "bytes": 27868,
+      "sha256": "eec62c028fa604c73e5ee31b4fa3f9e4ff286a68e43d37b34b6296fa5bf48500"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Plain_1.fbx",
+      "bytes": 23788,
+      "sha256": "f81096f5308845bfa39752b194e220c3f32a681c79678842d72684e2290dfa00"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Plain_3.fbx",
+      "bytes": 23804,
+      "sha256": "e143bc26d17ff677d2ef5b1a80176e7159757649d0e35eb8f16d87fe40b1c951"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Plain_3_noWear.fbx",
+      "bytes": 23788,
+      "sha256": "f2c47895c2f33c1f70b54e05cb7eb3b6ab25034979efdda511155a45122cb7b4"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Plain_4.fbx",
+      "bytes": 23868,
+      "sha256": "7f91f6095d2a1e07bb01fff5801742fec545ca939b63210c65a0757ad6e6bf30"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_RedWhite_DoubleWindow.fbx",
+      "bytes": 54780,
+      "sha256": "1b4d8e91ca4e56d9d0a54cd5fb2b3ba2140352715f4eb0b5d5589ed251fbc641"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_TopTrim.fbx",
+      "bytes": 27964,
+      "sha256": "470b3e65954b30b498702705b47534ef8534e012868ee22ddd22c58a40876b33"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_TopTrim_90Angle_L.fbx",
+      "bytes": 28476,
+      "sha256": "f787104e34d233492be866a8f8ee2b0309307e4113779633b80bd81546e8f388"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_TopTrim_90Angle_R.fbx",
+      "bytes": 28428,
+      "sha256": "7b82f19ea2f955eeb335383a8bd3d8a1b843b862181d5bb4593b2ae12a89d513"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_TopTrim_Corner.fbx",
+      "bytes": 28044,
+      "sha256": "fa474248cba72e10e5a7e7c690c320c9040bd367062ae17d3815d26b08365037"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Window_CurvedDouble.fbx",
+      "bytes": 62892,
+      "sha256": "6b1db4bdff7dec25bcb70d304c14ba7b278755b8398587e3ff0c5272ec7b1952"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Window_Square_Single.fbx",
+      "bytes": 35852,
+      "sha256": "aab90d5fd65ef3ea829446ecf19cd5674052658d50cc26bfab601a8d8a315e59"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Window_Trim.fbx",
+      "bytes": 47820,
+      "sha256": "6093748710bae667bb321f22b11b6f4004c56b9d527f970466bd5389c58e1d91"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Brick_Window_Trim_Single.fbx",
+      "bytes": 41948,
+      "sha256": "529ce203b906cdf83b4eb912617bedd12dfc421805b5d89615230605c87c0997"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Building_Large_2.fbx",
+      "bytes": 849788,
+      "sha256": "e175afbcc25cfb54df3d06281ab9ea273c3d649888fd7dcce88963c14659a7d1"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Building_Medium_2_001.fbx",
+      "bytes": 629852,
+      "sha256": "0b3e665b9c8e377bf2f73b10005b4e859aeef2e90877a6817c947ecf89aadb0d"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Building_Small_1.fbx",
+      "bytes": 444332,
+      "sha256": "afc624c461fb12ff6c6e37c9e671d996e189d6b74117fd6ad86f2bb40914b894"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Brick_90Angle_L.fbx",
+      "bytes": 21980,
+      "sha256": "f42f5182cae3fc2b369555dd35e46cee200ce4b1b4b3a9793541f41b39504bad"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Brick_90Angle_R.fbx",
+      "bytes": 21948,
+      "sha256": "6c2a775c846c66f9f91027e8515ac3fff242e82da58d96031c38191f2a3ca496"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Brick_Center.fbx",
+      "bytes": 21452,
+      "sha256": "b51682ed8ecbca1ec7dd5ad2242e50307f8d8b0d9ff69b5f00ff3c310011a72a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Brick_L.fbx",
+      "bytes": 21388,
+      "sha256": "26121fd7aff20a3274b6e800592cd1af9408aed41088ebad574ddba62fd48219"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Brick_R.fbx",
+      "bytes": 21388,
+      "sha256": "aa659813ed2e2a043f8f13c83b24b129c4d293573d22a2910f636b89a0346385"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Metal_90Angle_L.fbx",
+      "bytes": 24012,
+      "sha256": "a001fb360f9ebf71beac524ef4a462dbade3d728a7475eb0362dcb6dbf686662"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Metal_90Angle_R.fbx",
+      "bytes": 24060,
+      "sha256": "4c492e958ae6bcd2faa4c5201f884a34a0367b755539616c03b6555d0c9d4d3b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Metal_Center.fbx",
+      "bytes": 22348,
+      "sha256": "50ef8e15b087021c8e207a131a65efb0308ac46891297a61c19763b22ba17533"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Metal_L.fbx",
+      "bytes": 24092,
+      "sha256": "f5d8108ad037804c8a0a169723b9ba36c3cf36c500516f58cd0827fe0e1d6912"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Metal_R.fbx",
+      "bytes": 24060,
+      "sha256": "3fcea70b16923151924ea94ddbeaf2ac08905f78a501113b3795b6a71a704727"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Trim_90Angle_L.fbx",
+      "bytes": 27628,
+      "sha256": "79007aaca6d7a402b6485d53810e1dc11ebf2e42ac36363e19a44726707cbf74"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Trim_90Angle_R.fbx",
+      "bytes": 27596,
+      "sha256": "e8bcc90434b7d6f15e3250ce42ddca8397b3f953dfee167439f53b492f8e5204"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Trim_Center.fbx",
+      "bytes": 24396,
+      "sha256": "a88fb9059fc75277a4bb7d0ecc9a10384c144ee47cddac5a4aead1c27063b093"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Trim_L.fbx",
+      "bytes": 25196,
+      "sha256": "14dbef73dda633571bdae0679008a59ac71162b88417ee543625a711b2e4d5e1"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Cornice_Trim_R.fbx",
+      "bytes": 25148,
+      "sha256": "325a0386fa0b65d1001b806d61d8ee3f486540799c7a4be1f1e8f752f270bbcd"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_ArrowForwardLeft.fbx",
+      "bytes": 20044,
+      "sha256": "33ebc7641ad57260d19714422ea1eac197e2a2039261b1bdc68dae5ef5d9ac32"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_ArrowForwardRight.fbx",
+      "bytes": 20044,
+      "sha256": "5082047ad47292d62d0333bff9cffe883998fd64f62f0ae331882c36e7e6cfc3"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_ArrowStraight.fbx",
+      "bytes": 19660,
+      "sha256": "d901fdb0580eaca6fe08cffd355a7987ecd23fa8ea34a7d70cc753fc0736fcfb"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_ArrowTurnLeft.fbx",
+      "bytes": 19756,
+      "sha256": "a4748f7d046887f229d8691814fa1bb675ef2a62b9bba6cfc164c2cf46a3dc8b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_ArrowTurnRight.fbx",
+      "bytes": 20204,
+      "sha256": "1c5def54241394a1363b0e04e6310838b7368890e9481c589a65bccb2b0f344b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Bikelane.fbx",
+      "bytes": 19852,
+      "sha256": "dad133455c9b132f366bc5eacf5c52e75120ac4d38f6dd964e4ee6031a834917"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_BrokenLine_Straight.fbx",
+      "bytes": 20188,
+      "sha256": "b658da1280f20ef01f1ab9f2a2ea8d887c1cd8a52762bdc40baebfa6f1518b75"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Crosswalk.fbx",
+      "bytes": 19660,
+      "sha256": "81744213e0cf4f4a32dc4d43c67723dcdca6b9be4a19811207fd4b8303507add"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Crosswalk_Wide.fbx",
+      "bytes": 19772,
+      "sha256": "972a45e2f7e1443c90a7924126dd5f4036bdc4e5b3216007c852e29167839781"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Curve_2Lane_Stripe.fbx",
+      "bytes": 21084,
+      "sha256": "b311adc4cdeb84543c103c9e25c94c89da2ea73950beb182972fb7e7b068312a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Curve_4LaneShort.fbx",
+      "bytes": 21516,
+      "sha256": "d46d0cc414ea73b954e1ab39f9a56d2e31932c5318ba36aa065045ed356f9bae"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Curve_4LaneShort_DoubleYellow.fbx",
+      "bytes": 21532,
+      "sha256": "d86c00f8e64605089bde480bbbcc0887dc0af0a2fa4a42597ba275674046675e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Curve_4LaneShort_Stripe.fbx",
+      "bytes": 21548,
+      "sha256": "1c5412f4fa23b50a8ffeabc1bf11ae41c36d19911b694dbbd7c9c0fba43566d4"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_DoubleYellow_Straight.fbx",
+      "bytes": 19676,
+      "sha256": "e88fba4e62a0a56d0f5281c73cee218432ef2f1fd37fe947b64c5fa137883d0a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Only.fbx",
+      "bytes": 19660,
+      "sha256": "ff3f269d16ec6ff98f3740a99e6ee2479d7ba449a55fe8ad5513c2ae11368a45"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Slow.fbx",
+      "bytes": 19660,
+      "sha256": "5b83dc3d7d3d2d29afb3251d966e22798fd5df95e1762679964a150eca772e84"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Decal_Stop.fbx",
+      "bytes": 19660,
+      "sha256": "9d9ddde3d40dcb062213109a60e4467f9bda6be8999b8af7481be7209c7a05b4"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/DoorFrame_Metal_Single.fbx",
+      "bytes": 27836,
+      "sha256": "653ba8898d965063061482add99215c3e8f004de7b1d4663ae1da726182d1402"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/DoorFrame_Trim.fbx",
+      "bytes": 56156,
+      "sha256": "117ba06af5e2c635dd79a882ca7d945b76290cf572936d65550815f112bc1a7b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/DoorFrame_Wooden.fbx",
+      "bytes": 34140,
+      "sha256": "01414f9ca0ad9e7dc9a4e002146f327c4a6a3939924b765596e5454c7f5acb6b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Door_1.fbx",
+      "bytes": 39148,
+      "sha256": "83b2fbf597f1fc83e276c8aebb620a363e32227e3e86f5b3cab886266fed7bb4"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Door_2.fbx",
+      "bytes": 28076,
+      "sha256": "4b3495d52da990d9bf08eb9817595724b8496b2f183994d41048f2a4bb369566"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Door_3.fbx",
+      "bytes": 30268,
+      "sha256": "96304dc44eccfb4a41659cb181c4ef20411c05ce0a042fa84837338dc8139d84"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Entrance_Concrete_2x1.fbx",
+      "bytes": 21372,
+      "sha256": "1740d6dcaecb9312a4ec950dbfeaf1870010a729b755ed25c19c0bb3a08ec827"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Entrance_Concrete_2x2.fbx",
+      "bytes": 21340,
+      "sha256": "e96726f352e599ba2ea69aaeee99282a35cf4eef3ea6947a8ece910c74fac1fa"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Floor_2x2.fbx",
+      "bytes": 23964,
+      "sha256": "854c5af1aa0fbd732a803ab496774dd86c6cd8c25228c465e628301a27fe20f8"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Floor_4x4.fbx",
+      "bytes": 24892,
+      "sha256": "8833a80e1439c2ef7ac18019fb223a052d4c8481eabfcfbf0682fee150d2fc70"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Floor_Inset.fbx",
+      "bytes": 24540,
+      "sha256": "37263f8afa40b975aada7646caa8fb625046f54772cc6635d046ef6d65ac920f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Bottom.fbx",
+      "bytes": 24012,
+      "sha256": "a57f4cdde2338ac09f8a33a9a607855482bc07f16dfc373d5748ebc96958d583"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Center.fbx",
+      "bytes": 21644,
+      "sha256": "556c83428cd579d993dce7e0e13f6da35b1c0baad53c807642ee99ec100d8df8"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Small_Bottom.fbx",
+      "bytes": 24188,
+      "sha256": "7173cc34d28bb9f71809187f38488480991e8185dfc4c5f7a414394973c717fa"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Small_Center.fbx",
+      "bytes": 21644,
+      "sha256": "ddead0e764f0201b5d9a987dd3a7c5e30e355e15dec802c3a22828113ee5ea25"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Small_Top.fbx",
+      "bytes": 24844,
+      "sha256": "3d6e14722508e525e084546abdd2e2fd42cea51a4e742ffd508db2213f931078"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Column_Top.fbx",
+      "bytes": 24796,
+      "sha256": "dc3b291e630eaa8cb13695766e9c2f62c8ec873393ff2bff87d8a780dcb25c3b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_FirstFloor_Wall.fbx",
+      "bytes": 29820,
+      "sha256": "05eac0d1ffd356f450070694162e475887c9b053c711bd4503ccd805c573709d"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_FirstFloor_Wall_1.fbx",
+      "bytes": 25180,
+      "sha256": "71eacf3ef3b4106a9f0b457d8d2fce96d52b2ae04a2ad88934557ab89d84a14f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_FirstFloor_Window.fbx",
+      "bytes": 36204,
+      "sha256": "0e280ce694b313ae523c8d8ccd5c3f05648e57b939fbf59f5af302496f12a89d"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_FullWindow.fbx",
+      "bytes": 29212,
+      "sha256": "8e6640a53ebc0eaa81e77537e025e87d75f40098c202b29359b22799f290f69e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Plain_1.fbx",
+      "bytes": 25036,
+      "sha256": "914768bf5f374c9a918aa41ea707bf939ff1a7a3ace6bb04b74e805eb4f6c33f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Plain_3.fbx",
+      "bytes": 25564,
+      "sha256": "aca4e28fe4691516a8319b167662fdf42c3e09adb74b4ad9e2f56946b7719629"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Window.fbx",
+      "bytes": 43116,
+      "sha256": "7106917cc6497900ba6bb01ba3fe827c3a3c02bf0e62c825f646827c76c11721"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Metal_Window_Half.fbx",
+      "bytes": 34172,
+      "sha256": "8efba320fb2ba607ee7b8e64d276800d70aec6b2ea943cc8ac8968ce2341d5b6"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Prop_ACUnit.fbx",
+      "bytes": 25484,
+      "sha256": "90d5116ba1b8e6f694fa007803fbc9ab532c10492345c889e4a9ef20106aeac8"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Prop_Bollard.fbx",
+      "bytes": 27532,
+      "sha256": "5b753138ef6b3d35fff72c279025c398be088802dce1aa7d33fe308a84f8843e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Prop_Drain.fbx",
+      "bytes": 20588,
+      "sha256": "7351dfc1557c21235d76a4e72f90b6918ac733d63cb737c8e024d412d9141333"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Prop_ManholeCover.fbx",
+      "bytes": 22876,
+      "sha256": "0fc2391bbcf1c21f465f3757039fda690d0dec2588cd4e3bdea54c3101bb98a7"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Prop_Planter_Single.fbx",
+      "bytes": 27788,
+      "sha256": "0061a21a282ae9c55b501b3caf46e8fc24b25b7e62bd0b3cb0c739b5c2ee8c94"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_2x2.fbx",
+      "bytes": 20252,
+      "sha256": "8020a2c52a5f447d3288fd2652cd6608d085252ad05d7deb73f0cdb2f6c03320"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_2x2_90Angle_Center.fbx",
+      "bytes": 20268,
+      "sha256": "ae5a66d919bac7debd44faacb00d320243105d103a3d8e51912f60303218e3db"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_2x2_90Angle_L.fbx",
+      "bytes": 20428,
+      "sha256": "9c9a46878faaae3ab8cb054161a1dde84040bb7317e875816d13563731448c07"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_2x2_90Angle_R.fbx",
+      "bytes": 20428,
+      "sha256": "aa7eded237f0360958ab4897614f690a3dd4a9dfa92e6266d2038903f390218b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_4x4.fbx",
+      "bytes": 20380,
+      "sha256": "e789ab9382cdd2f937ace381507b4c6adf9467ee86c5168909950ea4a761f873"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_SlateCornice_Center.fbx",
+      "bytes": 28860,
+      "sha256": "02d5197bb3adc37bb9bfd0fdeaed230963e56aed84447273e6c7bd9036118979"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_SlateCornice_Corner.fbx",
+      "bytes": 28012,
+      "sha256": "f7afbff03d4f3a240f84b586eabaea6a1651180f32b99adbbb7b1a39e6d4964b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_SlateCornice_InnerCorner.fbx",
+      "bytes": 29596,
+      "sha256": "0071b65d706c669f53e26030967f844d4ba8ae29df26b711786a79946928a067"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_SlateCornice_Window_1.fbx",
+      "bytes": 42364,
+      "sha256": "6b3b1d36d6d88e7656c8c47105c9ed79e6e46ec576378baf929bdfc87459e956"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_Slate_Center.fbx",
+      "bytes": 24572,
+      "sha256": "2e46d350a59b3c9b8ea0a43313fd9523a31590c6f2eaae994f1aa369496d794f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_Slate_Corner.fbx",
+      "bytes": 23228,
+      "sha256": "dbf6f30c68d87892325df42bcef27779113c690af336a07eac34de2e42e4c719"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_Slate_InnerCorner.fbx",
+      "bytes": 24844,
+      "sha256": "f4b783191477c8a19fe1d8bb104da6123ec9a4e1c293dea5b0c43fc89cba82d8"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Roof_Slate_Window_1.fbx",
+      "bytes": 41708,
+      "sha256": "af76a79ae93a5e49ebaed430c55b466254ca6444a3c1233ba523d17dc357b201"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Corner_Flat_3m.fbx",
+      "bytes": 24492,
+      "sha256": "810291427ed841a77ba8401461c86528b80217468d50fe4d817de0df89bd9cfb"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Corner_Flat_3m_Stripe.fbx",
+      "bytes": 20828,
+      "sha256": "cac648f85f3827e5986d66663f111287ba717b6884263142ee898305c9728d27"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Corner_Round_3m.fbx",
+      "bytes": 26476,
+      "sha256": "3aac224257ac3743b4406cfddf35f763fb0fdda25e537239c648203ec27b4910"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Corner_Round_3m_Stripe.fbx",
+      "bytes": 20252,
+      "sha256": "25f57010b2f9639c5ff454fdb8293ed8ba9bedd238e2352c2fbda278018c22ca"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_NoCurb_3m.fbx",
+      "bytes": 21932,
+      "sha256": "5f5647defab12a8874158c5866dcde9e36d3aed9d4cec730aa1c1863b9731401"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Planter.fbx",
+      "bytes": 37308,
+      "sha256": "da27cbf8e53c2dab5bdeb59a260e1f2473209184a71c400dc9c350cb9eae150e"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Straight_3m.fbx",
+      "bytes": 23116,
+      "sha256": "a803382671d55fd5e01c262395fa0739d06ace51139405110a152d1f465d1831"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Sidewalk_Straight_3m_Stripe.fbx",
+      "bytes": 19676,
+      "sha256": "e701d824c588d4d4f3a3552f27332807f3d8c6b56633f7665a6ab53bff495467"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Stairs_Entrance_Concrete.fbx",
+      "bytes": 28092,
+      "sha256": "c2f95d4767662888738b5b0b9b947b65470b7c291455bda76b250ce6745ddcf5"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Stairs_Rails_Metal.fbx",
+      "bytes": 33612,
+      "sha256": "7c5a96d5fb7ab3ff10d5284f39a89d0584a70171c788696f661f0555a2f84712"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Stairs_Rails_Metal_Straight_1.fbx",
+      "bytes": 24492,
+      "sha256": "56df2a2fce30f8d2cda980f2cbd7685edff39de53eb15f2e92d415d85f6453b8"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Stairs_Rails_Metal_Straight_2.fbx",
+      "bytes": 26956,
+      "sha256": "45f1cffc2ee747bcb16e7b78327b6a5f78effb4cfdd4e55ffd852c3469fd5146"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_2Lane.fbx",
+      "bytes": 34108,
+      "sha256": "672dd1d26e0c3eae35a4db5cfd3a73ba2131037a88bb5a21f22b09ba8d09b0c2"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_2Lane_noSidewalk.fbx",
+      "bytes": 25052,
+      "sha256": "c5b2e77e5cdc2bd09183534112fee4d730e18d087b7c6dc23ef80713d4074f1c"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_4Lane.fbx",
+      "bytes": 34092,
+      "sha256": "ed0164cca8c3c4f103ebcae5c31f04b5d883148f2eeb59026b8520c18e5b7614"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_4Lane_noSidewalk.fbx",
+      "bytes": 24940,
+      "sha256": "60be1e6671f6ed805ce19a3c58d982b1217bceece84d837200804a4873894a96"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_4WayIntersection.fbx",
+      "bytes": 47772,
+      "sha256": "1ee900fe9e88e9ddb92533b7953c081dfe29659fa5ddb2fc6ae178736e06c534"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Asphalt_6x6.fbx",
+      "bytes": 20268,
+      "sha256": "d5117cd4e224ffab1d0a44a6d3b4a198c548ecadda2f2704b306d587ac00afde"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Asphalt_9x9.fbx",
+      "bytes": 20268,
+      "sha256": "8fba0d29315abbc4f2573bd62311cd7d2b0e6047d97b279bbc9df8a18fb805b5"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Asphalt_Curve_2Lane.fbx",
+      "bytes": 23052,
+      "sha256": "68ee1dbfe068e8465d19d3f1063d93c76b4f2dea5972863e62ea3293722d511a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Asphalt_Curve_4Lane_Short.fbx",
+      "bytes": 22828,
+      "sha256": "9ad9a89e2dbc17f8109d819a816a417d64fd2ea550fd3471629ca209a1bc16c1"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Curve_2Lane.fbx",
+      "bytes": 44236,
+      "sha256": "c823712c5d3647384f97242611696e614f74f05f045c945f4a6f732bec4cf4ce"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Curve_2Lane_Curb.fbx",
+      "bytes": 28636,
+      "sha256": "d1027aee520bbfce862393ceb9d89fa2fa838d27e8ef95dbd4f5272d7fe19e8d"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Curve_4LaneShort.fbx",
+      "bytes": 49100,
+      "sha256": "c2324731bc3ef3b9981436539379c746b3c7ce84609c8a8c88eb866acbdbd36b"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_Curve_4Lane_Short_Curb.fbx",
+      "bytes": 31660,
+      "sha256": "abb196849bf789dc5d2dc1eb204eb8bec037fbf67f708e23fcc938eba035b68d"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Street_TIntersection.fbx",
+      "bytes": 48348,
+      "sha256": "7218cbaecd08c4b6f3213bc7436f59ed067d583e4b9ea977d253496d1bed37dd"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_90Angle_TopCover.fbx",
+      "bytes": 25196,
+      "sha256": "cc87f18dfdd109c56eda49a49c3d8a20aabcdf415621747be11e4ca5ffbb0a9f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Column_Bottom.fbx",
+      "bytes": 27340,
+      "sha256": "39c65b957ff42ea1fa4aecd5e4b4cebb3ec2bf0be46dbcf45115517b0cf7d97a"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Column_Center.fbx",
+      "bytes": 22540,
+      "sha256": "2fe1cd8303bd9b78d7ac19e18c503f0cf2aebc5361f9b6aa91944d7f410c78ba"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Column_Top.fbx",
+      "bytes": 28028,
+      "sha256": "464f101cf82623698695dcc2462661cc38ea15ab82f2dc4e6ddcdd00518ef1ed"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Corner.fbx",
+      "bytes": 27276,
+      "sha256": "b1f3e90cf190f67a7629a84c4c78de53f0f57032ba64676abdea849260c6a73f"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_FirstFloor_Wall.fbx",
+      "bytes": 26300,
+      "sha256": "b44e2ef775e8d7a8b8c93a9e98f8f2ff1eaad5f889ca6b207211832d5469d0cb"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_FirstFloor_Window_001.fbx",
+      "bytes": 32236,
+      "sha256": "33c0384f713df34841d858b43983171e1f7285021309070c5a018a0bfaa22045"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_FirstFloor_Window_Columns.fbx",
+      "bytes": 22076,
+      "sha256": "347bbaa8922a8c85952dc76596e26fdff132c29322250b6964c9a03a3fc10e3c"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Plain_3.fbx",
+      "bytes": 25852,
+      "sha256": "91c5f14349ab1e14b2906b63e83260b046c9c523e845c9e595051f107a91bb02"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Wall_Guard.fbx",
+      "bytes": 21932,
+      "sha256": "1742880cfa42e1cf2a824128060ac6c998e0fdd4a5e0c7610f02132b6624e7a4"
+    },
+    {
+      "path": "Exports/FBX (Unreal Engine)/Trim_Window.fbx",
+      "bytes": 43500,
+      "sha256": "48e74ddf167f3eac6e0cdefe50c84e8079198f0f714f5e59caae9ca4459a7fd4"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Concrete_Asphalt_BaseColor.png",
+      "bytes": 988093,
+      "sha256": "a37ca932c4287a67d9cf7f78997b5cc4b026ca7319a4c8454132d076307ca5cf"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Concrete_BaseColor.png",
+      "bytes": 1341594,
+      "sha256": "697276f680b34d6321e6b06da208a0fc3516db372d4a7de543fc2c33e895f482"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Concrete_Normal.png",
+      "bytes": 4416770,
+      "sha256": "e4de917d2506bff4b17d44380a136336cf16e5ea828edfdb8981f4f27e30a86a"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Concrete_ORM.png",
+      "bytes": 896797,
+      "sha256": "be17636c061a7c6c4f4bf23c3887a3f894da0e88394e233926e816c735a49244"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_dark_interior.png",
+      "bytes": 325090,
+      "sha256": "59e5c77292953d93c3cd239c2f06d4e80e393761195da66d886d3887ad59f1dc"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Dirt_BaseColor.png",
+      "bytes": 2003269,
+      "sha256": "bcb7b1d7bb9801aae25720f495af76306d11cce7654f52763e3cb6b273845302"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Dirt_Normal.png",
+      "bytes": 9650819,
+      "sha256": "88958149742c2ebf8447079edd80ac1133f7b72a5fce0c118206b2f742a350ea"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Dirt_ORM.png",
+      "bytes": 1373373,
+      "sha256": "a2803d1ce2d6ccfdd0896de05a96e3c6aec898000c5897e1669c000faf2b2060"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_lit_interior_1.png",
+      "bytes": 395226,
+      "sha256": "d20aa9f249a506eb145d76e264e59667cec4bef66c07e4baace6583a28cc3be4"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_lit_interior_2.png",
+      "bytes": 316427,
+      "sha256": "83c3f1b2ad84b65aab88d5744e6997730a04140e41d230e2cecfe9bfb2ae0559"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MarbleFloor_BaseColor.png",
+      "bytes": 1095714,
+      "sha256": "a01f57e2976d3af21a59f1ae18e12be84d2acae7ba3e93d184d2874224f737c0"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MarbleFloor_Normal.png",
+      "bytes": 1382828,
+      "sha256": "52ba88ccfd35f072a51d11c31cdfb6e6ea8cde641ab4521115994d2c3216b451"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MarbleFloor_ORM.png",
+      "bytes": 567860,
+      "sha256": "95008e79cdba191b525afce2a95452fe28934efd5546d35919c24ea6cbcc0c22"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MetalConcrete_BaseColor.png",
+      "bytes": 1488628,
+      "sha256": "adae656323f15cd2c3f1a6453685cb1ca104b700dc114076137cb3a4c253d3d0"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MetalConcrete_Normal.png",
+      "bytes": 4815924,
+      "sha256": "93f95a96c32b27820c590301f00f5ba1d23d4054046d92bf6d58adbf23007419"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_MetalConcrete_ORM.png",
+      "bytes": 1857257,
+      "sha256": "c4d35f684d20c47f199bea2fbe098d60a000fa7d1489df0f00a4c3c1ace4fcb7"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Ornaments_BaseColor.png",
+      "bytes": 4776648,
+      "sha256": "528cbe672c62384aa3bac703f574b60509bd69b4d492291cb2915022a12a449c"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Ornaments_Normal.png",
+      "bytes": 7172215,
+      "sha256": "c1aa6b307d47386b63e775ba88d82992dd0aaf34f1e4c2b7824002e3cc0a795a"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Ornaments_ORM.png",
+      "bytes": 4548795,
+      "sha256": "c65b673f871e6b4b2fa61fd110286a096d05d9a311e71ca71804cea46811885d"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RedBrick_BaseColor.png",
+      "bytes": 1732063,
+      "sha256": "ea85bfc02c4c807265a85f7ab50656f7eaa19f6567301d362d78c1d06da161ab"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RedBrick_Normal.png",
+      "bytes": 7273659,
+      "sha256": "147f14d7f665d2598d0d796bd02a227f6b8b0fbc790c3e0737b1b90128101c93"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RedBrick_ORM.png",
+      "bytes": 2346959,
+      "sha256": "dfba8a1da5ca7dcff1b707a051e82717e93013c2ad36c93b7a41b0f331414b70"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RoofSlate_BaseColor.png",
+      "bytes": 1483692,
+      "sha256": "2057fecd5f405c56adfc94df056d3f0bcfe7cd3e444779bcabc85db389761503"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RoofSlate_Normal.png",
+      "bytes": 3679324,
+      "sha256": "cd5cb711b2cc4f59a846604309cb0d312596b0e178b3aa2cd56e3a2f84d9471b"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_RoofSlate_ORM.png",
+      "bytes": 3160276,
+      "sha256": "7e8bafdd2a33af3d5ae9493305b48ed40c6ea8f7354808da6d6e40ec42a1e01b"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Street_Decals.png",
+      "bytes": 2233893,
+      "sha256": "90eca7571c910f713952d7568674e231fd21bc6f6693de5514a563c19c91148e"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Trim_BaseColor.png",
+      "bytes": 4421593,
+      "sha256": "c3334902f8315783477eec63e2d462f8cefedf9c55b41ef452d8374b5603f08e"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Trim_Normal.png",
+      "bytes": 4104873,
+      "sha256": "95fa43093067956fa6e206408f3e2f2302c18c7453b75a02f6e29fe57e2cd041"
+    },
+    {
+      "path": "Exports/glTF (Godot)/T_Trim_ORM.png",
+      "bytes": 2538116,
+      "sha256": "52449f201ad3cf606a2eb2972702b10051c369cdc67b6fadd109502b4735d7fb"
+    },
+    {
+      "path": "Textures/T_Blinds.png",
+      "bytes": 810052,
+      "sha256": "cda515067d781c1358770c9bf10487ddc7fce7bf3918193c8a36633547aa28a1"
+    },
+    {
+      "path": "Textures/T_Concrete_Asphalt_BaseColor.png",
+      "bytes": 988093,
+      "sha256": "a37ca932c4287a67d9cf7f78997b5cc4b026ca7319a4c8454132d076307ca5cf"
+    },
+    {
+      "path": "Textures/T_Concrete_BaseColor.png",
+      "bytes": 1341594,
+      "sha256": "697276f680b34d6321e6b06da208a0fc3516db372d4a7de543fc2c33e895f482"
+    },
+    {
+      "path": "Textures/T_Concrete_Normal.png",
+      "bytes": 4416770,
+      "sha256": "e4de917d2506bff4b17d44380a136336cf16e5ea828edfdb8981f4f27e30a86a"
+    },
+    {
+      "path": "Textures/T_Concrete_ORM.png",
+      "bytes": 896797,
+      "sha256": "be17636c061a7c6c4f4bf23c3887a3f894da0e88394e233926e816c735a49244"
+    },
+    {
+      "path": "Textures/T_CornerDamage_Normal.png",
+      "bytes": 2864648,
+      "sha256": "cc618b977b9840e14e3600ccb0768402a18c6a126366aca420faec138167da40"
+    },
+    {
+      "path": "Textures/T_Curtains.png",
+      "bytes": 903068,
+      "sha256": "b2f0e2df08b9f152ed42772ea361b9383fb1b195944963f60bffe067a5b6b613"
+    },
+    {
+      "path": "Textures/T_dark_interior.png",
+      "bytes": 325090,
+      "sha256": "59e5c77292953d93c3cd239c2f06d4e80e393761195da66d886d3887ad59f1dc"
+    },
+    {
+      "path": "Textures/T_Dirt_BaseColor.png",
+      "bytes": 2003269,
+      "sha256": "bcb7b1d7bb9801aae25720f495af76306d11cce7654f52763e3cb6b273845302"
+    },
+    {
+      "path": "Textures/T_Dirt_Normal.png",
+      "bytes": 9650819,
+      "sha256": "88958149742c2ebf8447079edd80ac1133f7b72a5fce0c118206b2f742a350ea"
+    },
+    {
+      "path": "Textures/T_Dirt_ORM.png",
+      "bytes": 1373373,
+      "sha256": "a2803d1ce2d6ccfdd0896de05a96e3c6aec898000c5897e1669c000faf2b2060"
+    },
+    {
+      "path": "Textures/T_lit_interior_1.png",
+      "bytes": 395226,
+      "sha256": "d20aa9f249a506eb145d76e264e59667cec4bef66c07e4baace6583a28cc3be4"
+    },
+    {
+      "path": "Textures/T_lit_interior_2.png",
+      "bytes": 316427,
+      "sha256": "83c3f1b2ad84b65aab88d5744e6997730a04140e41d230e2cecfe9bfb2ae0559"
+    },
+    {
+      "path": "Textures/T_MarbleFloor_BaseColor.png",
+      "bytes": 1095714,
+      "sha256": "a01f57e2976d3af21a59f1ae18e12be84d2acae7ba3e93d184d2874224f737c0"
+    },
+    {
+      "path": "Textures/T_MarbleFloor_Normal.png",
+      "bytes": 1382828,
+      "sha256": "52ba88ccfd35f072a51d11c31cdfb6e6ea8cde641ab4521115994d2c3216b451"
+    },
+    {
+      "path": "Textures/T_MarbleFloor_ORM.png",
+      "bytes": 567860,
+      "sha256": "95008e79cdba191b525afce2a95452fe28934efd5546d35919c24ea6cbcc0c22"
+    },
+    {
+      "path": "Textures/T_MetalConcrete_BaseColor.png",
+      "bytes": 1488628,
+      "sha256": "adae656323f15cd2c3f1a6453685cb1ca104b700dc114076137cb3a4c253d3d0"
+    },
+    {
+      "path": "Textures/T_MetalConcrete_Normal.png",
+      "bytes": 4815924,
+      "sha256": "93f95a96c32b27820c590301f00f5ba1d23d4054046d92bf6d58adbf23007419"
+    },
+    {
+      "path": "Textures/T_MetalConcrete_ORM.png",
+      "bytes": 1857257,
+      "sha256": "c4d35f684d20c47f199bea2fbe098d60a000fa7d1489df0f00a4c3c1ace4fcb7"
+    },
+    {
+      "path": "Textures/T_Noise_Drips.png",
+      "bytes": 586491,
+      "sha256": "6c12bee03e75d36be98ed85a1bea7bce0c58df2c8e5cc1b9c80fc032859256a2"
+    },
+    {
+      "path": "Textures/T_Ornaments_BaseColor.png",
+      "bytes": 4776648,
+      "sha256": "528cbe672c62384aa3bac703f574b60509bd69b4d492291cb2915022a12a449c"
+    },
+    {
+      "path": "Textures/T_Ornaments_Normal.png",
+      "bytes": 7172215,
+      "sha256": "c1aa6b307d47386b63e775ba88d82992dd0aaf34f1e4c2b7824002e3cc0a795a"
+    },
+    {
+      "path": "Textures/T_Ornaments_ORM.png",
+      "bytes": 4548795,
+      "sha256": "c65b673f871e6b4b2fa61fd110286a096d05d9a311e71ca71804cea46811885d"
+    },
+    {
+      "path": "Textures/T_RedBrick_BaseColor.png",
+      "bytes": 1732063,
+      "sha256": "ea85bfc02c4c807265a85f7ab50656f7eaa19f6567301d362d78c1d06da161ab"
+    },
+    {
+      "path": "Textures/T_RedBrick_Normal.png",
+      "bytes": 7273659,
+      "sha256": "147f14d7f665d2598d0d796bd02a227f6b8b0fbc790c3e0737b1b90128101c93"
+    },
+    {
+      "path": "Textures/T_RedBrick_ORM.png",
+      "bytes": 2346959,
+      "sha256": "dfba8a1da5ca7dcff1b707a051e82717e93013c2ad36c93b7a41b0f331414b70"
+    },
+    {
+      "path": "Textures/T_RoofSlate_BaseColor.png",
+      "bytes": 1483692,
+      "sha256": "2057fecd5f405c56adfc94df056d3f0bcfe7cd3e444779bcabc85db389761503"
+    },
+    {
+      "path": "Textures/T_RoofSlate_Normal.png",
+      "bytes": 3679324,
+      "sha256": "cd5cb711b2cc4f59a846604309cb0d312596b0e178b3aa2cd56e3a2f84d9471b"
+    },
+    {
+      "path": "Textures/T_RoofSlate_ORM.png",
+      "bytes": 3160276,
+      "sha256": "7e8bafdd2a33af3d5ae9493305b48ed40c6ea8f7354808da6d6e40ec42a1e01b"
+    },
+    {
+      "path": "Textures/T_Street_Decals.png",
+      "bytes": 2233893,
+      "sha256": "90eca7571c910f713952d7568674e231fd21bc6f6693de5514a563c19c91148e"
+    },
+    {
+      "path": "Textures/T_Trim_BaseColor.png",
+      "bytes": 4421593,
+      "sha256": "c3334902f8315783477eec63e2d462f8cefedf9c55b41ef452d8374b5603f08e"
+    },
+    {
+      "path": "Textures/T_Trim_Normal.png",
+      "bytes": 4104873,
+      "sha256": "95fa43093067956fa6e206408f3e2f2302c18c7453b75a02f6e29fe57e2cd041"
+    },
+    {
+      "path": "Textures/T_Trim_ORM.png",
+      "bytes": 2538116,
+      "sha256": "52449f201ad3cf606a2eb2972702b10051c369cdc67b6fadd109502b4735d7fb"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_Concrete_Normal.png",
+      "bytes": 3907564,
+      "sha256": "605fd11ae38a9f2f511dd01d722464d61e2df4fc548249ad6be3321da3aeeb58"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_CornerDamage_Normal.png",
+      "bytes": 2510320,
+      "sha256": "7af802a105ded702d80137425e7b1027da373abe81fd17f9424dbe0b412fdc81"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_Dirt_Normal.jpg",
+      "bytes": 2325358,
+      "sha256": "5e0e7e8ea6f2c809cfc6ef720b7770c3c4961abff8e1d473d06f397f79f88eeb"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_MarbleFloor_Normal.png",
+      "bytes": 6245811,
+      "sha256": "9e0637a0b35978385cf4f23921214a229d6cffbce5f69d0019f600b68ef702b9"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_MetalConcrete_Normal.png",
+      "bytes": 4225872,
+      "sha256": "9328772f010bf15ac1dd5beb7d55cd1228a0012eda51850c498baebcfa0395cd"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_Ornaments_Normal.png",
+      "bytes": 6366344,
+      "sha256": "8724d3a7c6f5e3b87015b6a08048a3511e40cdc28594998d534be5f0cbe374ad"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_RedBrick_Normal.png",
+      "bytes": 6332588,
+      "sha256": "bd1e5d281572a3ca269ee52242243911be7dddcc726877f50dc5c6ff6525ecf8"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_RoofSlate_Normal.png",
+      "bytes": 3224588,
+      "sha256": "ae71d723ba95e6517d9fc5dde66921c8259aacb9c9c7b1128f667a24b3894526"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_Sign_Normal.png",
+      "bytes": 4754003,
+      "sha256": "a8d14945f2c9f1aaacb85b776d9f833aef021a9a1139a2c80b18067707c810c8"
+    },
+    {
+      "path": "Textures/Unreal-Normals/T_Trim_Normal.png",
+      "bytes": 3643652,
+      "sha256": "f279bc0543d0344c2e28edbbd4e01df9095d1ed668d2bbc95f4f54b23ace91ad"
+    }
+  ],
+  "status": "downloaded_not_editor_validated"
+}
