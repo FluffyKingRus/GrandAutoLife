@@ -1,0 +1,54 @@
+name: Blender Headless
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/blender/**'
+      - '.github/workflows/blender.yml'
+permissions:
+  contents: read
+concurrency:
+  group: blender-headless-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  road-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLENDER_VERSION: '4.5.11'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install verified Blender LTS
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          base="https://download.blender.org/release/Blender4.5"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 "$base/$archive" -o "$archive"
+          curl --fail --location --retry 3 "$base/blender-${BLENDER_VERSION}.sha256" -o checksums.txt
+          awk -v file="$archive" '$2 == file || $2 == "*"file {print}' checksums.txt > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum --check selected.sha256
+          mkdir -p blender
+          tar -xJf "$archive" -C blender --strip-components=1
+          echo "$RUNNER_TEMP/blender" >> "$GITHUB_PATH"
+      - name: Generate road smoke asset
+        run: |
+          blender --version
+          python3 -m py_compile tools/blender/*.py
+          mkdir -p "$RUNNER_TEMP/blender-output"
+          blender --background --factory-startup --python-exit-code 1 --python tools/blender/road_smoke.py -- --output "$RUNNER_TEMP/blender-output"
+      - name: Validate GLB and outputs
+        run: |
+          python3 tools/blender/validate.py "$RUNNER_TEMP/blender-output"
+          blender --background --factory-startup --python-exit-code 1 --python tools/blender/roundtrip.py -- --output "$RUNNER_TEMP/blender-output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-road-smoke
+          path: ${{ runner.temp }}/blender-output/
+          if-no-files-found: error
+          retention-days: 14
