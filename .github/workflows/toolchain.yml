@@ -1,0 +1,53 @@
+name: Toolchain validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GodotProject/**'
+      - 'tools/godot/**'
+      - 'tools/blender/**'
+      - '.github/workflows/toolchain.yml'
+      - '.gitmodules'
+      - '.agents/**'
+permissions:
+  contents: read
+jobs:
+  godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify skills inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=.agents/vendor/awesome-gamedev-agent-skills
+          test "$(git -C "$root" rev-parse HEAD)" = 38c4a0267b7fc7e454a53186992ba30d209f04ac
+          test "$(find "$root/skills" -name SKILL.md -type f | wc -l)" -eq 79
+          test -f "$root/router/SKILL.md"
+          python3 "$root/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
+      - name: Install Godot
+        run: bash tools/godot/install.sh
+      - name: Import and smoke test (not an export)
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$HOME/.local/bin/godot" --headless --path GodotProject --import 2>&1 | tee import.log
+          "$HOME/.local/bin/godot" --headless --path GodotProject --fixed-fps 60 --quit-after 10 2>&1 | tee smoke.log
+          if grep -nE '^ *(SCRIPT ERROR|ERROR):' import.log smoke.log; then exit 1; fi
+  blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Blender
+        run: bash tools/blender/install.sh
+      - name: Verify Blender Python and glTF tools
+        run: |
+          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python-expr 'import bpy; assert bpy.app.version == (4, 5, 11); assert bpy.ops.export_scene.gltf.get_rna_type(); assert bpy.ops.import_scene.gltf.get_rna_type(); print("Blender toolchain OK")'

@@ -1,0 +1,6 @@
+GodotProject/.godot/
+GodotProject/build/
+__pycache__/
+*.pyc
+*.blend1
+*.log
