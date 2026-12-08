@@ -1,0 +1,81 @@
+name: GrandAutoLife Web — verified release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/web.yml'
+      - 'GodotProject/export_presets.cfg'
+permissions:
+  contents: read
+concurrency:
+  group: grandautolife-pages
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and templates
+        run: bash tools/godot/install.sh --templates
+      - name: Verify baked map and import
+        run: |
+          set -euo pipefail
+          test -s GodotProject/world/map.glb
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          "$GODOT" --headless --path GodotProject --script res://tests/map_check.gd 2>&1 | tee test.log
+          grep -F 'MAP_CHECK 0 failures' test.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log test.log; then exit 1; fi
+      - name: Export Web and verify packed scene
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          mkdir -p build/web
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/index.html" 2>&1 | tee export.log
+          for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
+          "$GODOT" --headless --main-pack "$PWD/build/web/index.pck" --quit-after 30 2>&1 | tee pack.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
+          touch build/web/.nojekyll
+          printf '{"commit":"%s","map":"reference-blockout-001"}\n' "$GITHUB_SHA" > build/web/version.json
+      - name: Verify Web in Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory build/web > /tmp/gal-http.log 2>&1 &
+          node tools/godot/web_smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grandautolife-web
+          path: build/web/
+          if-no-files-found: error
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify deployed revision
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl -fsSL "${PAGE_URL%/}/version.json?v=$GITHUB_SHA" | grep -F "$GITHUB_SHA"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
