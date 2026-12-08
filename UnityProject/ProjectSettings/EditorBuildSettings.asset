@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/GrandAutoLife/Scenes/Build001.unity
-    guid: e04062cfb03749dcb89db7eb42c8fa01
+    path: Assets/GrandAutoLife/Scenes/Build002.unity
+    guid: a6bb9f279c7c4a02aa0212ab00000002
   m_configObjects: {}

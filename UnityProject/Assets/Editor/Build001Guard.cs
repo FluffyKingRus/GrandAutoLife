@@ -12,7 +12,9 @@ namespace GrandAutoLife.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset)
-                || !System.IO.File.Exists("Assets/GrandAutoLife/Generated001/MobileURP.asset"))
+                || !System.IO.File.Exists("Assets/GrandAutoLife/Generated002/MobileURP.asset")
+                || EditorBuildSettings.scenes.Length != 1
+                || EditorBuildSettings.scenes[0].path != "Assets/GrandAutoLife/Scenes/Build002.unity")
                 throw new BuildFailedException("Run GrandAutoLife.Editor.CloudBuild.PreExport before building.");
         }
     }

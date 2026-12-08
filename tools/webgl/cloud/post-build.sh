@@ -6,8 +6,7 @@ if [[ -z "${GAL_GITHUB_PUBLISH_TOKEN:-}" ]]; then
   echo "GAL_PAGES_UPLOAD_SKIPPED: publishing token not configured."
   exit 0
 fi
-printf '::mask-value::%s\n' "$GAL_GITHUB_PUBLISH_TOKEN"
-if [[ "${BUILDER_OS:-}" != "WINDOWS" ]]; then
+if ! command -v powershell.exe >/dev/null 2>&1 || ! command -v cygpath >/dev/null 2>&1; then
   echo "GAL_PAGES_UPLOAD_FAILED: this hook currently supports Windows builders."
   exit 1
 fi
