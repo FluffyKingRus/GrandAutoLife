@@ -99,6 +99,12 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(call.call_args_list[2].args[0],"https://storage.googleapis.com/fixture.zip")
                 prepare(root / "download.zip", root / "site")
                 self.assertTrue((root / "site/Build/game.wasm").is_file())
+    def test_alternate_primary_download(self):
+        info = {"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://unrecognized.example:8443/file.zip"}]}],"download_primary":{"href":"/v2/download/fixture"}}}
+        self.assertEqual(primary_zip(info),"https://build-automation.services.api.unity.com/v2/download/fixture")
+        del info["links"]["download_primary"]
+        with self.assertRaises(ValueError):
+            primary_zip(info)
     def test_share_metadata(self):
         self.assertEqual(share_id("https://cloud.unity.com/public/build-automation/share?shareId=abc123456"),"abc123456")
         self.assertEqual(primary_zip({"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://storage.googleapis.com/example"}]}]}}),"https://storage.googleapis.com/example")

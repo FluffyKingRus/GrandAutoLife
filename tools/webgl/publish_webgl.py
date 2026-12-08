@@ -86,22 +86,39 @@ def share_id(link):
         raise ValueError("Unsupported Unity share format; see redacted diagnostics or use release ZIP")
     return val
 
-def primary_zip(info):
-    # Documented build.links.artifacts schema; shared build may be wrapped.
+def primary_zip(info, base=API):
+    # The authenticated HTTPS metadata service may offer both a signed storage
+    # address and an internal download endpoint. Prefer an allowed URL; never
+    # broaden the network policy solely to accept an unexpected storage origin.
+    direct = []
+    internal = []
     for obj in [info, info.get("build"), info.get("buildInfo"), info.get("buildAttempt")]:
         if not isinstance(obj, dict):
             continue
-        artifacts = obj.get("links", {}).get("artifacts", [])
+        links = obj.get("links", {})
+        artifacts = links.get("artifacts", [])
         candidates = [f for a in artifacts if a.get("primary") or a.get("key") == "primary"
                       for f in a.get("files", []) if str(f.get("filename") or "").lower().endswith(".zip") and f.get("href")]
-        if len(candidates) == 1:
-            return candidates[0]["href"]
         if len(candidates) > 1:
             raise ValueError("Multiple primary ZIPs; use a downloaded ZIP instead")
-        link = obj.get("links", {}).get("download_primary", {})
+        for f in candidates:
+            direct.append(f["href"])
+        link = links.get("download_primary", {})
         if isinstance(link, dict) and link.get("href"):
-            return link["href"]
-    raise ValueError("Unity share response did not contain a primary download link; use the ZIP fallback")
+            internal.append(link["href"])
+    print("Metadata link availability:", json.dumps({"primary_zip": bool(direct), "download_primary": bool(internal)}))
+    for group in (direct, internal):
+        allowed = set()
+        for href in group:
+            try:
+                allowed.add(safe_url(href, base))
+            except (ValueError, TypeError):
+                continue
+        if len(allowed) > 1:
+            raise ValueError("Ambiguous artifact URLs; use the ZIP fallback")
+        if allowed:
+            return allowed.pop()
+    raise ValueError("No allowed primary download link; use the ZIP fallback")
 
 def download_share(link, dest):
     sid = share_id(link)
@@ -109,7 +126,7 @@ def download_share(link, dest):
     print("Share ID parsed; requesting Unity metadata (ID hidden).")
     with open_url(endpoint) as response:
         info = json.load(response)
-    url = safe_url(primary_zip(info), endpoint)
+    url = primary_zip(info, endpoint)
     print("Primary artifact located; downloading ZIP.")
     # Unity's 303 API may return a JSON signed URL rather than a Location header.
     for _ in range(3):
