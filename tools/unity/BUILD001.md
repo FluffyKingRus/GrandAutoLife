@@ -5,7 +5,7 @@ The pre-export method generates the actual scene, URP assets and materials using
 
 Acceptance:
 1. Build status successful; log contains GAL_BUILD_001_PREEXPORT_OK.
-2. Open hosted WebGL player or deploy extracted artifact to a static web host. No automatic artifact publishing yet.
+2. Open hosted WebGL player or deploy extracted artifact to a static web host. For GitHub Pages deployment see ../webgl/README.md.
 3. Main camera sees green ground, road, curb, lane marks, two blocks, moving orange object; no pink shaders.
 4. HUD reads GrandAutoLife | Unity Build 001, URP, resolution and approximate FPS.
 5. Pause/resume works; rotate phone to test both aspect ratios.
@@ -16,3 +16,6 @@ Official hook docs: https://docs.unity.com/en-us/build-automation/advanced-build
 
 ## Cloud build #1 diagnosis (2026-12-08)
 Cloud editor 6000.6.12f1 started with valid licensing; URP 17.6.0 resolved. Compilation failed at CloudBuild.cs:54 with CS0117 for PlayerSettings.defaultScreenOrientation. Removed the unsupported WebGL setting; runtime aspect-ratio handling remains unchanged. Start a new build from the latest main revision (not a replay of the failed revision). Editor compilation and actual WebGL rendering still require verification.
+
+## Cloud build #2
+2026-12-08: Ruslan's phone screenshot confirms WebGL runtime, URP, visible road and HUD (56 FPS at the captured moment). GitHub Pages hosting is a separate step; viewport clipping in Unity preview needs mobile verification.

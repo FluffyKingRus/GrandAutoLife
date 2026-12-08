@@ -1,0 +1,71 @@
+name: Publish Unity WebGL
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/webgl/**'
+      - '.github/workflows/webgl-pages.yml'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Use Unity share secret or an uploaded GitHub Release ZIP'
+        type: choice
+        options: [unity-share, release-zip]
+        default: unity-share
+      release_tag:
+        description: 'Release tag for release-zip'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: grandautolife-webgl-pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/webgl -p 'test_*.py' -v
+  prepare:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch Unity share
+        if: inputs.source == 'unity-share'
+        env:
+          UNITY_SHARE_LINK: ${{ secrets.UNITY_WEBGL_SHARE_LINK }}
+        run: python3 tools/webgl/publish_webgl.py --share --output _site
+      - name: Fetch uploaded release ZIP
+        if: inputs.source == 'release-zip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_TAG"
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'webgl.zip' --output "$RUNNER_TEMP/webgl.zip" -- "$RELEASE_TAG"
+          python3 tools/webgl/publish_webgl.py --zip "$RUNNER_TEMP/webgl.zip" --output _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
