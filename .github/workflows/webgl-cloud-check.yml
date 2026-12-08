@@ -1,0 +1,32 @@
+name: Validate Unity cloud publisher
+on:
+  push:
+    branches: [main]
+    paths: ['tools/webgl/cloud/**', '.github/workflows/webgl-cloud-check.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Windows ZIP preparation without credentials or network publication
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Join-Path $env:RUNNER_TEMP 'webgl-fixture'
+          New-Item -ItemType Directory -Path "$p/Build" -Force | Out-Null
+          Set-Content "$p/index.html" '<html><head></head><body>createUnityInstance()</body></html>'
+          foreach ($n in @('game.loader.js','game.framework.js','game.wasm','game.data')) { Set-Content "$p/Build/$n" 'fixture' }
+          & tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
+          if (-not $?) { throw 'Validation failed' }
+      - name: Reject incomplete player
+        shell: powershell
+        run: |
+          $p = Join-Path $env:RUNNER_TEMP 'webgl-fixture'
+          Remove-Item "$p/Build/game.data"
+          powershell.exe -NoProfile -File tools/webgl/cloud/upload-release.ps1 -ValidateOnly -PlayerPath $p
+          if ($LASTEXITCODE -ne 1) { throw 'Incomplete player should fail' }
+          exit 0

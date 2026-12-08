@@ -1,32 +1,24 @@
-# GrandAutoLife — WebGL на GitHub Pages
+# GrandAutoLife: автоматическая публикация WebGL
 
-Постоянный адрес: https://fluffykingrus.github.io/GrandAutoLife/
+Адрес: https://fluffykingrus.github.io/GrandAutoLife/
 
-Unity Cloud компилирует игру вручную. GitHub Actions получает только готовый WebGL, проверяет ZIP и публикует его. Новая компиляция Unity не запускается. Не коммитить сборки в main. В Unity оставить WebGL compression Disabled или decompression fallback, не использовать потоки, требующие COOP/COEP, без отдельной настройки хостинга.
+Unity Cloud компилирует вручную (auto-build off). После компиляции официальный Post-Build Script получает UNITY_PLAYER_PATH, проверяет и архивирует только WebGL-игру, создаёт черновик GitHub Release, загружает webgl.zip, затем публикует prerelease. Событие release.published запускает существующий Publish Unity WebGL, который проверяет ZIP и размещает сайт в Pages. ПК и ручная загрузка файлов не нужны.
 
-1. Settings → Pages → Build and deployment → Source: GitHub Actions (однократно).
-2. В Unity Build History выбрать успешную WebGL-сборку → Share Link (не URL приватной страницы Build details). Использовать именно Share Link из меню Build History, не Copy link из окна Play. Поддерживаются публичные ссылки cloud.unity.com/public/build-automation/ с shareId в query или пути, старые developer.cloud.unity3d.com/share/ и сам shareId.
-3. В GitHub Settings → Secrets and variables → Actions создать/обновить repository secret UNITY_WEBGL_SHARE_LINK. Значение — публичная ссылка на конкретную сборку (или shareId). Не присылать ключи аккаунтов.
-4. Actions → Publish Unity WebGL → Run workflow → main, source unity-share. После успешного деплоя открыть постоянную ссылку. Для следующего билда обновить секрет и повторить запуск. Ссылки Unity обычно истекают; уже опубликованные файлы от них не зависят.
+## Одноразовая настройка
+1. GitHub Settings → Pages → Source: GitHub Actions.
+2. Создать fine-grained PAT, доступ только к GrandAutoLife, Contents read and write, Metadata read (автоматически). Ограниченный срок. Существующий read-only токен Unity для клонирования оставить без изменения. Не отправлять токен в чат и не коммитить.
+3. Unity Build Automation → GrandAutoLife-Web → Advanced settings → Environment variables: GAL_GITHUB_PUBLISH_TOKEN, значение PAT, включить secret/masked при наличии.
+4. Script hooks → Post-Build Script: tools/webgl/cloud/post-build.sh (путь относительно корня репозитория). Pre-Export Method оставить GrandAutoLife.Editor.CloudBuild.PreExport. Save. Windows builder.
+5. Следующая плановая сборка: Build из актуального main. Не Replay старого коммита. Облачный билд #2 ранее был успешен, но экспорт ZIP недоступен в UI (No Install). Не запускай новую платную компиляцию только ради проверки без согласования.
 
-Запасной способ: скачать ZIP успешной сборки из Unity → создать GitHub Release с прикреплённым файлом webgl.zip (не автоматически создаваемый GitHub архив исходников), затем запустить workflow с source release-zip и тегом этого релиза. Не загружать приватные логи, APK или лишние файлы.
+## Проверка
+- В Unity log GAL_WEBGL_ZIP_READY и GAL_GITHUB_RELEASE_OK; в GitHub появляется публичный prerelease unity-build-cloud-... с webgl.zip.
+- Actions Publish Unity WebGL: test, prepare, deploy должны быть успешными, не skipped. Открыть Pages и проверить HUD/движение/портретную ориентацию. Unity Play и Pages — разные этапы.
+- Скрипт проверяет обязательные файлы и запрещает raw .br/.gz, токен не выводится. Публикация релиза только после подтверждения размера загруженного архива. Ошибка пишет этап и HTTP-код; черновик может остаться, не удаляется автоматически. Отсутствие токена пропускает загрузку с GAL_PAGES_UPLOAD_SKIPPED.
+- Offline Windows CI проверяет упаковку и отказ при неполном наборе файлов, не тестирует сеть, PAT или Unity runtime.
+- Публичные релизы содержат игровую сборку; не прикладывать логи/секреты. Ограничение архива и распаковки 900 MiB. При необходимости импортировать готовый ZIP вручную через release-zip.
+- Share API временно оставлен как ручной диагностический вариант, не основной pipeline. Запуски 47982568739 и 47982765825 отклонили нестандартный origin артефактов. No Install на WebGL #2. Не ослаблять проверку URL.
 
-Публикация запускается вручную или намеренным коммитом в main с маркером [publish-existing-webgl] при изменении webgl pipeline. Обычный push выполняет только офлайн-тесты, без скачивания и деплоя. Проверка структуры: один корневой Unity index.html, Build/loader, framework, data, wasm; безопасное извлечение и ограничение размера. Адаптивный CSS добавляется в стандартный Unity HTML-шаблон. Проверить реальные WebGL/WASM-запросы, работу HUD и паузы, обе ориентации на телефоне. Не считать тест ZIP полноценным браузерным тестом.
-
-Unity Build 001: облачный запуск #2 подтверждён скриншотом Руслана 2026-12-08; URP, тестовая геометрия, FPS видны. Публикация Pages ожидает передачи артефакта.
-
-API share metadata: https://docs.unity.com/en-us/oas-build-automation-client/2.0.0 (GET /v2/shares/{shareid}). GitHub Pages: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
-
-2026-12-08: ручной запуск #2 остановился при разборе секрета до обращения к Unity API. Добавлена поддержка альтернативных форматов и отдельное сообщение о пустом секрете. После обновления запускай Run workflow заново из main, не Re-run старого коммита.
-
-2026-12-08: ручной запуск #4 снова остановился на парсере до HTTP. Расширена обработка параметров, экранирование ID в API и добавлена диагностика только фиксированных категорий без раскрытия ссылки. Для проверки уже сохранённого секрета запущена целевая публикация коммитом с маркером; Unity не компилируется повторно.
-
-Диагностика запуска 47981968619: HTTPS и доверенный домен Unity, один параметр shareId, но маршрут отличается от прежнего публичного префикса. Принимаем явный shareId на доверенном домене независимо от пути; URL пользователя не открывается, запрос направляется исключительно на фиксированный Unity API. Без явного shareId прежнее ограничение путей сохранено.
-
-2026-12-08, run 47982069593: share ID parsed, Unity metadata returned a primary artifact, URL validation failed before download. Normalize relative and legacy HTTP URLs from trusted hosts to HTTPS before any network request; preserve query signature, handle JSON 303, reject untrusted hosts and credentials. Mocked download + extraction regression test. Actual artifact retrieval still requires CI verification.
-
-Run 47982568739: offline tests succeeded, actual HTTPS artifact URL used an origin outside the allowlist and a nonstandard port. Do not remove the network checks. Try the alternative download_primary link from Unity metadata if present. If neither candidate passes validation, use the existing release-zip import instead of repeated share retries.
-
-## Основной способ с 2026-12-08: ZIP через GitHub Release
-
-Run 47982765825 подтвердил: обе ссылки из Unity API ведут на origin вне allowlist и нестандартный порт. Прекращаем автоматические повторы share. Проверки безопасности не ослабляем. Скачай ZIP успешного билда Unity, переименуй в webgl.zip, создай GitHub Release с тегом unity-build-001 (следующие — unity-build-002 и т. д.), приложи webgl.zip до публикации релиза. При событии release.published workflow автоматически скачает архив из этого релиза и опубликует Pages. Это публичный релиз: прикладывай только предназначенный для публикации WebGL, не логи/секреты. Ручной Run workflow с release-zip и тегом остаётся резервом. Для Pages Source должен быть GitHub Actions. Обычный push теперь только проверяет тесты; маркер автоповтора share отключён. Unity share можно проверять отдельно вручную, но не основной способ. Не требуется новая компиляция Unity.
+Документация: https://docs.unity.com/en-us/build-automation/advanced-build-configuration/run-custom-scripts-during-the-build-process
+https://docs.github.com/en/rest/releases/releases
+https://docs.github.com/en/rest/releases/assets
