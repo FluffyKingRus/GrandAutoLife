@@ -37,6 +37,19 @@ class PublishTests(unittest.TestCase):
             self.fixture(root / "build.zip", extra={"../../../oops":"bad"})
             with self.assertRaises(ValueError):
                 prepare(root / "build.zip", root / "site")
+    def test_share_formats(self):
+        for link in [
+            "abc123456",
+            "https://cloud.unity.com/public/build-automation/abc123456",
+            "https://cloud.unity.com/public/build-automation/share/abc123456",
+            "https://developer.cloud.unity3d.com/share/abc123456",
+            "https://cloud.unity.com/public/build-automation/share?shareid=abc123456"
+        ]:
+            with self.subTest(link=link):
+                self.assertEqual(share_id(link), "abc123456")
+        for invalid in ["", "https://cloud.unity.com/home", "https://example.com/share/abc123456"]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                share_id(invalid)
     def test_share_metadata(self):
         self.assertEqual(share_id("https://cloud.unity.com/public/build-automation/share?shareId=abc123456"),"abc123456")
         self.assertEqual(primary_zip({"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://storage.googleapis.com/example"}]}]}}),"https://storage.googleapis.com/example")

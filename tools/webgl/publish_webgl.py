@@ -33,14 +33,27 @@ def open_url(url):
         urllib.request.Request(safe_url(url), headers={"User-Agent":"GrandAutoLife-WebGL-Publisher"}), timeout=90)
 
 def share_id(link):
-    p = urllib.parse.urlsplit(link.strip())
-    if p.scheme == "https" and p.hostname == "cloud.unity.com" and p.path.startswith("/public/build-automation/"):
-        values = urllib.parse.parse_qs(p.query).get("shareId", [])
-        val = values[0] if len(values) == 1 else ""
-    else:
-        val = link.strip()
+    value = link.strip()
+    if not value:
+        raise ValueError("UNITY_WEBGL_SHARE_LINK is empty; add the repository Actions secret")
+    p = urllib.parse.urlsplit(value)
+    val = value
+    if p.scheme == "https" and not p.username and not p.password and p.port in (None, 443):
+        prefix = None
+        if p.hostname == "cloud.unity.com":
+            prefix = "/public/build-automation/"
+        elif p.hostname == "developer.cloud.unity3d.com":
+            prefix = "/share/"
+        if prefix and p.path.startswith(prefix):
+            params = urllib.parse.parse_qs(p.query)
+            values = params.get("shareId", []) + params.get("shareid", [])
+            tail = p.path[len(prefix):].strip("/")
+            if len(values) == 1:
+                val = values[0]
+            elif not values:
+                val = tail.removeprefix("share/")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,200}", val):
-        raise ValueError("Use the Unity Build Automation Share Link or its shareId")
+        raise ValueError("Unsupported share format: use Build History > Share Link, not Play or Build details URL; or enter only the shareId")
     return val
 
 def primary_zip(info):

@@ -5,7 +5,7 @@
 Unity Cloud компилирует игру вручную. GitHub Actions получает только готовый WebGL, проверяет ZIP и публикует его. Новая компиляция Unity не запускается. Не коммитить сборки в main. В Unity оставить WebGL compression Disabled или decompression fallback, не использовать потоки, требующие COOP/COEP, без отдельной настройки хостинга.
 
 1. Settings → Pages → Build and deployment → Source: GitHub Actions (однократно).
-2. В Unity Build History выбрать успешную WebGL-сборку → Share Link (не URL приватной страницы Build details). Можно использовать Copy link из окна Play, если ссылка содержит shareId.
+2. В Unity Build History выбрать успешную WebGL-сборку → Share Link (не URL приватной страницы Build details). Использовать именно Share Link из меню Build History, не Copy link из окна Play. Поддерживаются публичные ссылки cloud.unity.com/public/build-automation/ с shareId в query или пути, старые developer.cloud.unity3d.com/share/ и сам shareId.
 3. В GitHub Settings → Secrets and variables → Actions создать/обновить repository secret UNITY_WEBGL_SHARE_LINK. Значение — публичная ссылка на конкретную сборку (или shareId). Не присылать ключи аккаунтов.
 4. Actions → Publish Unity WebGL → Run workflow → main, source unity-share. После успешного деплоя открыть постоянную ссылку. Для следующего билда обновить секрет и повторить запуск. Ссылки Unity обычно истекают; уже опубликованные файлы от них не зависят.
 
@@ -16,3 +16,5 @@ Unity Cloud компилирует игру вручную. GitHub Actions по�
 Unity Build 001: облачный запуск #2 подтверждён скриншотом Руслана 2026-12-08; URP, тестовая геометрия, FPS видны. Публикация Pages ожидает передачи артефакта.
 
 API share metadata: https://docs.unity.com/en-us/oas-build-automation-client/2.0.0 (GET /v2/shares/{shareid}). GitHub Pages: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+
+2026-12-08: ручной запуск #2 остановился при разборе секрета до обращения к Unity API. Добавлена поддержка альтернативных форматов и отдельное сообщение о пустом секрете. После обновления запускай Run workflow заново из main, не Re-run старого коммита.
