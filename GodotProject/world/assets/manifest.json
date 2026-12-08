@@ -1,0 +1,174 @@
+{
+  "sedan": {
+    "kind": "vehicle",
+    "length": 4.1,
+    "wheel_radius": 0.3,
+    "wheelbase": 2.48,
+    "triangles": 8026,
+    "bounds_blender": [
+      [
+        -0.8630000352859497,
+        -2.0195000171661377,
+        0.0
+      ],
+      [
+        0.8630000352859497,
+        2.0195000171661377,
+        1.4149999618530273
+      ]
+    ],
+    "bytes": 555072,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "hatchback": {
+    "kind": "vehicle",
+    "length": 3.76,
+    "wheel_radius": 0.3,
+    "wheelbase": 2.24,
+    "triangles": 8014,
+    "bounds_blender": [
+      [
+        -0.8429999947547913,
+        -1.849500060081482,
+        0.0
+      ],
+      [
+        0.8429999947547913,
+        1.849500060081482,
+        1.4550000429153442
+      ]
+    ],
+    "bytes": 553712,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "convertible": {
+    "kind": "vehicle",
+    "length": 3.84,
+    "wheel_radius": 0.3,
+    "wheelbase": 2.36,
+    "triangles": 8492,
+    "bounds_blender": [
+      [
+        -0.8529999852180481,
+        -1.8895000219345093,
+        0.0
+      ],
+      [
+        0.8529999852180481,
+        1.8945000171661377,
+        1.2899999618530273
+      ]
+    ],
+    "bytes": 587928,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "crossover": {
+    "kind": "vehicle",
+    "length": 4.04,
+    "wheel_radius": 0.33,
+    "wheelbase": 2.44,
+    "triangles": 8234,
+    "bounds_blender": [
+      [
+        -0.8830000162124634,
+        -1.9895000457763672,
+        0.0
+      ],
+      [
+        0.8830000162124634,
+        1.9895000457763672,
+        1.7105000019073486
+      ]
+    ],
+    "bytes": 569816,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "offroad": {
+    "kind": "vehicle",
+    "length": 4.1,
+    "wheel_radius": 0.35,
+    "wheelbase": 2.44,
+    "triangles": 8030,
+    "bounds_blender": [
+      [
+        -0.8730000257492065,
+        -2.0195000171661377,
+        0.0
+      ],
+      [
+        0.8730000257492065,
+        2.0195000171661377,
+        1.880500078201294
+      ]
+    ],
+    "bytes": 556372,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "sportcoupe": {
+    "kind": "vehicle",
+    "length": 4.12,
+    "wheel_radius": 0.3,
+    "wheelbase": 2.5,
+    "triangles": 7752,
+    "bounds_blender": [
+      [
+        -0.8930000066757202,
+        -2.0295000076293945,
+        0.0
+      ],
+      [
+        0.8930000066757202,
+        2.0295000076293945,
+        1.2450000047683716
+      ]
+    ],
+    "bytes": 535580,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "auto_service": {
+    "kind": "building",
+    "footprint": [
+      11.6,
+      6.9
+    ],
+    "collision": "simple box; visual doors not yet interactable",
+    "triangles": 8862,
+    "bounds_blender": [
+      [
+        -6.055000305175781,
+        -3.671593189239502,
+        -3.725290298461914e-08
+      ],
+      [
+        6.055000305175781,
+        4.379324913024902,
+        4.699999809265137
+      ]
+    ],
+    "bytes": 627404,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "tire_shop": {
+    "kind": "building",
+    "footprint": [
+      8.6,
+      6.0
+    ],
+    "collision": "simple box; visual doors not yet interactable",
+    "triangles": 7024,
+    "bounds_blender": [
+      [
+        -4.555000305175781,
+        -3.221815586090088,
+        -3.725290298461914e-08
+      ],
+      [
+        4.555000305175781,
+        3.9293253421783447,
+        4.400000095367432
+      ]
+    ],
+    "bytes": 494716,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  }
+}
