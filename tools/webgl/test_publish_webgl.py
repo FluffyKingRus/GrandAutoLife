@@ -50,6 +50,19 @@ class PublishTests(unittest.TestCase):
         for invalid in ["", "https://cloud.unity.com/home", "https://example.com/share/abc123456"]:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 share_id(invalid)
+    def test_additional_share_formats(self):
+        for link, expected in [
+            ("https://cloud.unity.com/public/build-automation/share?ShareID=abc123", "abc123"),
+            ("https://cloud.unity.com/public/build-automation/share?share_id=abc123", "abc123"),
+            ("https://cloud.unity.com/public/build-automation/share?shareId=a%2Bb%3D", "a+b="),
+            ("https://cloud.unity.com/public/build-automation/share/abc123/webgl", "abc123"),
+            ("https://cloud.unity.com/public/build-automation/#/share?shareId=abc123", "abc123"),
+            ('"https://cloud.unity.com/public/build-automation/share?shareId=abc123"', "abc123")
+        ]:
+            self.assertEqual(share_id(link), expected)
+        for link in ["https://example.com/public/build-automation/share?shareId=abc123", "..", "/abc123"]:
+            with self.assertRaises(ValueError):
+                share_id(link)
     def test_share_metadata(self):
         self.assertEqual(share_id("https://cloud.unity.com/public/build-automation/share?shareId=abc123456"),"abc123456")
         self.assertEqual(primary_zip({"links":{"artifacts":[{"primary":True,"files":[{"filename":"build.zip","href":"https://storage.googleapis.com/example"}]}]}}),"https://storage.googleapis.com/example")

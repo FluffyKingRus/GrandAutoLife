@@ -33,27 +33,45 @@ def open_url(url):
         urllib.request.Request(safe_url(url), headers={"User-Agent":"GrandAutoLife-WebGL-Publisher"}), timeout=90)
 
 def share_id(link):
-    value = link.strip()
+    import html
+    value = html.unescape(link.strip().strip("\"'").strip())
     if not value:
         raise ValueError("UNITY_WEBGL_SHARE_LINK is empty; add the repository Actions secret")
     p = urllib.parse.urlsplit(value)
     val = value
-    if p.scheme == "https" and not p.username and not p.password and p.port in (None, 443):
-        prefix = None
-        if p.hostname == "cloud.unity.com":
-            prefix = "/public/build-automation/"
-        elif p.hostname == "developer.cloud.unity3d.com":
-            prefix = "/share/"
-        if prefix and p.path.startswith(prefix):
-            params = urllib.parse.parse_qs(p.query)
-            values = params.get("shareId", []) + params.get("shareid", [])
-            tail = p.path[len(prefix):].strip("/")
-            if len(values) == 1:
-                val = values[0]
-            elif not values:
-                val = tail.removeprefix("share/")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{8,200}", val):
-        raise ValueError("Unsupported share format: use Build History > Share Link, not Play or Build details URL; or enter only the shareId")
+    known_host = p.hostname in ("cloud.unity.com", "developer.cloud.unity3d.com")
+    public_route = p.path.startswith("/public/") or p.path.startswith("/share/")
+    query = urllib.parse.parse_qsl(p.query, keep_blank_values=True)
+    if "?" in p.fragment:
+        query += urllib.parse.parse_qsl(p.fragment.split("?", 1)[1], keep_blank_values=True)
+    values = [v for k, v in query if k.lower().replace("_", "").replace("-", "") == "shareid"]
+    if p.scheme == "https" and known_host and public_route and not p.username and not p.password and p.port in (None, 443):
+        if len(values) == 1:
+            val = values[0]
+        elif not values:
+            for prefix in ("/public/build-automation/", "/share/"):
+                if p.path.startswith(prefix):
+                    tail = p.path[len(prefix):].strip("/")
+                    parts = tail.split("/")
+                    if parts[0] == "share":
+                        parts = parts[1:]
+                    if len(parts) == 2 and parts[1].lower() == "webgl":
+                        parts = parts[:1]
+                    if len(parts) == 1 and parts[0] not in ("share", "share.html", "webgl"):
+                        val = urllib.parse.unquote(parts[0])
+                    break
+    if not re.fullmatch(r"[A-Za-z0-9_+./=-]{1,256}", val) or val in (".", "..") or val.startswith("/") or "://" in val:
+        # Fixed categories only: never print URL, hostname, ID, or arbitrary query keys.
+        print("Share format diagnostics:", json.dumps({
+            "https": p.scheme == "https",
+            "recognized_unity_host": known_host,
+            "public_route": public_route,
+            "share_id_parameter_count": len(values),
+            "has_query": bool(p.query),
+            "has_fragment": bool(p.fragment),
+            "input_length": len(value)
+        }))
+        raise ValueError("Unsupported Unity share format; see redacted diagnostics or use release ZIP")
     return val
 
 def primary_zip(info):
@@ -75,10 +93,12 @@ def primary_zip(info):
 
 def download_share(link, dest):
     sid = share_id(link)
-    endpoint = API + "/v2/shares/" + sid + "?include=links.artifacts"
+    endpoint = API + "/v2/shares/" + urllib.parse.quote(sid, safe="") + "?include=links.artifacts"
+    print("Share ID parsed; requesting Unity metadata (ID hidden).")
     with open_url(endpoint) as response:
         info = json.load(response)
     url = urllib.parse.urljoin(API, primary_zip(info))
+    print("Primary artifact located; downloading ZIP.")
     # Unity's 303 API may return a JSON signed URL rather than a Location header.
     for _ in range(3):
         try:
