@@ -24,8 +24,8 @@ namespace GrandAutoLife.Editor
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(.69f,.83f,.90f);
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStart = 100;
-            RenderSettings.fogEnd = 270;
+            RenderSettings.fogStartDistance = 100;
+            RenderSettings.fogEndDistance = 270;
             var sun = new GameObject("Warm afternoon sun").AddComponent<Light>();
             sun.type = LightType.Directional; sun.intensity = 1.65f;
             sun.color = new Color(1f,.91f,.76f); sun.shadows = LightShadows.Soft;

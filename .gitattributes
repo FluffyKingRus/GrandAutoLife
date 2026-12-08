@@ -1,0 +1,2 @@
+# Shell hooks run in Bash even on Windows build workers.
+*.sh text eol=lf

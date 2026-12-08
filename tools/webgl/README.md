@@ -24,3 +24,5 @@ https://docs.github.com/en/rest/releases/releases
 https://docs.github.com/en/rest/releases/assets
 
 2026-12-08, Unity build #4: checkout correct 20d497e, invalid dependency com.unity.modules.inputlegacy (removed; UnityEngine.Input is built in), Post-Build Script not found under tools/webgl/cloud/post-build.sh. Canonical scripts now live in UnityProject/tools/webgl/cloud; repository root hook forwards to them. Same configured path works for either resolution root. Explicit failed build skips upload, BUILD_REVISION used when provided. GAL_POSTBUILD_ENTERED confirms invocation. Rebuild latest main; actual Editor and release remain unverified.
+
+Cloud #5: post-build hook was found and executed; it failed on CRLF line endings. Root .gitattributes now enforces LF for *.sh, and Windows CI checks checkout bytes and runs both entrypoints. Same configured hook path. The current build failed at C# compile, so there was no player to upload.
