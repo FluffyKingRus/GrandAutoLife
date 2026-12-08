@@ -3,6 +3,7 @@ const Layout=preload("res://world/map_layout.gd")
 const Surfaces=preload("res://world/surface_materials.gd")
 var rng:=RandomNumberGenerator.new()
 var roads: Node
+var roadside_reserved: Array[Vector3]=[]
 var plateaus: Array[Vector3]=[]
 var trunks: Array[Transform3D]=[]
 var leaves: Array[Transform3D]=[]
@@ -17,8 +18,9 @@ var cloud_clock: float=0.0
 var cloud_origins: Array[Vector3]=[]
 var tree_count: int=0
 
-func build(network: Node) -> void:
+func build(network: Node,reservations: Array[Vector3]=[]) -> void:
 	roads=network
+	roadside_reserved=reservations
 	rng.seed=34126
 	for spec in [
 		Vector3(-96,-24,14),Vector3(-66,-58,15),Vector3(-20,-53,18),
@@ -79,6 +81,9 @@ func build(network: Node) -> void:
 	print("GAL_DECOR_READY trees=%d stones=%d plateaus=%d" % [tree_count,stones.size(),plateaus.size()])
 
 func free_ground(p: Vector2,margin: float) -> bool:
+	for r in roadside_reserved:
+		if p.distance_to(Vector2(r.x,r.y))<r.z+margin:
+			return false
 	if Layout.shore(p.x)-p.y<6.0+margin:
 		return false
 	if float(roads.call("distance_at",p))<margin+1.55:

@@ -5,6 +5,7 @@ const Roads = preload("res://world/road_network.gd")
 const Terrain = preload("res://world/coastal_terrain.gd")
 const Layout = preload("res://world/map_layout.gd")
 const Decor=preload("res://world/coastal_decor.gd")
+const Roadside=preload("res://world/roadside_props.gd")
 var camera: Camera3D
 var status: Label
 
@@ -39,10 +40,17 @@ func _ready() -> void:
 		if roads.distance_at(j) >= -2.0:
 			push_error("Junction not connected: %s" % j)
 			return
+	var props:=Roadside.new()
+	props.name="RoadsideProps"
+	add_child(props)
+	props.build(roads)
+	if props.lamps<8 or props.fences<8 or props.poles<3 or props.signs<1:
+		push_error("Roadside placement incomplete")
+		return
 	var decor:=Decor.new()
 	decor.name="EnvironmentDetails"
 	add_child(decor)
-	decor.build(roads)
+	decor.build(roads,props.reserved)
 	if decor.tree_count<25 or decor.stones.size()<20 or decor.plateaus.is_empty():
 		push_error("Environment placement failed")
 		return
@@ -65,9 +73,9 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_005_READY")
+	print("GAL_GODOT_BUILD_006_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 005\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 006\nFPS %d" % Engine.get_frames_per_second()
 
