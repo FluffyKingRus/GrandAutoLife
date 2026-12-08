@@ -65,9 +65,9 @@ func _ready() -> void:
 	center.position = Vector2(18, 82)
 	center.pressed.connect(func(): camera.call("reset_view"))
 	ui.add_child(center)
-	print("GAL_GODOT_BUILD_004_READY")
+	print("GAL_GODOT_BUILD_005_READY")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(status):
-		status.text = "GrandAutoLife | Godot 004\nFPS %d" % Engine.get_frames_per_second()
+		status.text = "GrandAutoLife | Godot 005\nFPS %d" % Engine.get_frames_per_second()
 

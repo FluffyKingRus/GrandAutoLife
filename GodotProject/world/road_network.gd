@@ -117,6 +117,8 @@ func add_surface(label: String, vertices: PackedVector3Array,color: Color) -> vo
 		instance.material_override=Surfaces.textured(Color("#4b4c50"),3)
 	elif label=="Continuous sidewalk":
 		instance.material_override=Surfaces.textured(Color("#b8aa94"),4)
+	elif label=="Continuous curb":
+		instance.material_override=Surfaces.textured(Color("#c6baa5"),7)
 	add_child(instance)
 
 func near_junction(p: Vector2,radius: float) -> bool:

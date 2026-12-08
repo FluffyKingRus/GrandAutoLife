@@ -8,5 +8,12 @@ func _initialize() -> void:
 			quit(1)
 			return
 		shader.get_shader_uniform_list()
+	for name in ["asphalt","paving","dirt","grass","sandstone","water","wood","rust"]:
+		var tex:=load("res://assets/textures/coast/"+name+".jpg") as Texture2D
+		if tex==null or tex.get_width()!=96 or tex.get_height()!=96:
+			push_error("Missing or invalid reference texture "+name)
+			quit(1)
+			return
+	print("GAL_TEXTURES_OK count=8")
 	print("GAL_SHADER_CHECK_OK")
 	quit(0)

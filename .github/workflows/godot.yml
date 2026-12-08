@@ -43,9 +43,10 @@ jobs:
           "$GODOT" --headless --path GodotProject --script res://tests/compile_shaders.gd 2>&1 | tee shaders.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' shaders.log; then exit 1; fi
           grep -F GAL_SHADER_CHECK_OK shaders.log
+          grep -F 'GAL_TEXTURES_OK count=8' shaders.log
           "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ *ERROR:' smoke.log; then exit 1; fi
-          grep -F GAL_GODOT_BUILD_004_READY smoke.log
+          grep -F GAL_GODOT_BUILD_005_READY smoke.log
           grep -F 'GAL_ROADS_READY routes=6' smoke.log
           grep -F 'GAL_DECOR_READY trees=' smoke.log
       - name: Export Web
