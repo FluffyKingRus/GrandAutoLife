@@ -1,8 +1,0 @@
-# CC0 Asset Library
-Approved 2026-12-08. Five packs, no payment or authentication. Quaternius Standard is the free subset only; paid Pro/Source and their engine-specific projects are excluded. Kenney full free editions. Official URLs and license evidence in catalog.json.
-
-The GitHub workflow downloads and extracts only FBX and supported texture formats, preserves directory layout, verifies size and SHA-256, records per-file provenance and installs verified packs into UnityProject/Assets/ThirdParty/<category>/<id>. It never executes archive contents, imports external scripts or Unity packages, or overwrites existing pack directories. The write job commits only ThirdParty additions. A failed download is not an installation; successful packs remain. Run reports are in the cc0-asset-library artifact. If itch.io changes its UI, download the Standard ZIP manually from the official page and use the same validated import path (adapt fetch.py for local ZIPs). Do not buy or bypass gated downloads.
-
-The original pack may include other formats, preview art, and editable project files; these are intentionally not imported. Only FBX and textures are installed. Review material links, meters, normals, rig, pivots and URP appearance in the licensed editor. Unity creates .meta on first import; commit those and packages-lock.json when generated. Do not assign imported models as final art without visual approval. No game build or deployment.
-
-For modified game assets use UnityProject/Assets/GrandAutoLife. For large model libraries prefer selective inclusion in shipping scenes or addressables. Keep provenance when modifying.
