@@ -1,12 +1,7 @@
-# GrandAutoLife — Unity
+# GrandAutoLife
 
-Переход на Unity утверждён Русланом 2026-12-08. Новая разработка в main с нуля, Unity 6.6 (6000.6.12f1), C#, URP 17.6.0. Существующий GDD остаётся источником требований.
+Godot 4.7.2 • GDScript • Android APK / Web.
 
-- [GDD.md](GDD.md)
-- [Unity CLI и подготовка редактора](tools/unity/README.md)
-- [Правила для агентов](AGENTS.md)
-- [Архив Three.js / Build 017](https://github.com/FluffyKingRus/GrandAutoLife/tree/archive/threejs-build017)
+[Game design](GDD.md) · [Architecture and builds](tools/godot/README.md) · [Play (once deploy succeeds)](https://fluffykingrus.github.io/GrandAutoLife/)
 
-UnityProject/ — минимальная исходная структура проекта. Сцена и реальные Editor-настройки появятся после первой лицензированной инициализации. Текущий коммит не является игровой сборкой. Blender и REA сохранены. Старый GitHub Pages workflow больше не запускается из main.
-
-- [Библиотека CC0-моделей](tools/asset-library/README.md)
+Unity and Three.js are archived branches. Source asset library is outside the runtime.

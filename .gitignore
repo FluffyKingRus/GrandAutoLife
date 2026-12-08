@@ -14,3 +14,8 @@
 *.keystore
 *.jks
 __pycache__/
+
+GodotProject/.godot/
+build/
+*.keystore
+*.jks

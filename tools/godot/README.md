@@ -1,0 +1,11 @@
+# GrandAutoLife — Godot
+2026-12-08: restart approved by Ruslan. Godot 4.7.2 stable, GDScript, GL Compatibility for Web and native Android. GDD is the only design source. Old implementations: archive/unity-build002 and archive/threejs-build017.
+## Architecture
+- GodotProject/project.godot: runtime, portrait-first responsive canvas, Web and arm64 Android presets.
+- world/: level scene and camera. Build 001 is preliminary terrain/road/sea, not approved art. Subsequent art: authored GLB assets, unified scale, materials, vegetation, mountains, detailed shoreline, then junkyard.
+- assets/: only used models/textures/materials; AssetLibrary/ThirdParty outside runtime is immutable CC0 source. Import selected GLB via Blender. No entire-library export.
+- Future modules: domain/ (economy, quest, vehicles, deterministic data); data/ (Resource and JSON catalogs); services/ (versioned save in user://, settings, offline clock); actors/ (character, vehicles, NPCs); ui/ (Control scenes); world/ (navigation, terrain, interactions). Keep platform-specific code in services; scene composition; signals for UI. No online dependency for solo APK.
+- GitHub Actions: pinned official engine and templates, cached; actual import, scene smoke, Web export, artifact and Pages deployment. No Unity PAT. Web single thread to avoid COOP/COEP on Pages. Manual Android debug export via workflow_dispatch android=true; JDK 17, SDK 35, arm64, ephemeral debug signing. This first Android preset is unverified until real APK export. Debug keys differ between CI runs, so reinstall may be needed. Production key must be securely generated and retained separately before release; do not commit secrets. AAB later for Play.
+- GitHub Pages requires Settings > Pages > Source GitHub Actions. If deployment fails, check job, do not claim publication.
+- Acceptance: 001 scene starts and shows visible land/sea/road, camera responds to pan/pinch/wheel, no blank page, actual screenshot in both orientations. Android test separately. Build 001 is not an art approval.
+- Previously sourced CC0 files are preserved as exact Git tree outside GodotProject; old Unity-oriented asset download workflow archived. Kenney files still missing. No new asset license claims.

@@ -1,0 +1,121 @@
+name: Godot Build and Pages
+on:
+  push:
+    branches: [main]
+    paths: ['GodotProject/**', 'tools/godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+    inputs:
+      android:
+        description: 'Also export a debug Android APK'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: godot-pages
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            GodotProject
+            tools/godot
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-4.7.2-linux-web-android-v1
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: bash tools/godot/install.sh
+      - name: Import and run actual scene
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          ! grep -E '^ *(SCRIPT ERROR|ERROR):' import.log
+          "$GODOT" --headless --path GodotProject --quit-after 120 2>&1 | tee smoke.log
+          ! grep -E '^ *(SCRIPT ERROR|ERROR):' smoke.log
+          grep -F GAL_GODOT_BUILD_001_READY smoke.log
+      - name: Export Web
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          "$HOME/.local/bin/godot" --headless --path GodotProject --export-release Web "$PWD/build/web/index.html" 2>&1 | tee export.log
+          ! grep -E '^ *(SCRIPT ERROR|ERROR):' export.log
+          for f in index.html index.js index.wasm index.pck; do test -s "build/web/$f"; done
+          touch build/web/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-web
+          path: build/web/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  android:
+    if: github.event_name == 'workflow_dispatch' && inputs.android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            GodotProject
+            tools/godot
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-4.7.2-linux-web-android-v1
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: bash tools/godot/install.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK and temporary debug signing
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "build-tools;35.0.1" "platforms;android-35"
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android Debug"
+      - name: Export and verify debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -euo pipefail
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import
+          mkdir -p build/android
+          "$GODOT" --headless --path GodotProject --export-debug Android "$PWD/build/android/GrandAutoLife.apk"
+          test -s build/android/GrandAutoLife.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify build/android/GrandAutoLife.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GrandAutoLife-debug-APK
+          path: build/android/GrandAutoLife.apk
