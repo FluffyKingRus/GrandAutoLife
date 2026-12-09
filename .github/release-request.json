@@ -1,5 +1,5 @@
 {
   "build": "013",
-  "source_commit": "cc81cce413c4fee9eba23f360bb66e75fad14571",
-  "reason": "User-approved HUD and playable character; correct camera controls viewport anchoring; all checks required"
+  "source_commit": "6d17212f731eed0f3c10abcfe6a942766f201575",
+  "reason": "Fix character screenshot startup: parent owns camera initialization after children are ready. Retry full verified publication."
 }

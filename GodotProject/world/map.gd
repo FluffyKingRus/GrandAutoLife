@@ -58,10 +58,10 @@ func _ready() -> void:
     for arg in args:
         if arg.begins_with("--yaw="):
             _yaw = deg_to_rad(float(arg.trim_prefix("--yaw=")))
-    if args.is_empty() or "--hud-view" in args or "--hud-menu-view" in args:
+    if args.is_empty() or "--hud-view" in args or "--hud-menu-view" in args or "--character-view" in args:
         var hero := get_node("Player") as Node3D
         _focus = Vector2(hero.position.x,hero.position.z)
-        _distance = 38.0
+        _distance = 28.0 if "--character-view" in args else 38.0
     _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D

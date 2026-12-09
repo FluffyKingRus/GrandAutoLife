@@ -63,10 +63,6 @@ func _ready() -> void:
         visible=false
     if "--hud-menu-view" in args:
         _select(1)
-    if "--character-view" in args:
-        world.set("_focus",Vector2(player.position.x,player.position.z))
-        world.set("_distance",28.0)
-        world.call("_apply_camera")
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
     var s:=StyleBoxFlat.new()
