@@ -1,0 +1,40 @@
+name: 018 — UI and navigation validation
+on:
+  push:
+    branches: [ux-navigation-018]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: bash tools/godot/install.sh
+      - name: Import and test
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux; do
+            timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
+          done
+          grep -F 'PROFILE_CHECK 0 failures' profile.log
+          grep -F 'NAVIGATION_CHECK 0 failures' navigation.log
+          grep -F 'UX_CHECK 0 failures' ux.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' *.log; then exit 1; fi
+      - name: Capture actual onboarding
+        run: |
+          mkdir -p review
+          for resolution in 720x1280 1280x720 720x1560; do
+            for screen in profile-view hud-menu-view; do
+              LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution "$resolution" --write-movie "$PWD/review/$screen-$resolution.png" --quit-after 3 --scene res://main.tscn -- --$screen
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ux-navigation-018-review
+          path: review/

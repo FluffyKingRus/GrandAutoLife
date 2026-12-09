@@ -45,7 +45,7 @@ jobs:
           skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
           python3 "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile; do
+          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux; do
             timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
           done
           grep -F 'MAP_CHECK 0 failures' map.log
@@ -60,7 +60,9 @@ jobs:
           grep -F 'STORY_CHECK 0 failures' story.log
           grep -F 'ASSEMBLY_CHECK 0 failures' assembly.log
           grep -F 'PROFILE_CHECK 0 failures' profile.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log environment.log districts.log camera.log hud_player.log story.log assembly.log profile.log; then exit 1; fi
+          grep -F 'NAVIGATION_CHECK 0 failures' navigation.log
+          grep -F 'UX_CHECK 0 failures' ux.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log environment.log districts.log camera.log hud_player.log story.log assembly.log profile.log navigation.log ux.log; then exit 1; fi
       - name: Capture actual gallery and main map
         run: |
           set -euo pipefail
@@ -84,7 +86,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: districts-017.1-review
+          name: districts-018-review
           path: |
             review/*00000002.png
             GodotProject/world/assets/districts_manifest.json
@@ -94,10 +96,10 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal017.1.html" 2>&1 | tee export.log
-          for f in gal017.1.html gal017.1.js gal017.1.wasm gal017.1.pck; do test -s "build/web/$f"; done
-          mv build/web/gal017.1.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal017.1.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal018.html" 2>&1 | tee export.log
+          for f in gal018.html gal018.js gal018.wasm gal018.pck; do test -s "build/web/$f"; done
+          mv build/web/gal018.html build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal018.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
           grep -F 'DISTRICTS_READY count=4' pack.log
           grep -F 'HUD_READY tabs=6' pack.log
@@ -131,10 +133,10 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add GodotProject/world/traffic/routes.json
           git add -f GodotProject/world/assets/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.glb GodotProject/world/assets/districts_manifest.json art/source/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.blend GodotProject/world/railway_path.json
-          if ! git diff --cached --quiet; then git commit -m "Bake verified original district models and railway for 017.1"; git push origin HEAD:main; fi
+          if ! git diff --cached --quiet; then git commit -m "Bake verified original district models and railway for 018"; git push origin HEAD:main; fi
           SHA="$(git rev-parse HEAD)"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          printf '{"commit":"%s","map":"profile-hotfix-017.1"}\n' "$SHA" > build/web/version.json
+          printf '{"commit":"%s","map":"ui-navigation-018"}\n' "$SHA" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web

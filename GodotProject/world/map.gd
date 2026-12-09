@@ -32,7 +32,11 @@ const BLOCKOUT_COLORS := {
     "sidewalk": "#e5bf97", "asphalt": "#665e5e", "curb": "#bb9c7d",
     "white": "#f4f1e8", "yellow": "#edc134"
 }
-const COLLIDABLE := ["grass", "asphalt", "sidewalk", "curb", "rock_0", "rock_1", "rock_2", "extension_asphalt"]
+const COLLIDABLE := ["grass", "asphalt", "sidewalk", "rock_0", "rock_1", "rock_2", "extension_asphalt"]
+const GROUND_MESHES := ["grass","asphalt","sidewalk","extension_asphalt"]
+const WalkRouter=preload("res://world/walk_router.gd")
+var pending_screen:=Vector2.ZERO
+var screen_pending:=false
 const LAND_SHADER = preload("res://world/environment/land.gdshader")
 const SEA_SHADER = preload("res://world/environment/sea.gdshader")
 
@@ -82,6 +86,12 @@ func _ready() -> void:
             instance.material_override = mat
         if key in COLLIDABLE and instance.mesh != null:
             instance.create_trimesh_collision()
+            if key in GROUND_MESHES:
+                for body in instance.find_children("*","StaticBody3D",false,false):
+                    body.collision_layer=8
+    var router:=WalkRouter.new()
+    router.name="WalkRouter"
+    add_child(router)
     if $MapGeometry.find_child("tunnel_masonry",true,false) != null:
         print("MAINLAND_READY coast=1 exits=2")
 
@@ -141,6 +151,13 @@ func _sync_pinch() -> void:
         _pinch_center = (a+b)*.5
 
 func _go_to_screen(point: Vector2) -> void:
+    pending_screen=point
+    screen_pending=true
+func _physics_process(_delta: float) -> void:
+    if not screen_pending:return
+    screen_pending=false
+    _pick_screen(pending_screen)
+func _pick_screen(point: Vector2) -> void:
     if bool($GameUI/HUD.get("menu_open")):return
     var origin:=camera.project_ray_origin(point)
     var direction:=camera.project_ray_normal(point)
@@ -149,7 +166,7 @@ func _go_to_screen(point: Vector2) -> void:
     interaction.collide_with_areas=true
     interaction.collide_with_bodies=false
     var selected:=get_world_3d().direct_space_state.intersect_ray(interaction)
-    var query:=PhysicsRayQueryParameters3D.create(origin,origin+direction*1000.0,1)
+    var query:=PhysicsRayQueryParameters3D.create(origin,origin+direction*1000.0,9)
     var hit:=get_world_3d().direct_space_state.intersect_ray(query)
     if story and not selected.is_empty():
         var collider:=selected.get("collider") as Area3D

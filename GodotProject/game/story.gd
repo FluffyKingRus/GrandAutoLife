@@ -187,9 +187,7 @@ func request(id: String) -> bool:
     if player.global_position.distance_to(end)<1.15:
         _arrive()
         return true
-    var path:=_route(player.global_position,local)
-    if path.is_empty():player.call("set_destination",end)
-    else:player.call("set_waypoints",path)
+    player.call("set_destination",end)
     return true
 func cancel() -> void:
     target=""

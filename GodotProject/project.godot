@@ -16,3 +16,9 @@ pointing/emulate_mouse_from_touch=false
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[layer_names]
+3d_physics/layer_1="World obstacles"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="Interactions"
+3d_physics/layer_4="Walkable surfaces"

@@ -16,7 +16,7 @@ func setup(hero: Node3D) -> void:
     var env:=WorldEnvironment.new()
     var e:=Environment.new()
     e.background_mode=Environment.BG_COLOR
-    e.background_color=Color("#20282a")
+    e.background_color=Color("#26383d")
     e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
     e.ambient_light_color=Color("#dce8f0")
     e.ambient_light_energy=.8
@@ -43,7 +43,7 @@ func setup(hero: Node3D) -> void:
     camera.position=Vector3(0,1.15,-3.6)
     camera.look_at(Vector3(0,.92,0),Vector3.UP)
     camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-    camera.size=2.05
+    camera.size=1.98
     camera.current=true
 func apply(outfit: int,hair: int) -> void:
     if not is_instance_valid(model):return

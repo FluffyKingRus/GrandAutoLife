@@ -7,6 +7,10 @@ signal stats_changed
 var destination:=Vector3.ZERO
 var has_destination:=false
 var waypoints: Array[Vector3]=[]
+var route_goal:=Vector3.ZERO
+var route_pending:=false
+var stuck_time:=0.0
+var repaths:=0
 var age := 18:
     set(value):
         age=value
@@ -50,8 +54,9 @@ func _ready() -> void:
     position=spawn
     last_safe=spawn
     collision_layer=2
-    collision_mask=1
-    floor_snap_length=.26
+    collision_mask=9
+    floor_snap_length=.30
+    floor_stop_on_slope=true
     floor_max_angle=deg_to_rad(46.0)
     var capsule:=CapsuleShape3D.new()
     capsule.radius=.27
@@ -156,18 +161,57 @@ func apply_appearance(outfit: int,hair: int) -> void:
 func set_waypoints(path: Array[Vector3]) -> void:
     if not controls_enabled or path.is_empty():return
     waypoints=path.duplicate()
+    route_goal=waypoints.back()
     destination=waypoints.pop_front()
+    route_pending=false
+    stuck_time=0.0
     has_destination=true
 func set_destination(point: Vector3) -> void:
     if controls_enabled:
         waypoints.clear()
         destination=point
+        route_goal=point
+        route_pending=true
+        repaths=0
+        stuck_time=0.0
         has_destination=true
 func cancel_destination() -> void:
     has_destination=false
+    route_pending=false
+    stuck_time=0.0
     waypoints.clear()
     joystick=Vector2.ZERO
+func _plan_route() -> void:
+    route_pending=false
+    var router:=world.get_node_or_null("WalkRouter")
+    if router==null:return
+    var path: Array[Vector3]=router.call("route",global_position,route_goal)
+    if path.is_empty():
+        cancel_destination()
+        return
+    var final_goal:=route_goal
+    set_waypoints(path)
+    route_goal=final_goal
+func _try_step(motion: Vector3) -> bool:
+    if motion.length_squared()<.000001 or not is_on_floor():return false
+    if not test_move(global_transform,motion):return false
+    var up:=Vector3(0,.20,0)
+    if test_move(global_transform,up):return false
+    var lifted:=global_transform
+    lifted.origin+=up
+    if test_move(lifted,motion):return false
+    lifted.origin+=motion
+    var down:=KinematicCollision3D.new()
+    if not test_move(lifted,Vector3(0,-.30,0),down):return false
+    if down.get_normal().y<.69:return false
+    var landed:=lifted.origin+down.get_travel()
+    if landed.y-global_position.y>.21 or landed.y-global_position.y<-.12:return false
+    global_position=landed
+    velocity.y=-.3
+    return true
+
 func _physics_process(delta: float) -> void:
+    if controls_enabled and route_pending:_plan_route()
     var raw:=joystick if controls_enabled else Vector2.ZERO
     if controls_enabled and not (get_viewport().gui_get_focus_owner() is LineEdit):
         var keys:=Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
@@ -177,8 +221,7 @@ func _physics_process(delta: float) -> void:
     var back:=Vector3(camera.basis.z.x,0,camera.basis.z.z).normalized()
     var dir: Vector3=right*raw.x+back*raw.y
     if raw.length_squared()>.01:
-        has_destination=false
-        waypoints.clear()
+        cancel_destination()
         var story:=world.get_node_or_null("Story")
         if story:story.call("cancel")
     elif controls_enabled and has_destination:
@@ -192,15 +235,27 @@ func _physics_process(delta: float) -> void:
     velocity.x=dir.x*WALK_SPEED
     velocity.z=dir.z*WALK_SPEED
     velocity.y=-.3 if is_on_floor() else maxf(velocity.y-18.0*delta,-20.0)
-    move_and_slide()
-    if has_destination and dir.length_squared()>.01 and Vector2(get_real_velocity().x,get_real_velocity().z).length()<.08:
-        cancel_destination()
+    var before:=global_position
+    var stepped:=_try_step(Vector3(velocity.x,0,velocity.z)*delta)
+    if not stepped:move_and_slide()
+    var travelled:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
+    if has_destination and dir.length_squared()>.01:
+        if travelled<delta*.20:stuck_time+=delta
+        else:stuck_time=0.0
+        if stuck_time>.65:
+            if repaths<2:
+                repaths+=1
+                route_pending=true
+                stuck_time=0.0
+                var router:=world.get_node_or_null("WalkRouter")
+                if router:router.get("cells").clear()
+            else:cancel_destination()
     if is_on_floor():
         last_safe=global_position
     if global_position.y<-.9 or absf(global_position.x)>110 or absf(global_position.z)>90:
         global_position=last_safe if last_safe.y>=-.2 else spawn
         velocity=Vector3.ZERO
-    var speed:=Vector2(get_real_velocity().x,get_real_velocity().z).length()
+    var speed:=travelled/maxf(delta,.0001)
     if dir.length_squared()>.01:
         visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),1.0-exp(-14.0*delta))
         if follow_camera:

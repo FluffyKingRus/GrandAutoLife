@@ -34,6 +34,9 @@ var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
 var overlay: PanelContainer
 var overlay_body: VBoxContainer
+var overlay_header: HBoxContainer
+var overlay_footer: VBoxContainer
+var overlay_stack: VBoxContainer
 var heading: Label
 var tabs: Array[Button]=[]
 var active:=0
@@ -110,7 +113,20 @@ func _theme() -> Theme:
     for state in ["normal","hover","pressed","hover_pressed"]:
         t.set_stylebox(state,"SelectedNav",_box(Color("#44391e"),GOLD,2,13))
     t.set_constant("separation","HBoxContainer",8)
-    t.set_constant("separation","VBoxContainer",8)
+    t.set_constant("separation","VBoxContainer",12)
+    var field:=_box(Color("#101619"),Color("#536067"),1,12)
+    field.set_content_margin_all(12)
+    t.set_stylebox("normal","LineEdit",field)
+    var field_focus:=field.duplicate() as StyleBoxFlat
+    field_focus.border_color=GOLD
+    field_focus.set_border_width_all(2)
+    t.set_stylebox("focus","LineEdit",field_focus)
+    t.set_color("font_color","LineEdit",LIGHT)
+    t.set_color("font_placeholder_color","LineEdit",Color("#929fa5"))
+    t.set_font_size("font_size","LineEdit",24)
+    t.set_type_variation("SheetAction","Button")
+    t.set_stylebox("normal","SheetAction",_box(Color("#303b40"),Color("#526168"),1,12))
+    t.set_stylebox("hover","SheetAction",_box(Color("#39474c"),GOLD,1,12))
     return t
 func _icon(id: String,c: Color=LIGHT) -> Texture2D:
     var s: String=ICONS.get(id,ICONS["more"])
@@ -296,21 +312,77 @@ func _locate_player() -> void:
 func _make_overlay() -> void:
     modal_shade=ColorRect.new()
     modal_shade.name="ModalShade"
-    modal_shade.color=Color(0,0,0,.18)
+    modal_shade.color=Color(.03,.05,.06,.52)
     modal_shade.mouse_filter=Control.MOUSE_FILTER_STOP
     add_child(modal_shade)
     move_child(modal_shade,0)
     modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     overlay=_panel(self,"MenuPanel")
-    overlay.add_theme_stylebox_override("panel",_box(Color(.10,.11,.12,.97),GOLD,2,20))
+    var shell:=_box(Color("#1b2327"),Color("#46565b"),1,22)
+    shell.set_content_margin_all(18)
+    shell.shadow_size=10
+    overlay.add_theme_stylebox_override("panel",shell)
+    overlay_stack=VBoxContainer.new()
+    overlay_stack.add_theme_constant_override("separation",12)
+    overlay.add_child(overlay_stack)
+    overlay_header=HBoxContainer.new()
+    overlay_header.name="SheetHeader"
+    overlay_stack.add_child(overlay_header)
+    overlay_stack.add_child(HSeparator.new())
     overlay_scroll=ScrollContainer.new()
+    overlay_scroll.name="SheetScroll"
     overlay_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    overlay.add_child(overlay_scroll)
+    overlay_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    overlay_stack.add_child(overlay_scroll)
     overlay_body=VBoxContainer.new()
+    overlay_body.add_theme_constant_override("separation",12)
     overlay_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     overlay_scroll.add_child(overlay_body)
+    overlay_footer=VBoxContainer.new()
+    overlay_footer.name="SheetActions"
+    overlay_stack.add_child(overlay_footer)
     overlay.hide()
     modal_shade.hide()
+func _clear_ui(node: Node) -> void:
+    for child in node.get_children():
+        node.remove_child(child)
+        child.queue_free()
+func _surface(parent: Node,id: String="Section") -> VBoxContainer:
+    var card:=_panel(parent,id)
+    var bg:=_box(Color("#263136"),Color("#39464c"),1,14)
+    bg.set_content_margin_all(14)
+    bg.shadow_size=0
+    card.add_theme_stylebox_override("panel",bg)
+    var stack:=VBoxContainer.new()
+    stack.add_theme_constant_override("separation",6)
+    card.add_child(stack)
+    return stack
+func _copy(parent: Node,value: String,font_size: int=23,color_value: Color=LIGHT) -> Label:
+    var label:=_label(value,font_size,color_value)
+    label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    parent.add_child(label)
+    return label
+func _action(value: String,cb: Callable,primary: bool=true) -> Button:
+    var button:=_button(value,cb,"",primary)
+    button.custom_minimum_size.y=64
+    if not primary:button.theme_type_variation="SheetAction"
+    overlay_footer.add_child(button)
+    return button
+func _icon_tile(parent: Node,id: String,tint: Color=GOLD) -> void:
+    var icon:=TextureRect.new()
+    icon.texture=_icon(id,tint)
+    icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    icon.custom_minimum_size=Vector2(42,42)
+    icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    parent.add_child(icon)
+func _stat(parent: Node,key: String,value: String,tint: Color=LIGHT) -> void:
+    var row:=HBoxContainer.new()
+    parent.add_child(row)
+    var label:=_copy(row,key,21,MUTED)
+    label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    row.add_child(_label(value,24,tint))
+
 func _select(index: int) -> void:
     var next:=clampi(index,0,NAV.size()-1)
     if next==0 or (menu_open and current_page==NAV[next]):
@@ -340,104 +412,162 @@ func _open(page: String) -> void:
     player.set("controls_enabled",false)
     player.call("cancel_destination")
     _sync_tabs()
-    for child in overlay_body.get_children():
-        overlay_body.remove_child(child)
-        child.queue_free()
-    var row:=HBoxContainer.new()
-    overlay_body.add_child(row)
-    heading=_label(page,34,GOLD)
-    heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    row.add_child(heading)
+    _clear_ui(overlay_body)
+    _clear_ui(overlay_header)
+    _clear_ui(overlay_footer)
+    overlay_footer.show()
+    overlay_scroll.scroll_vertical=0
+    var titles:=VBoxContainer.new()
+    titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    titles.add_theme_constant_override("separation",2)
+    overlay_header.add_child(titles)
+    _copy(titles,"GRAND AUTO LIFE  /  ГЛАВА 01",16,MUTED)
+    heading=_copy(titles,page,32,LIGHT)
     close_button=_button("×",func():_select(0))
-    row.add_child(close_button)
+    close_button.custom_minimum_size=Vector2(54,54)
+    overlay_header.add_child(close_button)
     close_button.visible=page!="Создание персонажа"
     main_group.visible=not _is_character_page()
+    main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
+    modal_shade.color=Color("#101619") if _is_character_page() else Color(.03,.05,.06,.40)
     var lines: Array[String]=[]
     match page:
         "Инвентарь":
             var items: Array=story.get("items")
-            if items.is_empty():lines=["Инвентарь пуст.","Найди запчасти на свалке."]
-            else:
-                for item: Dictionary in items:
-                    var card:=_panel(overlay_body,"Item")
-                    var row_item:=HBoxContainer.new()
-                    card.add_child(row_item)
-                    var info:=_label(str(item["name"])+" · "+str(item["condition"])+"%",26)
-                    info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                    info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-                    row_item.add_child(info)
-                    if bool(story.call("can_install",str(item["id"]))) and story.get("carried").is_empty():
-                        row_item.add_child(_button("Взять",_carry_part.bind(str(item["uid"]))))
+            var summary:=_surface(overlay_body)
+            _stat(summary,"Предметов",str(items.size()))
             var hand: Dictionary=story.get("carried")
             if not hand.is_empty():
-                overlay_body.add_child(_label("В руках: "+str(hand["name"]),24,GOLD))
-                overlay_body.add_child(_button("Убрать в инвентарь",func():
+                _copy(summary,"В руках: "+str(hand["name"]),24,GOLD)
+                _action("Убрать в инвентарь",func():
                     story.call("put_away")
-                    _open("Инвентарь")))
+                    _open("Инвентарь"),false)
+            if items.is_empty():
+                _copy(summary,"Инвентарь пуст",25)
+                _copy(summary,"Обыщи кучи хлама на свалке.",21,MUTED)
+            for item: Dictionary in items:
+                var card:=_surface(overlay_body,"Item")
+                var row_item:=HBoxContainer.new()
+                card.add_child(row_item)
+                _icon_tile(row_item,"bag")
+                var info:=VBoxContainer.new()
+                info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                row_item.add_child(info)
+                _copy(info,str(item["name"]),24)
+                _copy(info,"Состояние: "+str(item["condition"])+"%",20,MUTED)
+                info.add_child(_progress(float(item["condition"]),100))
+                if bool(story.call("can_install",str(item["id"]))) and hand.is_empty():
+                    row_item.add_child(_button("Взять",_carry_part.bind(str(item["uid"]))))
+
         "Разговор":
             var script: Script=story.get_script()
             var dialogue: Array=script.get_script_constant_map()["DIALOGUE"]
             var index:=int(story.get("dialogue_index"))
             if index>=0 and index<dialogue.size():
                 var line: Dictionary=dialogue[index]
-                overlay_body.add_child(_label(str(line["speaker"]),28,GOLD))
-                var speech:=_label(str(line["text"]),26)
-                speech.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                overlay_body.add_child(speech)
-                overlay_body.add_child(_button("Далее  ›" if index<dialogue.size()-1 else "Начать обучение",func():story.call("advance_dialogue"),"",true))
+                var card:=_surface(overlay_body,"Dialogue")
+                var actor:=HBoxContainer.new()
+                card.add_child(actor)
+                _icon_tile(actor,"person")
+                var identity:=VBoxContainer.new()
+                identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                actor.add_child(identity)
+                _copy(identity,str(line["speaker"]),27,GOLD)
+                _copy(identity,"Реплика "+str(index+1)+" из "+str(dialogue.size()),19,MUTED)
+                card.add_child(_progress(float(index+1),float(dialogue.size())))
+                _copy(card,str(line["text"]),27)
+                _action("Далее  ›" if index<dialogue.size()-1 else "Начать обучение",func():story.call("advance_dialogue"))
         "Свалка":
-            lines=[str(story.get("message")),str(story.call("quest_text"))]
+            var card:=_surface(overlay_body,"LootResult")
+            _copy(card,str(story.get("message")),25)
+            _copy(card,str(story.call("quest_text")),21,MUTED)
+            _action("Инвентарь",func():_open("Инвентарь"))
+            _action("Продолжить поиск",_close,false)
+
         "Создание персонажа","Настройка персонажа":
             _profile_form()
         "Авто","Сборка автомобиля":
-            var details:=_label(str(story.call("assembly_text")),25,GOLD)
-            details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-            overlay_body.add_child(details)
+            var summary:=_surface(overlay_body,"AssemblySummary")
+            _copy(summary,"Первая машина",27)
+            _stat(summary,"Комплектность",str(story.call("installed_total"))+" / "+str(story.call("total_slots")),GOLD)
+            summary.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
+            _stat(summary,"Состояние деталей",str(story.call("car_condition"))+"%")
+            _copy(summary,"Минимальный комплект собран" if bool(story.call("can_roll")) else "Нужны запчасти для запуска",20,MUTED)
             var slots: Dictionary=story.get_script().get_script_constant_map()["COMPLETE"]
             var names: Dictionary=story.get_script().get_script_constant_map()["PARTS"]
+            var parts:=GridContainer.new()
+            parts.columns=2
+            parts.add_theme_constant_override("h_separation",10)
+            parts.add_theme_constant_override("v_separation",10)
+            overlay_body.add_child(parts)
             for id in slots:
                 var count:=int(story.call("count_installed",id))
-                var label:=_label(str(names[id])+"  "+str(count)+"/"+str(slots[id]),22,GOLD if count==int(slots[id]) else MUTED)
-                overlay_body.add_child(label)
+                var complete:=count==int(slots[id])
+                var part:=_surface(parts,"PartSlot")
+                (part.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                var part_row:=HBoxContainer.new()
+                part.add_child(part_row)
+                _icon_tile(part_row,"vossen" if id=="wheel" else "car",GOLD if complete else MUTED)
+                var label:=_copy(part_row,str(names[id]),21)
+                label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                _stat(part,"Установлено",str(count)+"/"+str(slots[id]),Color("#a1d6a0") if complete else MUTED)
+                part.add_child(_progress(float(count),float(slots[id])))
             var hand: Dictionary=story.get("carried")
             if not hand.is_empty():
-                overlay_body.add_child(_label("В руках: "+str(hand["name"]),23))
+                _copy(_surface(overlay_body),"В руках: "+str(hand["name"]),23,GOLD)
                 if page=="Сборка автомобиля":
-                    overlay_body.add_child(_button("Установить деталь",func():
-                        if bool(story.call("install_carried")):_open("Сборка автомобиля")
-                    ,"",true))
-                else:overlay_body.add_child(_button("Отнести к кузову",_go_to_chassis))
-            else:overlay_body.add_child(_button("Выбрать деталь",func():_open("Инвентарь")))
-            if bool(story.call("can_roll")):lines=["Управление автомобилем будет доступно на следующем этапе."]
+                    _action("Установить деталь",func():
+                        if bool(story.call("install_carried")):_open("Сборка автомобиля"))
+                else:_action("Отнести к кузову",_go_to_chassis)
+            else:_action("Выбрать деталь",func():_open("Инвентарь"))
+            if bool(story.call("can_roll")):_copy(summary,"Езда откроется на следующем этапе.",20,MUTED)
+
         "Задания":
-            for entry in [["Глава 01 · Заколдобино","Начало истории на свалке"],["Первые детали",str(story.call("quest_text"))],["Сюжетные задания","Пока не активированы"]]:
-                var card:=_panel(overlay_body,"QuestEntry")
-                var stack:=VBoxContainer.new()
-                card.add_child(stack)
-                var title:=_label(entry[0],27,GOLD)
-                title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                stack.add_child(title)
-                var description:=_label(entry[1],23,MUTED)
-                description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                stack.add_child(description)
-        "Магазин": lines=["0 руб.   •   20 Воссенов","Покупки и пополнение пока недоступны."]
-        "Уведомления": lines=["Новых уведомлений нет."]
+            var chapter:=_surface(overlay_body,"Chapter")
+            _copy(chapter,"01  /  Заколдобино",28,GOLD)
+            _copy(chapter,"Начало истории на свалке",21,MUTED)
+            var task:=_surface(overlay_body,"QuestEntry")
+            _copy(task,"Первые детали",26)
+            _copy(task,str(story.call("quest_text")),23,MUTED)
+            if int(story.get("stage"))>0:
+                task.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
+            _action("Вернуться к игре",_close)
+        "Магазин":
+            var balance:=_surface(overlay_body,"Balance")
+            _stat(balance,"Рубли",_money_text(int(player.get("rubles"))))
+            _stat(balance,"Воссены",str(player.get("vossens")),GOLD)
+            _copy(balance,"Покупки и пополнение пока недоступны.",22,MUTED)
+        "Уведомления":
+            var empty:=_surface(overlay_body)
+            _copy(empty,"Всё прочитано",26)
+            _copy(empty,"Новых уведомлений нет.",22,MUTED)
         "Профиль":
             var profile_data: Dictionary=story.get("profile")
-            lines=[str(profile_data.get("name",""))+" · "+str(player.get("age"))+" лет","Регион: "+str(profile_data.get("region","")),"Уровень "+str(player.get("level"))+" · "+str(player.get("xp"))+" XP",_money_text(int(player.get("rubles")))+" · "+str(player.get("vossens"))+" Воссенов",str(story.get("save_status"))]
-            overlay_body.add_child(_button("Настроить персонажа",func():_open("Настройка персонажа"),"person"))
+            var info:=_surface(overlay_body,"ProfileSummary")
+            _copy(info,str(profile_data.get("name","")) if not str(profile_data.get("name","")).is_empty() else "Главный герой",29)
+            _copy(info,Regions.title(str(profile_data.get("region",""))),21,MUTED)
+            _stat(info,"Возраст",str(player.get("age"))+" лет")
+            _stat(info,"Уровень",str(player.get("level")))
+            info.add_child(_progress(float(player.get("xp")),float(player.get("xp_goal"))))
+            var wallet:=_surface(overlay_body,"Wallet")
+            _stat(wallet,"Рубли",_money_text(int(player.get("rubles"))))
+            _stat(wallet,"Воссены",str(player.get("vossens")),GOLD)
+            _copy(wallet,str(story.get("save_status")),18,MUTED)
             overlay_body.add_child(_button("Сбросить прогресс (тест)",func():_open("Сброс прогресса")))
+            _action("Настроить персонажа",func():_open("Настройка персонажа"))
+
         "Сброс прогресса":
             var warning:=_label("Удалить персонажа, деньги, детали, автомобиль и задания на этом устройстве?",26,Color("#ef917b"))
             warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             overlay_body.add_child(warning)
-            overlay_body.add_child(_button("Отмена",func():_open("Профиль")))
+            _action("Отмена",func():_open("Профиль"),false)
             var error:=_label("",22,Color("#ef917b"))
             error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             overlay_body.add_child(error)
-            overlay_body.add_child(_button("Удалить и начать заново",func():
+            var danger:=_action("Удалить и начать заново",func():
                 if bool(story.call("reset_progress")):_open("Создание персонажа")
-                else:error.text=str(story.get("save_status"))))
+                else:error.text=str(story.get("save_status")),false)
+            danger.add_theme_color_override("font_color",Color("#ffb3a5"))
         "Ещё":
             overlay_body.add_child(_button("Профиль",func():_open("Профиль"),"person"))
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
@@ -450,10 +580,10 @@ func _open(page: String) -> void:
             overlay_body.add_child(_button("Исходный ракурс",func():world.call("_reset_yaw"),"compass"))
             overlay_body.add_child(_button("Найти героя",_locate_player,"person"))
             lines=["ПК: WASD / стрелки — ходьба; Q/E — поворот.","Телефон: касание — идти, перетаскивание — камера, два пальца — зум и поворот."]
-    for value in lines:
-        var l:=_label(value,27)
-        l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        overlay_body.add_child(l)
+    if not lines.is_empty():
+        var card:=_surface(overlay_body)
+        for value in lines:_copy(card,value,23,MUTED)
+    overlay_footer.visible=overlay_footer.get_child_count()>0
     camera_tools.hide()
     quest.hide()
     modal_shade.show()
@@ -472,59 +602,76 @@ func _profile_form() -> void:
     var data: Dictionary=story.get("profile")
     profile_outfit=int(data.get("outfit",0))
     profile_hair=int(data.get("hair",0))
-    var welcome:=_label("Добро пожаловать в GrandAutoLife" if current_page=="Создание персонажа" else "Твой персонаж",26,GOLD)
-    welcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    welcome.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    overlay_body.add_child(welcome)
+    _copy(overlay_body,"Твоя история начинается в Заколдобино.",23,MUTED)
     profile_preview=HeroPreview.new()
     profile_preview.name="HeroPreview"
     overlay_body.add_child(profile_preview)
     profile_preview.call("setup",player.get("visual"))
     profile_preview.call("apply",profile_outfit,profile_hair)
     var appearance:=HBoxContainer.new()
+    appearance.add_theme_constant_override("separation",12)
     overlay_body.add_child(appearance)
-    var clothing:=_button("Одежда "+str(profile_outfit+1)+" ›",func():pass)
+    var outfits:=["Хаки","Синий","Кирпичный","Графит"]
+    var hairs:=["Каштановые","Чёрные","Русые","Рыжие"]
+    var clothing:=_button("Одежда: "+outfits[profile_outfit],func():pass)
     clothing.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    clothing.add_theme_font_size_override("font_size",22)
     clothing.pressed.connect(func():
         profile_outfit=(profile_outfit+1)%4
-        clothing.text="Одежда "+str(profile_outfit+1)+" ›"
+        clothing.text="Одежда: "+outfits[profile_outfit]
         profile_preview.call("apply",profile_outfit,profile_hair))
     appearance.add_child(clothing)
-    var hair:=_button("Волосы "+str(profile_hair+1)+" ›",func():pass)
+    var hair:=_button("Волосы: "+hairs[profile_hair],func():pass)
     hair.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    hair.add_theme_font_size_override("font_size",22)
     hair.pressed.connect(func():
         profile_hair=(profile_hair+1)%4
-        hair.text="Волосы "+str(profile_hair+1)+" ›"
+        hair.text="Волосы: "+hairs[profile_hair]
         profile_preview.call("apply",profile_outfit,profile_hair))
     appearance.add_child(hair)
+    var form:=HBoxContainer.new()
+    form.name="IdentityRow"
+    form.add_theme_constant_override("separation",12)
+    overlay_body.add_child(form)
+    var left:=_surface(form,"NameCard")
+    (left.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    var right:=_surface(form,"RegionCard")
+    (right.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    _copy(left,"01 / Имя",22,GOLD)
     var name_input:=TouchName.new() as LineEdit
     name_input.name="CharacterName"
-    name_input.placeholder_text="Имя персонажа"
+    name_input.placeholder_text="Введи имя"
     name_input.text=str(data.get("name",""))
     name_input.max_length=32
-    name_input.custom_minimum_size.y=58
-    overlay_body.add_child(name_input)
+    name_input.custom_minimum_size=Vector2(0,72)
+    name_input.expand_to_text_length=false
+    left.add_child(name_input)
+    _copy(left,"2–32 символа. Можно использовать имя и фамилию.",19,MUTED)
     if OS.has_feature("web"):
-        # Native browser dialog fallback, triggered only by a real press; no user string is evaluated.
-        overlay_body.add_child(_button("Не открылась клавиатура? Ввести имя",func():
+        var fallback:=_button("Ввести имя",func():
             var result: Variant=JavaScriptBridge.eval("window.prompt('Имя персонажа (до 32 символов)')",true)
-            if result is String:name_input.text=result.substr(0,32)))
-    overlay_body.add_child(_label("Регион автомобильных номеров",22,MUTED))
+            if result is String:name_input.text=result.substr(0,32),"person")
+        fallback.add_theme_font_size_override("font_size",21)
+        left.add_child(fallback)
+    _copy(right,"02 / Регион",22,GOLD)
     var wheel:=RegionWheel.new()
     wheel.name="RegionWheel"
-    overlay_body.add_child(wheel)
+    right.add_child(wheel)
     wheel.call("select_code",str(data.get("region","")))
-    var error:=_label("",21,Color("#ef917b"))
-    error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    overlay_body.add_child(error)
-    overlay_body.add_child(_button("Начать игру" if current_page=="Создание персонажа" else "Сохранить",func():
+    _copy(right,"Листай вверх или вниз",19,MUTED)
+    var error:=_copy(overlay_footer,"",20,Color("#ef917b"))
+    error.hide()
+    _action("Начать игру" if current_page=="Создание персонажа" else "Сохранить",func():
         if bool(story.call("set_profile",name_input.text,str(wheel.call("selected")),profile_outfit,profile_hair)):
             _close()
-        else:error.text="Укажи имя от 2 до 32 символов.","",true))
+        else:
+            error.text="Укажи имя от 2 до 32 символов."
+            error.show())
 
 func _close() -> void:
     if current_page=="Создание персонажа" and str(story.get("profile").get("name","")).is_empty():return
     main_group.show()
+    main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_INHERITED
     if current_page in ["Создание персонажа","Настройка персонажа"]:
         var data: Dictionary=story.get("profile")
         player.call("apply_appearance",int(data.get("outfit",0)),int(data.get("hair",0)))
@@ -555,14 +702,15 @@ func _layout() -> void:
     camera_tools.position=Vector2(w-margin-ct.x,nav_shell.position.y-ct.y-14)
     if is_instance_valid(overlay):
         if _is_character_page():
-            var width_value:=minf(w-2*margin,720.0)
+            var width_value:=minf(w-2*margin,950.0)
             overlay.size=Vector2(width_value,h-2*margin)
             overlay.position=Vector2((w-width_value)*.5,margin)
-            if is_instance_valid(profile_preview):profile_preview.custom_minimum_size.y=clampf(h*.36,220,440)
+            if is_instance_valid(profile_preview):profile_preview.custom_minimum_size.y=clampf(h*.32,180,430)
             return
         var ow:=minf(w-2*margin,720.0)
-        var available:=maxf(100.0,nav_shell.position.y-(top.position.y+top.size.y)-24)
-        overlay.size=Vector2(ow,minf(available,clampf(float(overlay_body.get_combined_minimum_size().y)+26.0,190.0,510.0)))
+        var available:=maxf(150.0,nav_shell.position.y-(top.position.y+top.size.y)-24)
+        var desired:=overlay_body.get_combined_minimum_size().y+overlay_header.get_combined_minimum_size().y+overlay_footer.get_combined_minimum_size().y+82
+        overlay.size=Vector2(ow,minf(available,maxf(200.0,desired)))
         overlay.position=Vector2((w-ow)*.5,nav_shell.position.y-overlay.size.y-12)
 
 func _unhandled_input(event: InputEvent) -> void:
