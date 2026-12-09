@@ -15,20 +15,20 @@
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 9955,
+    "triangles": 5155,
     "bounds_blender": [
       [
         -19.25334358215332,
         -16.79309844970703,
-        -2.9802322387695312e-08
+        0.0
       ],
       [
         18.03817367553711,
         7.430573463439941,
-        3.25
+        4.327499866485596
       ]
     ],
-    "bytes": 663236
+    "bytes": 368396
   },
   "recycling_plant_lv5": {
     "kind": "business_territory",
@@ -103,12 +103,31 @@
     "area_m2": 255.68,
     "road_clearance_m": 0.15,
     "entry": [
-      -1.6812100032077046,
-      -8.479229732701842
+      5.512026937339908,
+      -4.786040138983869
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 2734,
+    "wash_plan": {
+      "center": [
+        1,
+        -1
+      ],
+      "angle": 50,
+      "drying": [
+        [
+          -7,
+          3,
+          0
+        ],
+        [
+          -8,
+          7,
+          90
+        ]
+      ]
+    },
+    "triangles": 2856,
     "bounds_blender": [
       [
         -15.628914833068848,
@@ -117,11 +136,11 @@
       ],
       [
         9.559629440307617,
-        10.237408638000488,
+        9.602081298828125,
         3.450000047683716
       ]
     ],
-    "bytes": 202508
+    "bytes": 214008
   },
   "railway_010": {
     "kind": "railway",
