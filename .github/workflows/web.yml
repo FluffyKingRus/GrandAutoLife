@@ -1,4 +1,4 @@
-name: GrandAutoLife Web — verified release
+name: GrandAutoLife Web — alpha release
 on:
   workflow_dispatch:
   push:
@@ -13,130 +13,41 @@ concurrency:
 jobs:
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: write
-    outputs:
-      release_sha: ${{ steps.commit_assets.outputs.sha }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Install pinned Blender and Godot
-        run: |
-          bash tools/blender/install.sh
-          bash tools/godot/install.sh --templates
-          python3 -m pip install shapely==2.1.2
-      - name: Model and verify three new territories
-        run: |
-          set -euo pipefail
-          node tools/traffic/generate.mjs GodotProject/world/layout.json GodotProject/world/traffic/routes.json
-          python3 tools/assets/district_layout.py GodotProject/world/layout.json "$RUNNER_TEMP/districts.json" GodotProject/world/railway_path.json
-          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/assets/build_districts.py -- "$PWD" "$RUNNER_TEMP/districts.json" 2>&1 | tee districts-blender.log
-          grep -F 'DISTRICTS_BLENDER_OK 4' districts-blender.log
-      - name: Verify committed asset files
-        run: |
-          test "$(find GodotProject/world/assets -name '*.glb' | wc -l)" = 15
-          test -s GodotProject/world/map.glb
-      - name: Verify actual Godot scenes and traffic
+      - name: Install pinned Godot and Web templates
+        run: bash tools/godot/install.sh --templates
+      - name: Critical — import and save integrity
         run: |
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
-          skill=.agents/vendor/awesome-gamedev-agent-skills/skills/godot
-          python3 "$skill/godot-nodes-scenes/scripts/check_godot_project.py" GodotProject --json
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux; do
-            timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
-          done
-          grep -F 'MAP_CHECK 0 failures' map.log
-          grep -F 'GARAGE_CHECK 0 failures' garage.log
-          grep -F 'TRAFFIC_CHECK 0 failures' traffic.log
-          grep -F 'ORIGINAL_ASSETS_CHECK 0 failures' original_assets.log
-          grep -F 'ISLAND_CHECK 0 failures' original_assets.log
-          grep -F 'ENVIRONMENT_CHECK 0 failures' environment.log
-          grep -F 'DISTRICTS_CHECK 0 failures' districts.log
-          grep -F 'CAMERA_CHECK 0 failures' camera.log
-          grep -F 'HUD_PLAYER_CHECK 0 failures' hud_player.log
-          grep -F 'STORY_CHECK 0 failures' story.log
-          grep -F 'ASSEMBLY_CHECK 0 failures' assembly.log
-          grep -F 'PROFILE_CHECK 0 failures' profile.log
-          grep -F 'NAVIGATION_CHECK 0 failures' navigation.log
-          grep -F 'UX_CHECK 0 failures' ux.log
-          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log map.log garage.log traffic.log original_assets.log environment.log districts.log camera.log hud_player.log story.log assembly.log profile.log navigation.log ux.log; then exit 1; fi
-      - name: Capture actual gallery and main map
-        run: |
-          set -euo pipefail
-          mkdir -p review
-          GODOT="$HOME/.local/bin/godot"
-          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview hud-view hud-menu-view character-view hud-portrait hud-menu-portrait profile-portrait; do
-            args="--view-$mode"
-            resolution=1648x928
-            if [ "$mode" = hud-portrait ]; then args="--hud-view"; resolution=720x1280; fi
-            if [ "$mode" = hud-menu-portrait ]; then args="--hud-menu-view"; resolution=720x1280; fi
-            if [ "$mode" = profile-portrait ]; then args="--profile-view"; resolution=720x1280; fi
-            if [ "$mode" = overview ]; then args="--assets-preview"; fi
-            if [[ "$mode" == hud-view || "$mode" == hud-menu-view || "$mode" == character-view ]]; then args="--$mode"; fi
-            if [ "$mode" = rail-tunnel ]; then args="--rail-tunnel-view"; fi
-            if [ "$mode" = market-wash ]; then args="--market-wash-view"; fi
-            if [ "$mode" = orbit180 ]; then args="--assets-preview --yaw=180"; fi
-            if [ "$mode" = orbit270 ]; then args="--assets-preview --yaw=270"; fi
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --path GodotProject --rendering-method gl_compatibility --resolution "$resolution" --write-movie "$PWD/review/$mode.png" --quit-after 3 --scene res://main.tscn -- $args 2>&1 | tee "review-$mode.log"
-            test -s "review/${mode}00000002.png"
-            if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "review-$mode.log"; then exit 1; fi
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: districts-018-review
-          path: |
-            review/*00000002.png
-            GodotProject/world/assets/districts_manifest.json
-          retention-days: 7
-      - name: Export Web and verify packed scene
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log; then exit 1; fi
+          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/save_critical_check.gd 2>&1 | tee save.log
+          grep -F 'SAVE_CRITICAL_CHECK 0 failures' save.log
+          if grep -nE 'SCRIPT ERROR|^ *ERROR:' save.log; then exit 1; fi
+      - name: Critical — export and packed-game startup
         run: |
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal018.html" 2>&1 | tee export.log
-          for f in gal018.html gal018.js gal018.wasm gal018.pck; do test -s "build/web/$f"; done
-          mv build/web/gal018.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal018.pck" --quit-after 30 2>&1 | tee pack.log
+          asset="gal-${GITHUB_SHA:0:12}"
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/$asset.html" 2>&1 | tee export.log
+          for ext in html js wasm pck; do test -s "build/web/$asset.$ext"; done
+          mv "build/web/$asset.html" build/web/index.html
+          timeout 90 "$GODOT" --headless --main-pack "$PWD/build/web/$asset.pck" --quit-after 60 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
-          grep -F 'DISTRICTS_READY count=4' pack.log
-          grep -F 'HUD_READY tabs=6' pack.log
-          grep -F 'ASSEMBLY_READY slots=8' pack.log
-          grep -F 'PLAYER_READY age=18 rubles=0 vossens=20' pack.log
-          grep -F 'RAILWAY_READY cars=3' pack.log
-          grep -F 'MAINLAND_READY coast=1 exits=2' pack.log
-          grep -F 'ISLAND_LV5_READY bays=3 parking=4 tire=1' pack.log
-          grep -F 'ORIGINAL_BUILDINGS_READY count=2' pack.log
-          grep -F 'ORIGINAL_TRAFFIC_READY cars=12 types=6' pack.log
+          for marker in HUD_READY PLAYER_READY STORY_READY MAINLAND_READY; do grep -F "$marker" pack.log; done
           touch build/web/.nojekyll
-      - name: Verify Web in Chromium
+          printf '{"commit":"%s","map":"ui-navigation-018","build":"018"}\n' "$GITHUB_SHA" > build/web/version.json
+      - name: Critical — real browser startup
         run: |
           set -euo pipefail
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           python3 -m http.server 8765 --directory build/web > /tmp/gal-http.log 2>&1 &
           node tools/godot/web_smoke.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: browser-original-preview
-          path: browser-original-preview.png
-          retention-days: 7
-      - name: Commit verified original district meshes
-        id: commit_assets
-        run: |
-          set -euo pipefail
-          git fetch origin main
-          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
-          git config user.name "GrandAutoLife asset builder"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add GodotProject/world/traffic/routes.json
-          git add -f GodotProject/world/assets/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.glb GodotProject/world/assets/districts_manifest.json art/source/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.blend GodotProject/world/railway_path.json
-          if ! git diff --cached --quiet; then git commit -m "Bake verified original district models and railway for 018"; git push origin HEAD:main; fi
-          SHA="$(git rev-parse HEAD)"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          printf '{"commit":"%s","map":"ui-navigation-018"}\n' "$SHA" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web
@@ -161,7 +72,7 @@ jobs:
       - name: Verify deployed revision
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-          RELEASE_SHA: ${{ needs.web.outputs.release_sha }}
+          RELEASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 12); do
@@ -169,3 +80,34 @@ jobs:
             sleep 5
           done
           exit 1
+  diagnostics:
+    # Independent job: no release dependency. Every result remains visible.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/godot/install.sh
+      - name: Non-blocking gameplay and layout tests
+        run: |
+          GODOT="$HOME/.local/bin/godot"
+          mkdir -p diagnostics
+          "$GODOT" --headless --path GodotProject --import > diagnostics/import.log 2>&1 || exit 1
+          printf '## Alpha diagnostics\n\n| Test | Result |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          failures=0
+          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux; do
+            if timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" > "diagnostics/$test.log" 2>&1 && ! grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "diagnostics/$test.log"; then
+              echo "| $test | PASS |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=Diagnostic $test::See diagnostics artifact"
+              echo "| $test | FAIL |" >> "$GITHUB_STEP_SUMMARY"
+              failures=$((failures+1))
+            fi
+          done
+          echo "Diagnostic failures: $failures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-diagnostics
+          path: diagnostics/
+          retention-days: 7

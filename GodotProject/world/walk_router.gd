@@ -7,14 +7,26 @@ const GROUND:=8
 const OBSTACLES:=1
 var cells: Dictionary={}
 var probe:=CapsuleShape3D.new()
+var yard: Node3D
 func _ready() -> void:
-    probe.radius=.43
+    yard=get_parent().get_node("GarageBlockout") as Node3D
+    probe.radius=.50
     probe.height=1.58
 func id_for(p: Vector3) -> Vector2i:
     return Vector2i(roundi(p.x/CELL),roundi(p.z/CELL))
 func ground_at(x: float,z: float) -> Dictionary:
     var ray:=PhysicsRayQueryParameters3D.create(Vector3(x,.75,z),Vector3(x,-.75,z),GROUND)
     return get_world_3d().direct_space_state.intersect_ray(ray)
+# Explicit clearance for the thin yard perimeter, using the existing geometry's
+# local bounds (tools/garage/generate.mjs). No additional visible wall.
+func _fence_blocked(p: Vector3) -> bool:
+    var q:=yard.to_local(p)
+    const CLEARANCE:=.60
+    if absf(q.z)<=CLEARANCE and q.x>=-13.0-CLEARANCE and q.x<=13.0+CLEARANCE:
+        if q.x<=2.75+CLEARANCE or q.x>=8.25-CLEARANCE:return true
+    if absf(q.z+21.0)<=CLEARANCE and absf(q.x)<=13.0+CLEARANCE:return true
+    if absf(absf(q.x)-13.0)<=CLEARANCE and q.z>=-21.0-CLEARANCE and q.z<=CLEARANCE:return true
+    return false
 func sample_cell(id: Vector2i) -> Dictionary:
     if cells.has(id):return cells[id]
     var result: Dictionary={}
@@ -26,7 +38,7 @@ func sample_cell(id: Vector2i) -> Dictionary:
             query.shape=probe
             query.collision_mask=OBSTACLES
             query.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.88,0))
-            if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
+            if not _fence_blocked(point) and get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
                 result={"position":point}
     cells[id]=result
     return result
@@ -77,7 +89,12 @@ func route(start: Vector3,goal: Vector3) -> Array[Vector3]:
         # Greedy line-of-sight smoothing, bounded by 8 m per segment.
         var anchor:=start
         var i:=0
+        var valid:=true
+        out.clear()
         while i<points.size():
+            if not _clear_segment(anchor,points[i]):
+                valid=false
+                break
             var j:=i
             for k in range(i+1,points.size()):
                 if anchor.distance_to(points[k])>8.0 or not _clear_segment(anchor,points[k]):break
@@ -85,10 +102,17 @@ func route(start: Vector3,goal: Vector3) -> Array[Vector3]:
             if anchor.distance_to(points[j])>.10:out.append(points[j])
             anchor=points[j]
             i=j+1
-        return out
+        if valid and not out.is_empty():return out
+        out.clear()
     return out
 func _clear_segment(a: Vector3,b: Vector3) -> bool:
-    var count:=maxi(1,ceili(Vector2(a.x-b.x,a.z-b.z).length()/.32))
+    var count:=maxi(1,ceili(Vector2(a.x-b.x,a.z-b.z).length()/.20))
+    for i in range(1,count+1):
+        if _fence_blocked(a.lerp(b,float(i)/count)):return false
+    # A ray supplements the capsule sweep for thin or concave collision shapes.
+    for height in [.55,1.15]:
+        var ray:=PhysicsRayQueryParameters3D.create(Vector3(a.x,height,a.z),Vector3(b.x,height,b.z),OBSTACLES)
+        if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():return false
     # Exact shape sweep catches obstacles between grid centers.
     var motion:=Vector3(b.x-a.x,0,b.z-a.z)
     var query:=PhysicsShapeQueryParameters3D.new()
@@ -98,7 +122,11 @@ func _clear_segment(a: Vector3,b: Vector3) -> bool:
     query.motion=motion
     var sweep:=get_world_3d().direct_space_state.cast_motion(query)
     if sweep.size()<2 or sweep[0]<.999:return false
+    # The exact sweep and perimeter guard validate clearance; here only verify
+    # the continuous ground. Rounding each sample to a blocked neighboring grid
+    # cell incorrectly rejected safe segments next to fences.
     for i in range(1,count+1):
         var p:=a.lerp(b,float(i)/count)
-        if sample_cell(id_for(p)).is_empty():return false
+        var ground:=ground_at(p.x,p.z)
+        if ground.is_empty() or ground.normal.y<=.65:return false
     return true

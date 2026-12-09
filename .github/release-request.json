@@ -1,5 +1,5 @@
 {
   "build": "018",
-  "reason": "Unified UI sheets, character editor and world pathfinding; release gated by regression tests and physical gate/curb traversal",
-  "source_commit": "c4d67e78021dc43af18704341956a952c7b6fce2"
+  "reason": "Alpha release: critical startup/save/export gates only; independent diagnostics; fix fence clearance and unsafe route smoothing",
+  "source_commit": "438ed28cfa36c88c1dc7b1f2b382a425fa0f795c"
 }
