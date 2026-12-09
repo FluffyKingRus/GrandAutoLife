@@ -1,27 +1,57 @@
 extends Node3D
-## Original building models. No local archive is necessary or loaded.
-var enabled := false # legacy reference-trial compatibility
+## Single business territory; one level per island, not per building.
+var enabled := false
 var building_count := 0
+var level := 5
+var island: Node3D
 func _ready() -> void:
-    _building("auto_service",Vector3(-47,.02,-7),-35.0,Vector3(11.6,4.0,6.9))
-    _building("tire_shop",Vector3(-65,.02,19),-55.0,Vector3(8.6,3.7,6.0))
-    print("ORIGINAL_BUILDINGS_READY count=",building_count)
-func _building(id: String, at: Vector3, yaw: float, dimensions: Vector3) -> void:
-    var packed := load("res://world/assets/"+id+".glb") as PackedScene
+    var packed := load("res://world/assets/island_lv5.glb") as PackedScene
     if packed == null:
-        push_error("Missing building "+id)
+        push_error("Missing island_lv5")
         return
-    var item := packed.instantiate() as Node3D
-    item.name = id
-    add_child(item)
-    item.position = at
-    item.rotation_degrees.y = yaw
-    var collision := StaticBody3D.new()
+    island = packed.instantiate() as Node3D
+    island.name = "island_lv5"
+    island.position = Vector3(-45,0,-7)
+    island.rotation_degrees.y = 35.0
+    add_child(island)
+    _collision("ServiceBuilding",Vector3(0,1.85,-2.7),Vector3(12.5,3.7,5.49))
+    _collision("TireShop",Vector3(9.6,1.5,3.5),Vector3(4.68,3.0,4.03))
+    _sign("ServiceSign","АВТОСЕРВИС",.019)
+    _sign("TireSign","ШИНОМОНТАЖ",.009)
+    print("ORIGINAL_BUILDINGS_READY count=",building_count)
+    print("ISLAND_LV5_READY bays=3 parking=4 tire=1")
+    if "--island-view" in OS.get_cmdline_user_args():
+        _preview.call_deferred()
+func _collision(id: String, at: Vector3, dimensions: Vector3) -> void:
+    var target := island.find_child(id,true,false) as Node3D
+    if target == null:
+        push_error("Missing island building "+id)
+        return
+    var body := StaticBody3D.new()
     var shape := CollisionShape3D.new()
-    var box := BoxShape3D.new()
-    box.size = dimensions
-    shape.shape = box
-    shape.position.y = dimensions.y*.5
-    collision.add_child(shape)
-    item.add_child(collision)
+    var bounds := BoxShape3D.new()
+    bounds.size = dimensions
+    shape.shape = bounds
+    body.add_child(shape)
+    target.add_child(body)
+    body.global_transform = island.global_transform * Transform3D(Basis.IDENTITY,at)
     building_count += 1
+func _sign(id: String, value: String, pixel: float) -> void:
+    var anchor := island.find_child(id,true,false) as Node3D
+    if anchor == null:
+        push_error("Missing sign anchor "+id)
+        return
+    var sign := Label3D.new()
+    sign.text = value
+    sign.font_size = 48
+    sign.pixel_size = pixel
+    sign.outline_size = 0
+    sign.modulate = Color("#fff4d8")
+    sign.no_depth_test = false
+    anchor.add_child(sign)
+    sign.position.z = .04
+func _preview() -> void:
+    var world := get_parent()
+    world.set("_focus",Vector2(-45,-4))
+    world.set("_distance",36.0)
+    world.call("_apply_camera")

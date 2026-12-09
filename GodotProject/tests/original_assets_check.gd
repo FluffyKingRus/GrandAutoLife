@@ -11,12 +11,22 @@ func _initialize() -> void:
     await physics_frame
     var buildings := scene.get_node("ReferenceLayer")
     check(int(buildings.get("building_count"))==2,"Both buildings in main")
-    for id in ["auto_service","tire_shop"]:
-        var item := buildings.get_node_or_null(id) as Node3D
+    var island := buildings.get_node_or_null("island_lv5") as Node3D
+    check(island!=null and int(buildings.get("level"))==5,"Unified level five territory")
+    if island == null:
+        quit(1)
+        return
+    for id in ["ServiceBuilding","TireShop"]:
+        var item := island.find_child(id,true,false) as Node3D
         check(item!=null,"Missing "+id)
         if item:
-            check(not item.find_children("*","MeshInstance3D",true,false).is_empty(),"No mesh "+id)
+            check(item is MeshInstance3D or not item.find_children("*","MeshInstance3D",true,false).is_empty(),"No mesh "+id)
             check(item.find_children("*","StaticBody3D",true,false).size()==1,"Collision "+id)
+    for id in ["ServiceBay1","ServiceBay2","ServiceBay3","TireBay","Parking1","Parking2","Parking3","Parking4","SitePaving","Driveway"]:
+        check(island.find_child(id,true,false)!=null,"Missing territory part "+id)
+    var camera := scene.get_node("MapCamera") as Camera3D
+    check(island.global_basis.z.dot(Vector3(camera.basis.z.x,0,camera.basis.z.z).normalized())>.999,"Service facade orientation")
+    print("ISLAND_CHECK ",failures," failures")
     for id in ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]:
         var car := load("res://world/assets/"+id+".glb") as PackedScene
         check(car!=null,"Missing "+id)
