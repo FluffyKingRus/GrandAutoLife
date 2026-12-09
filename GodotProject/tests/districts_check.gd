@@ -42,6 +42,15 @@ func _initialize() -> void:
         check(market.find_child("Parking1",true,false)==null and market.find_child("Driveway",true,false)==null,"Market is pedestrian only")
         check(market.find_child("PedestrianEntry1",true,false)!=null,"Pedestrian access")
         check(market.find_child("MarketRoofDetails",true,false)!=null,"Permanent market hall and roof equipment")
+        var tents:=market.find_children("MarketTent*","Node3D",true,false)
+        check(tents.size()>=3,"Market stalls added")
+        var left:=false
+        var right:=false
+        for tent in tents:
+            if String(tent.name)=="MarketTents":continue
+            left=left or tent.position.x<0
+            right=right or tent.position.x>0
+        check(left and right,"Market stalls on both sides")
     var factory := districts.get_node_or_null("recycling_plant_lv5")
     if factory:
         check(factory.find_children("StackSmoke","CPUParticles3D",true,false).size()==2,"Two smoke stacks")

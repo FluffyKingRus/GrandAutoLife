@@ -130,6 +130,35 @@ def market(data):
         for x in (-2.0,2.0):
             rod('Bollard',x,5.80,.35,.07,.66,M['dark'],segments=8)
     group('MarketGoods',stock)
+    def tents():
+        for i,(x,z) in enumerate(data['rows']):
+            kind=i%3
+            color=['blue','red','purple'][kind]
+            w,d,h=2.65,2.4,2.23
+            for dx in (-1.20,1.20):
+                for dz in (-1.08,1.08):
+                    b('Tent_pole',x+dx,z+dz,h/2,.085,.085,h,M['metal'])
+            for j in range(6):
+                xx=x-w/2+(j+.5)*w/6
+                roof('Canvas_strip',xx,z,w/6,d,h,.24,M[color if j%2==0 else 'white'])
+            b('Tent_counter',x,z+.72,.88,2.31,.65,.15,M['cardboard'])
+            for dx in (-.96,.96):
+                b('Counter_leg',x+dx,z+.72,.43,.09,.46,.86,M['metal'])
+            if kind==0:
+                for j in range(3):tyre(x-.69+j*.69,z+.72,1.04,.24)
+                b('Battery',x,z-.32,.43,.51,.46,.36,M['dark'])
+            elif kind==1:
+                for j in range(3):
+                    xx=x-.70+j*.70
+                    b('Stereo',xx,z+.72,1.09,.49,.30,.27,M['dark'])
+                    b('Screen',xx,z+.89,1.13,.37,.025,.13,M['glass'])
+            else:
+                for j in range(4):
+                    xx=x-.81+j*.54
+                    b('Display_tray',xx,z+.72,1.00,.44,.38,.07,M['cloth'])
+                    for k in range(3):rod('Jewellery',xx-.12+k*.12,z+.72,1.055,.052,.025,M['gold'],segments=8)
+            marker('MarketTent'+str(i+1),x,z,0)
+    group('MarketTents',tents)
 
 def transform_group(o,scale,shift):
     # join() applies all transforms, so vertices are already in the compound frame.

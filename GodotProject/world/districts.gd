@@ -2,7 +2,7 @@ extends Node3D
 ## Three original district compounds; gameplay markers are data anchors only.
 const SITES := [
     {"id":"car_wash_lv5","origin":Vector3(-34,0,29),"label":"АВТОМОЙКА","pixel":.013,"solids":["WashCanopy","WashEquipment"],"markers":["WashBay1","WashBay2","WashBay3","Vacuum","EquipmentRoom","VehicleAccess1","VehicleAccess2","DryingParking1","DryingParking2"]},
-    {"id":"parts_market_lv5","origin":Vector3(-68,0,16),"label":"РЫНОК","pixel":.014,"solids":["MarketStalls"],"markers":["PartsCounter","GoodsCounter","TraderCounter"]},
+    {"id":"parts_market_lv5","origin":Vector3(-68,0,16),"label":"РЫНОК","pixel":.014,"solids":["MarketStalls","MarketTents"],"markers":["PartsCounter","GoodsCounter","TraderCounter"]},
     {"id":"recycling_plant_lv5","origin":Vector3(20,0,-31),"label":"ВТОРСЫРЬЁ","pixel":.018,"solids":["ProcessingHall","RecyclingEquipment","FactoryFence","LoadingCranes"],"markers":["Dropoff_glass","Dropoff_plastic","Dropoff_metal","Dropoff_paper","TruckUnload","FactoryGate","RailLoad1","RailLoad2"]},
     {"id":"garage_coop_lv5","origin":Vector3(-8,0,14),"label":"ГСК","pixel":.013,"solids":["GarageRows"],"markers":["RaceMeet","TuningBay","QuestMeet","StoryCourt"]}
 ]

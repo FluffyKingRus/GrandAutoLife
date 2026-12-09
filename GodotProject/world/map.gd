@@ -95,7 +95,7 @@ func _apply_camera() -> void:
 func _draw_camera() -> void:
     camera.rotation = Vector3(-PITCH,_display_yaw,0.0)
     if is_instance_valid(_compass):
-        _compass.text = "N %03d°" % (int(round(rad_to_deg(fposmod(_display_yaw,TAU)))) % 360)
+        _compass.text = ""
         _compass.tooltip_text = "Вернуть исходный ракурс"
     camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
 
@@ -193,7 +193,7 @@ func _unhandled_input(event: InputEvent) -> void:
             _zoom(1.15)
     elif event is InputEventMouseMotion and _touches.is_empty():
         if _rotating:
-            _orbit(-event.relative.x*.006)
+            _orbit(event.relative.x*.006)
         elif _dragging:
             if _mouse_tap and event.position.distance_to(_tap_start)>=18.0:
                 _mouse_tap=false
@@ -232,7 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
                 _zoom(_pinch_distance / distance)
             var angle := (b-a).angle()
             if _pinch_distance>1.0 and distance>1.0:
-                _orbit(-wrapf(angle-_pinch_angle,-PI,PI))
+                _orbit(wrapf(angle-_pinch_angle,-PI,PI))
             _pinch_angle=angle
             var center := (a+b)*.5
             _move(center-_pinch_center)

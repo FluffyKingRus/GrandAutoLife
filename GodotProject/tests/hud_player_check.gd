@@ -22,6 +22,13 @@ func _initialize() -> void:
         var control:=h.find_child(id,true,false) as Control
         check(control!=null and visible_rect.encloses(control.get_global_rect()),"HUD fits viewport: "+id)
     check(h.find_child("Joystick",true,false)==null,"No on-screen joystick")
+    var compass:=h.find_child("Compass",true,false) as Button
+    check(compass.text.is_empty(),"Compass icon only")
+    for button in h.find_child("CameraTools",true,false).get_children():
+        check(absf(button.size.x-button.size.y)<1.0,"Square camera control")
+    var q:=h.find_child("QuestCard",true,false) as Button
+    check(q.text.is_empty(),"Compact quest icon")
+    check(h.find_child("PlayerStatus",true,false).size.x<480,"Compact player status")
     for index in range(1,6):
         h.call("_select",index)
         check(bool(h.get("menu_open")) and not bool(p.get("controls_enabled")),"Menu opens and stops movement "+str(index))

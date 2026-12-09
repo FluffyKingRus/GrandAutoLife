@@ -144,7 +144,24 @@ for name,(x,z) in specs:
     if name=='parts_market_lv5':
         # Fixed 12 x 8 m enclosed hall, with clear front pedestrian apron.
         assert loc.buffer(-.10).covers(box(-6.3,-4.3,6.3,6.1)), 'market building footprint'
-        rows=[[0,0]]
+        rows=[]
+        # Preserve a 1.35m pedestrian aisle between the hall and open canvas stalls.
+        occupied=box(-7.65,-5.7,7.65,7.45)
+        for side in (-1,1):
+            candidates=[]
+            for x in range(math.ceil(loc.bounds[0]),math.floor(loc.bounds[2])+1):
+                if x*side<9:continue
+                for z in range(math.ceil(loc.bounds[1]),math.floor(loc.bounds[3])+1):
+                    env=box(x-1.45,z-1.35,x+1.45,z+1.35)
+                    if loc.buffer(-.25).covers(env) and env.distance(occupied)>.15:
+                        candidates.append((abs(z-.5)+.2*abs(x),x,z,env))
+            chosen=[]
+            for _,x,z,env in sorted(candidates,key=lambda v:v[:3]):
+                if any(env.distance(e)<1.05 for e in chosen):continue
+                rows.append([x,z]);chosen.append(env)
+                if len(chosen)==2:break
+            assert chosen,('market tent side',side,loc.bounds)
+        assert len(rows)>=3,('market tent count',rows)
 
     elif name=='garage_coop_lv5':
         for row,zz,xs in [(1,-12,[-12,-8,-4,0,4,8]),(2,-3,[-8,-4,0,4,8,12,16])]:

@@ -21,9 +21,10 @@ const ICONS={
 }
 var world: Node3D
 var player: CharacterBody3D
-var top: VBoxContainer
+var top: HBoxContainer
+var status: PanelContainer
 var nav: HBoxContainer
-var quest: PanelContainer
+var quest: Button
 var camera_tools: VBoxContainer
 var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
@@ -94,6 +95,9 @@ func _theme() -> Theme:
     t.set_color("font_disabled_color","Button",MUTED)
     t.set_stylebox("background","ProgressBar",_box(Color("#151718"),Color("#55564e"),1,7))
     t.set_stylebox("fill","ProgressBar",_box(GOLD,GOLD,0,7))
+    t.set_type_variation("SelectedNav","Button")
+    for state in ["normal","hover","pressed","hover_pressed"]:
+        t.set_stylebox(state,"SelectedNav",_box(Color("#44391e"),GOLD,2,13))
     t.set_constant("separation","HBoxContainer",8)
     t.set_constant("separation","VBoxContainer",8)
     return t
@@ -141,63 +145,72 @@ func _progress(value: float,total: float) -> ProgressBar:
     p.custom_minimum_size=Vector2(0,14)
     p.mouse_filter=Control.MOUSE_FILTER_IGNORE
     return p
+func _square(text: String, action: Callable, id: String="") -> Button:
+    var b:=_button(text,action,id)
+    b.custom_minimum_size=Vector2(64,64)
+    return b
 func _make_top() -> void:
-    top=VBoxContainer.new()
+    top=HBoxContainer.new()
     top.name="TopHUD"
     top.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.add_child(top)
-    var brand:=HBoxContainer.new()
-    brand.alignment=BoxContainer.ALIGNMENT_END
-    brand.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    top.add_child(brand)
-    var rich:=RichTextLabel.new()
-    rich.bbcode_enabled=true
-    rich.text="[b][i]Grand[color=#e8b83d]Auto[/color]Life[/i][/b]"
-    rich.fit_content=true
-    rich.scroll_active=false
-    rich.custom_minimum_size=Vector2(272,44)
-    rich.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    rich.add_theme_font_size_override("bold_italics_font_size",35)
-    brand.add_child(rich)
-    brand.add_child(_button("",func():_toggle_page("Настройки"),"settings"))
-    brand.add_child(_button("",func():_toggle_page("Уведомления"),"bell"))
-    var status:=_panel(top,"PlayerStatus")
-    status.add_theme_stylebox_override("panel",_box(Color(.09,.10,.11,.96),GOLD,2,18))
+    status=_panel(top,"PlayerStatus")
+    status.custom_minimum_size.x=344
+    status.add_theme_stylebox_override("panel",_box(Color(.09,.10,.11,.96),GOLD,2,16))
     var line:=HBoxContainer.new()
     status.add_child(line)
-    var profile:=_button("",func():_toggle_page("Профиль"),"person")
-    profile.custom_minimum_size=Vector2(64,70)
+    var profile:=_square("",func():_toggle_page("Профиль"),"person")
+    profile.tooltip_text="Профиль"
     line.add_child(profile)
     var stats:=VBoxContainer.new()
     stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    stats.custom_minimum_size.x=96
+    stats.add_theme_constant_override("separation",3)
     line.add_child(stats)
-    var name_label:=_label("Ур. "+str(player.get("level"))+" · 18 лет",22)
+    var name_label:=_label("Ур. "+str(player.get("level"))+" · 18 лет",20)
     stats.add_child(name_label)
     var xp_bar:=_progress(float(player.get("xp")),float(player.get("xp_goal")))
     stats.add_child(xp_bar)
-    var xp_label:=_label(str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP",19,MUTED)
-    stats.add_child(xp_label)
-    line.add_child(VSeparator.new())
+    var bottom:=HBoxContainer.new()
+    bottom.add_theme_constant_override("separation",4)
+    stats.add_child(bottom)
+    var xp_label:=_label(str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP",14,MUTED)
+    xp_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    bottom.add_child(xp_label)
     var m:=_button("",func():_toggle_page("Магазин"),"money")
     m.icon=_icon("money",Color("#79b46a"))
-    m.custom_minimum_size=Vector2(54,58)
-    line.add_child(m)
-    balance_label=_label(_money_text(int(player.get("rubles"))),27)
-    line.add_child(balance_label)
-    line.add_child(VSeparator.new())
+    m.custom_minimum_size=Vector2(0,30)
+    m.add_theme_constant_override("icon_max_width",21)
+    m.add_theme_font_size_override("font_size",16)
+    m.expand_icon=false
+    m.tooltip_text="Рубли · магазин"
+    bottom.add_child(m)
     var v:=_button("",func():_toggle_page("Магазин"),"gem")
     v.icon=_icon("gem",GOLD)
-    v.custom_minimum_size=Vector2(54,58)
-    line.add_child(v)
-    premium_label=_label(str(player.get("vossens"))+" В",27,GOLD)
+    v.custom_minimum_size=Vector2(0,30)
+    v.add_theme_constant_override("icon_max_width",21)
+    v.add_theme_font_size_override("font_size",16)
+    v.expand_icon=false
     v.tooltip_text="Воссены · магазин"
-    m.tooltip_text="Рубли · магазин"
-    profile.tooltip_text="Профиль"
-    line.add_child(premium_label)
+    bottom.add_child(v)
+    # Currency text uses Cyrillic fallback instead of the missing ruble glyph.
+    m.text=_money_text(int(player.get("rubles")))
+    v.text=str(player.get("vossens"))
+    for currency in [m,v]:
+        var flat:=_box(Color(0,0,0,0),Color(0,0,0,0),0,0)
+        flat.set_content_margin_all(2)
+        currency.add_theme_stylebox_override("normal",flat)
+        currency.add_theme_stylebox_override("hover",flat)
+        currency.add_theme_stylebox_override("pressed",flat)
+        currency.add_theme_color_override("font_pressed_color",LIGHT)
+    var space:=Control.new()
+    space.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    top.add_child(space)
+    top.add_child(_square("",func():_toggle_page("Настройки"),"settings"))
+    top.add_child(_square("",func():_toggle_page("Уведомления"),"bell"))
     player.connect("stats_changed",func():
-        balance_label.text=_money_text(int(player.get("rubles")))
-        premium_label.text=str(player.get("vossens"))+" В"
+        m.text=_money_text(int(player.get("rubles")))
+        v.text=str(player.get("vossens"))
         name_label.text="Ур. "+str(player.get("level"))+" · "+str(player.get("age"))+" лет"
         xp_label.text=str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP"
         xp_bar.max_value=float(player.get("xp_goal"))
@@ -205,23 +218,19 @@ func _make_top() -> void:
         _layout.call_deferred())
 
 func _money_text(value: int) -> String:
-    if abs(value)>=1000000000:return "%.1f млрд ₽" % (float(value)/1000000000.0)
-    if abs(value)>=1000000:return "%.1f млн ₽" % (float(value)/1000000.0)
+    if abs(value)>=1000000000:return "%.1f млрд руб." % (float(value)/1000000000.0)
+    if abs(value)>=1000000:return "%.1f млн руб." % (float(value)/1000000.0)
     var s:=str(value)
     var result:=""
     for i in range(s.length()):
         if i>0 and (s.length()-i)%3==0 and s[i-1]!="-":result+=" "
         result+=s[i]
-    return result+" ₽"
+    return result+" руб."
 func _make_quest() -> void:
-    quest=_panel(main_group,"QuestCard")
-    var v:=VBoxContainer.new()
-    quest.add_child(v)
-    var title:=_button("Первые детали  ›",func():_select(3),"quest")
-    v.add_child(title)
-    var l:=_label("Начало истории на свалке",24,MUTED)
-    v.add_child(l)
-    v.add_child(_label("Задание ещё не активировано",21,MUTED))
+    quest=_square("",func():_select(3),"quest")
+    quest.name="QuestCard"
+    quest.tooltip_text="Первые детали"
+    main_group.add_child(quest)
 func _make_nav() -> void:
     nav=HBoxContainer.new()
     nav.name="BottomMenu"
@@ -235,7 +244,7 @@ func _make_nav() -> void:
         b.name="Tab"+str(i)
         b.custom_minimum_size=Vector2(90,102)
         b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        b.toggle_mode=true
+        b.toggle_mode=false
         var col:=VBoxContainer.new()
         col.mouse_filter=Control.MOUSE_FILTER_IGNORE
         b.add_child(col)
@@ -262,15 +271,14 @@ func _make_tools() -> void:
     camera_tools.name="CameraTools"
     camera_tools.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.add_child(camera_tools)
-    var compass:=_button("N 035°",Callable(world,"_reset_yaw"),"compass")
-    compass.add_theme_font_size_override("font_size",20)
-    compass.custom_minimum_size=Vector2(124,58)
+    var compass:=_square("",Callable(world,"_reset_yaw"),"compass")
     compass.name="Compass"
+    compass.tooltip_text="Вернуть исходный ракурс"
     camera_tools.add_child(compass)
     world.set("_compass",compass)
-    camera_tools.add_child(_button("+",func():world.call("_zoom",.87)))
-    camera_tools.add_child(_button("−",func():world.call("_zoom",1.15)))
-    camera_tools.add_child(_button("",_locate_player,"person"))
+    camera_tools.add_child(_square("+",func():world.call("_zoom",.87)))
+    camera_tools.add_child(_square("−",func():world.call("_zoom",1.15)))
+    camera_tools.add_child(_square("",_locate_player,"person"))
 func _locate_player() -> void:
     world.set("_focus",Vector2(player.position.x,player.position.z))
     world.set("_distance",38.0)
@@ -307,11 +315,7 @@ func _sync_tabs() -> void:
     active=NAV.find(current_page) if menu_open else 0
     for i in range(tabs.size()):
         var b:=tabs[i]
-        b.set_pressed_no_signal(i==active)
-        if i==active:
-            b.add_theme_stylebox_override("normal",_box(Color("#57451f"),GOLD,2,13))
-        else:
-            b.remove_theme_stylebox_override("normal")
+        b.theme_type_variation="SelectedNav" if i==active else &"Button"
         var col:=b.get_child(0)
         var icon:=col.get_node("Icon") as TextureRect
         var caption:=col.get_node("Caption") as Label
@@ -350,9 +354,9 @@ func _open(page: String) -> void:
                 var description:=_label(entry[1],23,MUTED)
                 description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
                 stack.add_child(description)
-        "Магазин": lines=["0 ₽   •   20 Воссенов","Покупки и пополнение пока недоступны."]
+        "Магазин": lines=["0 руб.   •   20 Воссенов","Покупки и пополнение пока недоступны."]
         "Уведомления": lines=["Новых уведомлений нет."]
-        "Профиль": lines=["Главный герой · 18 лет","Уровень 1 · 0 / 100 XP","0 ₽ · 20 Воссенов","Настройка внешности и имени — в следующем этапе."]
+        "Профиль": lines=["Главный герой · 18 лет","Уровень 1 · 0 / 100 XP","0 руб. · 20 Воссенов","Настройка внешности и имени — в следующем этапе."]
         "Ещё":
             overlay_body.add_child(_button("Профиль",func():_open("Профиль"),"person"))
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
@@ -391,11 +395,11 @@ func _layout() -> void:
     var h:=size.y
     if w<10 or h<10:return
     var margin:=16.0
-    var top_width:=minf(w-2*margin,760.0)
+    var top_width:=w-2*margin
     top.size=Vector2(top_width,0)
-    top.position=Vector2(w-margin-top_width,margin)
-    quest.position=Vector2(margin,top.position.y+top.size.y+14)
-    quest.size=Vector2.ZERO
+    top.position=Vector2(margin,margin)
+    quest.position=Vector2(margin,top.position.y+top.size.y+10)
+    quest.size=Vector2(64,64)
     var nw:=minf(w-2*margin,940.0)
     nav_shell.size=Vector2(nw,nav_shell.get_combined_minimum_size().y)
     nav_shell.position=Vector2((w-nav_shell.size.x)*.5,h-margin-nav_shell.size.y)

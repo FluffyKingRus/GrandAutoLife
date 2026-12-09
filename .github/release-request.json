@@ -1,5 +1,5 @@
 {
-  "build": "014",
-  "reason": "Approved mobile HUD, tap-to-walk, permanent market hall, road-aligned wash and two drying spaces",
-  "source_commit": "ca7d7a29d5979db6e119ed18a33dff4ecc1de8a7"
+  "build": "015",
+  "reason": "Compact character HUD, mirrored camera, bilateral market tents, two-way traffic through both tunnel portals",
+  "source_commit": "e365aa4e136ffa5a08e201a5c42c7e8fda9d83b5"
 }

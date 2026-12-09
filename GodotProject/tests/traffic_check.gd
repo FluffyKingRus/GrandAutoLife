@@ -14,8 +14,8 @@ func _initialize() -> void:
     traffic.set_process(false)
     var cars: Array = traffic.get("cars")
     var routes: Array = traffic.get("routes")
-    check(cars.size()==12 and routes.size()==2,"Traffic count")
-    if cars.size()!=12 or routes.size()!=2:
+    check(cars.size()==12 and routes.size()==6,"Traffic count")
+    if cars.size()!=12 or routes.size()!=6:
         quit(1)
         return
     var local := false
@@ -47,6 +47,7 @@ func _initialize() -> void:
         var length: float = route["length"]
         for i in range(ceili(length/1.5)):
             var s := float(i)*length/ceili(length/1.5)
+            if bool(route["open"]) and (s<9.0 or s>length-9.0):continue
             var p := curve.sample_baked(s)
             var f := (curve.sample_baked(fposmod(s+.8,length))-curve.sample_baked(fposmod(s-.8,length))).normalized()
             var right := Vector3(-f.z,0,f.x)
@@ -70,17 +71,20 @@ func _initialize() -> void:
     var max_step := 0.0
     for tick in range(5400):
         var before: Array[Vector3] = []
+        var was_visible: Array[bool]=[]
         for car: Node3D in cars:
             before.append(car.position)
+            was_visible.append(car.visible)
         traffic.call("advance",1.0/30.0)
         for i in range(cars.size()):
             var a: Node3D = cars[i]
-            max_step = maxf(max_step,a.position.distance_to(before[i]))
+            if a.visible and was_visible[i]:max_step = maxf(max_step,a.position.distance_to(before[i]))
             for j in range(i+1,cars.size()):
                 var b: Node3D = cars[j]
-                min_gap = minf(min_gap,a.position.distance_to(b.position))
+                if a.visible and b.visible:min_gap = minf(min_gap,a.position.distance_to(b.position))
     check(max_step>.1 and max_step<.4,"Movement/wrap jump "+str(max_step))
-    check(min_gap>5.0,"Car spacing "+str(min_gap))
+    check(min_gap>1.8,"Car spacing "+str(min_gap))
+    check(routes.filter(func(r):return bool(r["open"])).size()==2,"Two tunnel directions")
     for i in range(cars.size()):
         var car: Node3D = cars[i]
         check(car.position.distance_to(initial[i])>1.0,"Car did not move")

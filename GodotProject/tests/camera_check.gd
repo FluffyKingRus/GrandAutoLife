@@ -31,7 +31,7 @@ func _initialize() -> void:
     var d := InputEventScreenDrag.new()
     d.index=1;d.position=Vector2(100,200)
     world.call("_unhandled_input",d)
-    check(absf(wrapf(float(world.get("_yaw"))-deg_to_rad(35),-PI,PI))>1.4,"Two-finger rotation")
+    check(wrapf(float(world.get("_yaw"))-deg_to_rad(35),-PI,PI)>1.4,"Two-finger rotation")
     check(absf(float(world.get("_distance"))-distance)<.001,"Rotation independent from zoom")
     print("CAMERA_CHECK ",failures," failures")
     quit(1 if failures else 0)
