@@ -62,15 +62,17 @@ jobs:
           set -euo pipefail
           mkdir -p review
           GODOT="$HOME/.local/bin/godot"
-          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview hud-view hud-menu-view character-view; do
+          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview hud-view hud-menu-view character-view hud-portrait; do
             args="--view-$mode"
+            resolution=1648x928
+            if [ "$mode" = hud-portrait ]; then args="--hud-view"; resolution=720x1280; fi
             if [ "$mode" = overview ]; then args="--assets-preview"; fi
             if [[ "$mode" == hud-view || "$mode" == hud-menu-view || "$mode" == character-view ]]; then args="--$mode"; fi
             if [ "$mode" = rail-tunnel ]; then args="--rail-tunnel-view"; fi
             if [ "$mode" = market-wash ]; then args="--market-wash-view"; fi
             if [ "$mode" = orbit180 ]; then args="--assets-preview --yaw=180"; fi
             if [ "$mode" = orbit270 ]; then args="--assets-preview --yaw=270"; fi
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$PWD/review/$mode.png" --quit-after 3 --scene res://main.tscn -- $args 2>&1 | tee "review-$mode.log"
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --path GodotProject --rendering-method gl_compatibility --resolution "$resolution" --write-movie "$PWD/review/$mode.png" --quit-after 3 --scene res://main.tscn -- $args 2>&1 | tee "review-$mode.log"
             test -s "review/${mode}00000002.png"
             if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "review-$mode.log"; then exit 1; fi
           done

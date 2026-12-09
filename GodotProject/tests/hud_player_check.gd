@@ -17,6 +17,10 @@ func _initialize() -> void:
     check(p.get_node_or_null("CollisionShape3D")!=null,"Capsule collision")
     check(h.get("tabs").size()==6,"Six menu tabs")
     check(h.find_child("Compass",true,false)!=null,"Compass integrated")
+    var visible_rect:=Rect2(Vector2.ZERO,h.size)
+    for id in ["TopHUD","QuestCard","BottomMenu","Joystick","CameraTools"]:
+        var control:=h.find_child(id,true,false) as Control
+        check(control!=null and visible_rect.encloses(control.get_global_rect()),"HUD fits viewport: "+id)
     for index in range(1,6):
         h.call("_select",index)
         check(bool(h.get("menu_open")) and not bool(p.get("controls_enabled")),"Menu opens and stops movement "+str(index))

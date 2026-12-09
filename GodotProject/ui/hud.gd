@@ -314,10 +314,9 @@ func _open(page: String) -> void:
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
             overlay_body.add_child(_button("Настройки",func():_open("Настройки"),"settings"))
         "Настройки":
-            var follow:=CheckButton.new()
-            follow.text="Камера следует за героем при ходьбе"
-            follow.button_pressed=bool(player.get("follow_camera"))
-            follow.toggled.connect(func(on: bool):player.set("follow_camera",on))
+            var follow:=_button("Камера следует за героем: "+("да" if bool(player.get("follow_camera")) else "нет"),func():
+                player.set("follow_camera",not bool(player.get("follow_camera")))
+                _open("Настройки"))
             overlay_body.add_child(follow)
             overlay_body.add_child(_button("Исходный ракурс",func():world.call("_reset_yaw"),"compass"))
             overlay_body.add_child(_button("Найти героя",_locate_player,"person"))

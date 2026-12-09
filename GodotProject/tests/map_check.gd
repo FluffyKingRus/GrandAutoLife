@@ -21,7 +21,13 @@ func _initialize() -> void:
         check(absf(cam.rotation_degrees.y - 35.0) < 0.02, "Yaw conversion changed")
         check(absf(cam.fov - 50.0) < 0.01, "FOV changed")
         check(absf(cam.near - 0.3) < 0.01 and absf(cam.far - 1500.0) < 0.01, "Clip planes changed")
-        check(cam.position.distance_to(cam.basis.z * 280.0) < 0.02, "Initial focus")
+        var player := scene.get_node("Player") as Node3D
+        var start_focus := Vector3(player.position.x,0,player.position.z)
+        check(cam.position.distance_to(start_focus+cam.basis.z*38.0)<.02,"Initial camera frames the hero")
+        # Retain the previous wide-map regression checks at their original distance.
+        scene.set("_focus",Vector2.ZERO)
+        scene.set("_distance",280.0)
+        scene.call("_apply_camera")
         scene.set_process(false)
         scene.call("_zoom", 0.5)
         check(cam.position.distance_to(cam.basis.z * 280.0) < .02,"Zoom input must not snap")
