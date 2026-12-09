@@ -1,5 +1,5 @@
 {
-  "build": "017",
-  "reason": "First car assembly, finite scrap loot, carry and install parts, migration from 016; includes validated 016",
-  "source_commit": "f90643e26701872319b886b2abd5efdf55299620"
+  "build": "017.1",
+  "reason": "Validated mobile onboarding hotfix: keyboard, region wheel, character preview and local reset",
+  "source_commit": "df29eb7a4a79d628fa966ceb22b2166e0d719818"
 }
