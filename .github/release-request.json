@@ -1,5 +1,5 @@
 {
-  "build": "007",
-  "source_commit": "c0ff0e9df0b65e8437fc54081767ad5f6945b049",
-  "reason": "Retry approved release using official Blender mirrors; verify all site footprints"
+  "build": "008",
+  "source_commit": "f4ae8860531f5be218688b242a4c9293d6d9ecf3",
+  "reason": "User-approved verified camera, traffic, crossings, tunnel and tire shop fixes"
 }
