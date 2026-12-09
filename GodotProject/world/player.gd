@@ -1,0 +1,156 @@
+extends CharacterBody3D
+## First playable original stylized character. Metric dimensions, articulated rigid parts.
+## Temporary appearance; no skeletal customization or paid assets.
+const WALK_SPEED := 3.2
+const SPAWN_LOCAL := Vector3(4.0,.22,-2.0)
+var age := 18
+var level := 1
+var xp := 0
+var xp_goal := 100
+var rubles := 0
+var vossens := 20
+var controls_enabled := true
+var follow_camera := true
+var joystick := Vector2.ZERO
+var visual: Node3D
+var legs: Array[Node3D] = []
+var arms: Array[Node3D] = []
+var knees: Array[Node3D] = []
+var phase := 0.0
+var last_safe := Vector3.ZERO
+var spawn := Vector3.ZERO
+var camera: Camera3D
+var world: Node3D
+func _ready() -> void:
+    world=get_parent() as Node3D
+    camera=world.get_node("MapCamera") as Camera3D
+    spawn=(world.get_node("GarageBlockout") as Node3D).to_global(SPAWN_LOCAL)
+    position=spawn
+    last_safe=spawn
+    collision_layer=2
+    collision_mask=1
+    floor_snap_length=.26
+    floor_max_angle=deg_to_rad(46.0)
+    var capsule:=CapsuleShape3D.new()
+    capsule.radius=.27
+    capsule.height=1.76
+    var shape:=CollisionShape3D.new()
+    shape.shape=capsule
+    shape.position.y=.88
+    add_child(shape)
+    _make_model()
+    print("PLAYER_READY age=18 rubles=0 vossens=20")
+func _mat(hex: String) -> StandardMaterial3D:
+    var m:=StandardMaterial3D.new()
+    m.albedo_color=Color.html(hex)
+    m.roughness=.88
+    return m
+func _part(parent: Node3D, id: String, mesh: Mesh, p: Vector3, scale_value: Vector3, m: Material) -> MeshInstance3D:
+    var item:=MeshInstance3D.new()
+    item.name=id
+    item.mesh=mesh
+    item.material_override=m
+    item.position=p
+    item.scale=scale_value
+    parent.add_child(item)
+    return item
+func _ball(parent: Node3D,id: String,p: Vector3,d: Vector3,m: Material) -> MeshInstance3D:
+    var mesh:=SphereMesh.new()
+    mesh.radius=.5
+    mesh.height=1
+    mesh.radial_segments=12
+    mesh.rings=7
+    return _part(parent,id,mesh,p,d,m)
+func _taper(parent: Node3D,id: String,p: Vector3,h: float,r0: float,r1: float,depth: float,m: Material) -> MeshInstance3D:
+    var mesh:=CylinderMesh.new()
+    mesh.top_radius=r1
+    mesh.bottom_radius=r0
+    mesh.height=h
+    mesh.radial_segments=10
+    mesh.rings=1
+    return _part(parent,id,mesh,p,Vector3(1,1,depth),m)
+func _joint(parent: Node3D,id: String,p: Vector3) -> Node3D:
+    var n:=Node3D.new()
+    n.name=id
+    parent.add_child(n)
+    n.position=p
+    return n
+func _make_model() -> void:
+    visual=_joint(self,"HeroModel",Vector3.ZERO)
+    var denim:=_mat("#43586b")
+    var hoodie:=_mat("#657158")
+    var dark:=_mat("#333b32")
+    var skin:=_mat("#cfa080")
+    var hair:=_mat("#49382c")
+    var shoes:=_mat("#303437")
+    var sole:=_mat("#9b9686")
+    var eye:=_mat("#302820")
+    _ball(visual,"Hips",Vector3(0,.88,0),Vector3(.34,.21,.23),denim)
+    _taper(visual,"Hoodie",Vector3(0,1.14,0),.48,.166,.225,.66,hoodie)
+    _ball(visual,"Shoulders",Vector3(0,1.34,0),Vector3(.45,.19,.28),hoodie)
+    _ball(visual,"Hood",Vector3(0,1.38,.11),Vector3(.27,.20,.22),dark)
+    _ball(visual,"Pocket",Vector3(0,1.02,-.115),Vector3(.22,.14,.045),dark)
+    _taper(visual,"Neck",Vector3(0,1.46,0),.15,.077,.076,.95,skin)
+    _ball(visual,"Face",Vector3(0,1.64,-.006),Vector3(.25,.30,.24),skin)
+    _ball(visual,"Hair",Vector3(0,1.73,.018),Vector3(.257,.14,.244),hair)
+    _ball(visual,"Nose",Vector3(0,1.63,-.123),Vector3(.052,.055,.048),skin)
+    for side in [-1,1]:
+        var suffix: String="L" if side<0 else "R"
+        _ball(visual,"Ear"+suffix,Vector3(side*.123,1.63,0),Vector3(.045,.075,.05),skin)
+        _ball(visual,"Eye"+suffix,Vector3(side*.048,1.665,-.116),Vector3(.028,.022,.012),eye)
+        var hip:=_joint(visual,"Hip"+suffix,Vector3(side*.103,.87,0))
+        var knee:=_joint(hip,"Knee"+suffix,Vector3(0,-.39,0))
+        legs.append(hip)
+        knees.append(knee)
+        _taper(hip,"Thigh",Vector3(0,-.19,0),.40,.075,.102,.94,denim)
+        _taper(knee,"Shin",Vector3(0,-.18,0),.36,.063,.078,.90,denim)
+        _ball(knee,"Shoe",Vector3(0,-.37,-.061),Vector3(.153,.14,.285),shoes)
+        _ball(knee,"Sole",Vector3(0,-.424,-.061),Vector3(.16,.047,.29),sole)
+        var shoulder:=_joint(visual,"Arm"+suffix,Vector3(side*.218,1.34,0))
+        shoulder.rotation.z=side*.09
+        arms.append(shoulder)
+        _taper(shoulder,"Sleeve",Vector3(0,-.22,0),.43,.059,.085,.95,hoodie)
+        _taper(shoulder,"Cuff",Vector3(0,-.435,0),.08,.056,.06,1.0,dark)
+        _ball(shoulder,"Hand",Vector3(0,-.49,0),Vector3(.109,.14,.096),skin)
+    # Ground locator, kept small and separate from collision.
+    var ring:=TorusMesh.new()
+    ring.inner_radius=.31
+    ring.outer_radius=.35
+    ring.rings=24
+    ring.ring_segments=8
+    var mark:=_mat("#e8b83d")
+    mark.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    _part(self,"PlayerMarker",ring,Vector3(0,.065,0),Vector3.ONE,mark)
+func set_joystick(value: Vector2) -> void:
+    joystick=value.limit_length(1.0)
+func _physics_process(delta: float) -> void:
+    var raw:=joystick if controls_enabled else Vector2.ZERO
+    if controls_enabled and not (get_viewport().gui_get_focus_owner() is LineEdit):
+        var keys:=Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+        if keys.length_squared()>0.0:
+            raw=keys.normalized()
+    var right:=Vector3(camera.basis.x.x,0,camera.basis.x.z).normalized()
+    var back:=Vector3(camera.basis.z.x,0,camera.basis.z.z).normalized()
+    var dir: Vector3=right*raw.x+back*raw.y
+    velocity.x=dir.x*WALK_SPEED
+    velocity.z=dir.z*WALK_SPEED
+    velocity.y=-.3 if is_on_floor() else maxf(velocity.y-18.0*delta,-20.0)
+    move_and_slide()
+    if is_on_floor():
+        last_safe=global_position
+    if global_position.y<-.9 or absf(global_position.x)>110 or absf(global_position.z)>90:
+        global_position=last_safe if last_safe.y>=-.2 else spawn
+        velocity=Vector3.ZERO
+    var speed:=Vector2(get_real_velocity().x,get_real_velocity().z).length()
+    if dir.length_squared()>.01:
+        visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),1.0-exp(-14.0*delta))
+        if follow_camera:
+            world.set("_focus",Vector2(position.x,position.z))
+    phase+=delta*speed*3.1
+    var amplitude:=clampf(speed/WALK_SPEED,0,1)*.52
+    for i in range(2):
+        var wave:=sin(phase+i*PI)
+        legs[i].rotation.x=lerpf(legs[i].rotation.x,wave*amplitude,1-exp(-16*delta))
+        knees[i].rotation.x=lerpf(knees[i].rotation.x,maxf(0,-wave)*amplitude*.85,1-exp(-16*delta))
+        arms[i].rotation.x=lerpf(arms[i].rotation.x,-wave*amplitude*.7,1-exp(-16*delta))
+    visual.position.y=.018*absf(sin(phase))*clampf(speed/WALK_SPEED,0,1)

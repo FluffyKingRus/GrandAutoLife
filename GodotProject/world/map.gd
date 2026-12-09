@@ -58,7 +58,10 @@ func _ready() -> void:
     for arg in args:
         if arg.begins_with("--yaw="):
             _yaw = deg_to_rad(float(arg.trim_prefix("--yaw=")))
-    _make_compass()
+    if args.is_empty() or "--hud-view" in args or "--hud-menu-view" in args:
+        var hero := get_node("Player") as Node3D
+        _focus = Vector2(hero.position.x,hero.position.z)
+        _distance = 38.0
     _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
@@ -123,22 +126,6 @@ func _reset_yaw() -> void:
     _dragging = false
     _rotating = false
 
-func _make_compass() -> void:
-    var hud := CanvasLayer.new()
-    hud.name = "CameraHUD"
-    add_child(hud)
-    _compass = Button.new()
-    _compass.name = "Compass"
-    _compass.focus_mode = Control.FOCUS_NONE
-    _compass.add_theme_font_size_override("font_size",32)
-    _compass.pressed.connect(_reset_yaw)
-    hud.add_child(_compass)
-    _compass.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-    _compass.offset_left = -192
-    _compass.offset_right = -20
-    _compass.offset_top = 20
-    _compass.offset_bottom = 104
-
 func _sync_pinch() -> void:
     _pinch_distance = 0.0
     if _touches.size()==2:
@@ -161,6 +148,8 @@ func _input(event: InputEvent) -> void:
             _dragging=false
 
 func _unhandled_input(event: InputEvent) -> void:
+    if bool($GameUI/HUD.get("menu_open")):
+        return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_Q:
             _orbit(deg_to_rad(-30.0))
