@@ -223,7 +223,20 @@ def recycler(data):
             for j in range(2):b('Finished_bale',-12+i*2.7,-6.8+j*.9,.47,1.23,.81,.82,M[['metal','green','cardboard','blue'][i%4]],.035)
     group('LoadingCranes',cranes)
     def perimeter():
-        for a,c in data['fence']:fence_segment(*a,*c)
+        # A single opaque corrugated-metal placeholder panel per perimeter segment;
+        # deduplicate posts at shared vertices and avoid dozens of bevelled rail pieces.
+        posts=set()
+        for a,c in data['fence']:
+            dx,dz=c[0]-a[0],c[1]-a[1]
+            length=math.hypot(dx,dz)
+            n=max(1,math.ceil(length/2.5))
+            for i in range(n+1):
+                t=i/n;x=a[0]+dx*t;z=a[1]+dz*t
+                key=(round(x,3),round(z,3))
+                if key not in posts:
+                    posts.add(key);b('Factory_fence_post',x,z,.88,.12,.12,1.72,M['dark'])
+            o=b('Factory_fence_panel',(a[0]+c[0])/2,(a[1]+c[1])/2,.85,length,.075,1.55,M['metal'])
+            o.rotation_euler.z=-math.atan2(dz,dx)
         ex,ez=data['entry']
         for xx in [ex-3.0,ex+3.0]:b('Gate_pier',xx,ez-.55,1.35,.38,.38,2.65,M['brick'])
         # Open gate leaves, truck clearance unrestricted.

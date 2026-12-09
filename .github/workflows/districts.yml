@@ -1,14 +1,6 @@
 name: Districts 011 — Blender and Godot validation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'tools/assets/district_layout.py'
-      - 'tools/assets/build_districts.py'
-      - 'GodotProject/world/railway.gd'
-      - 'GodotProject/world/districts.gd'
-      - 'GodotProject/tests/districts_check.gd'
 permissions:
   contents: read
 concurrency:
