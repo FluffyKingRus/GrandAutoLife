@@ -16,7 +16,7 @@ const ICONS={
  "settings":"<path d='M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'/><circle cx='12' cy='12' r='7'/><circle cx='12' cy='12' r='2.5'/>",
  "person":"<circle cx='12' cy='7' r='4'/><path d='M4 21v-3a8 8 0 0116 0v3z'/>",
  "money":"<path d='M3 8l13-4 5 4-13 5zM3 8v7l5 4 13-5V8M8 13v6M12 6l5 5'/>",
- "gem":"<path d='M3 8l4-5h10l4 5-9 13zM3 8h18M7 3l5 18 5-18'/>",
+ "vossen":"<circle cx='12' cy='12' r='10.2' fill='#252728' stroke='#888b90' stroke-width='2.1'/><circle cx='12' cy='12' r='7.3' fill='#333537' stroke-width='1.3'/><circle cx='12' cy='12' r='2.1' fill='#e8b83d'/><path d='M12 9.8L10.8 5.2M14.1 11.3l4.8-1.6M13.3 13.8l2.8 4.1M10.7 13.8l-3 4.1M9.9 11.3L5.2 9.7' stroke-width='2.1'/>",
  "compass":"<circle cx='12' cy='12' r='10'/><path d='M15 6l-2 8-7 4 4-8z'/>"
 }
 var world: Node3D
@@ -41,9 +41,13 @@ var close_button: Button
 var current_page: String=""
 var balance_label: Label
 var premium_label: Label
+var story: Node
+var profile_outfit:=0
+var profile_hair:=0
 func _ready() -> void:
     world=get_parent().get_parent() as Node3D
     player=world.get_node("Player") as CharacterBody3D
+    story=world.get_node("Story")
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     theme=_theme()
@@ -64,6 +68,8 @@ func _ready() -> void:
         visible=false
     if "--hud-menu-view" in args:
         _select(3)
+    if OS.has_feature("web") and str(story.get("profile").get("name","")).is_empty():
+        _open.call_deferred("Создание персонажа")
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
     var s:=StyleBoxFlat.new()
@@ -184,8 +190,8 @@ func _make_top() -> void:
     m.expand_icon=false
     m.tooltip_text="Рубли · магазин"
     bottom.add_child(m)
-    var v:=_button("",func():_toggle_page("Магазин"),"gem")
-    v.icon=_icon("gem",GOLD)
+    var v:=_button("",func():_toggle_page("Магазин"),"vossen")
+    v.icon=_icon("vossen",GOLD)
     v.custom_minimum_size=Vector2(0,30)
     v.add_theme_constant_override("icon_max_width",21)
     v.add_theme_font_size_override("font_size",16)
@@ -341,10 +347,33 @@ func _open(page: String) -> void:
     row.add_child(close_button)
     var lines: Array[String]=[]
     match page:
-        "Инвентарь": lines=["Инвентарь пуст.","Здесь будут найденные запчасти, ресурсы и вещи."]
+        "Инвентарь":
+            var items: Array=story.get("items")
+            if items.is_empty():lines=["Инвентарь пуст.","Найди запчасти на свалке."]
+            else:
+                for item: Dictionary in items:
+                    var card:=_panel(overlay_body,"Item")
+                    var info:=_label(str(item["name"])+" · "+str(item["condition"])+"%",26)
+                    info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                    card.add_child(info)
+        "Разговор":
+            var script: Script=story.get_script()
+            var dialogue: Array=script.get_script_constant_map()["DIALOGUE"]
+            var index:=int(story.get("dialogue_index"))
+            if index>=0 and index<dialogue.size():
+                var line: Dictionary=dialogue[index]
+                overlay_body.add_child(_label(str(line["speaker"]),28,GOLD))
+                var speech:=_label(str(line["text"]),26)
+                speech.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                overlay_body.add_child(speech)
+                overlay_body.add_child(_button("Далее  ›" if index<dialogue.size()-1 else "Начать обучение",func():story.call("advance_dialogue"),"",true))
+        "Свалка":
+            lines=[str(story.get("message")),str(story.call("quest_text"))]
+        "Создание персонажа","Настройка персонажа":
+            _profile_form()
         "Авто": lines=["У тебя пока нет автомобиля.","Первую машину предстоит собрать на свалке."]
         "Задания":
-            for entry in [["Глава 01 · Заколдобино","Начало истории на свалке"],["Первые детали","Задание ещё не активировано"],["Сюжетные задания","Пока не активированы"]]:
+            for entry in [["Глава 01 · Заколдобино","Начало истории на свалке"],["Первые детали",str(story.call("quest_text"))],["Сюжетные задания","Пока не активированы"]]:
                 var card:=_panel(overlay_body,"QuestEntry")
                 var stack:=VBoxContainer.new()
                 card.add_child(stack)
@@ -356,7 +385,10 @@ func _open(page: String) -> void:
                 stack.add_child(description)
         "Магазин": lines=["0 руб.   •   20 Воссенов","Покупки и пополнение пока недоступны."]
         "Уведомления": lines=["Новых уведомлений нет."]
-        "Профиль": lines=["Главный герой · 18 лет","Уровень 1 · 0 / 100 XP","0 руб. · 20 Воссенов","Настройка внешности и имени — в следующем этапе."]
+        "Профиль":
+            var profile_data: Dictionary=story.get("profile")
+            lines=[str(profile_data.get("name",""))+" · "+str(player.get("age"))+" лет","Регион: "+str(profile_data.get("region","")),"Уровень "+str(player.get("level"))+" · "+str(player.get("xp"))+" XP",_money_text(int(player.get("rubles")))+" · "+str(player.get("vossens"))+" Воссенов",str(story.get("save_status"))]
+            overlay_body.add_child(_button("Настроить персонажа",func():_open("Настройка персонажа"),"person"))
         "Ещё":
             overlay_body.add_child(_button("Профиль",func():_open("Профиль"),"person"))
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
@@ -380,7 +412,45 @@ func _open(page: String) -> void:
     _layout()
     _layout.call_deferred()
     close_button.grab_focus()
+func _profile_form() -> void:
+    var data: Dictionary=story.get("profile")
+    profile_outfit=int(data.get("outfit",0))
+    profile_hair=int(data.get("hair",0))
+    var name_input:=LineEdit.new()
+    name_input.placeholder_text="Имя персонажа"
+    name_input.text=str(data.get("name",""))
+    name_input.max_length=32
+    name_input.custom_minimum_size.y=58
+    overlay_body.add_child(name_input)
+    var region:=LineEdit.new()
+    region.placeholder_text="Код региона (например, 124)"
+    region.text=str(data.get("region",""))
+    region.max_length=3
+    region.custom_minimum_size.y=58
+    overlay_body.add_child(region)
+    var clothing:=_button("Одежда "+str(profile_outfit+1),func():pass)
+    clothing.pressed.connect(func():
+        profile_outfit=(profile_outfit+1)%4
+        clothing.text="Одежда "+str(profile_outfit+1)
+        player.call("apply_appearance",profile_outfit,profile_hair))
+    overlay_body.add_child(clothing)
+    var hair:=_button("Цвет волос "+str(profile_hair+1),func():pass)
+    hair.pressed.connect(func():
+        profile_hair=(profile_hair+1)%4
+        hair.text="Цвет волос "+str(profile_hair+1)
+        player.call("apply_appearance",profile_outfit,profile_hair))
+    overlay_body.add_child(hair)
+    var error:=_label("",21,Color("#ef917b"))
+    error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    overlay_body.add_child(error)
+    overlay_body.add_child(_button("Сохранить",func():
+        if bool(story.call("set_profile",name_input.text,region.text,profile_outfit,profile_hair)):
+            _close()
+        else:error.text="Имя: 2–32 символа. Код региона: 2–3 цифры.","",true))
 func _close() -> void:
+    if current_page in ["Создание персонажа","Настройка персонажа"]:
+        var data: Dictionary=story.get("profile")
+        player.call("apply_appearance",int(data.get("outfit",0)),int(data.get("hair",0)))
     menu_open=false
     current_page=""
     modal_shade.hide()

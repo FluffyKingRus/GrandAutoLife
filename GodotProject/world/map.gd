@@ -144,8 +144,18 @@ func _go_to_screen(point: Vector2) -> void:
     if bool($GameUI/HUD.get("menu_open")):return
     var origin:=camera.project_ray_origin(point)
     var direction:=camera.project_ray_normal(point)
+    var story:=get_node_or_null("Story")
+    var interaction:=PhysicsRayQueryParameters3D.create(origin,origin+direction*1000.0,4)
+    interaction.collide_with_areas=true
+    interaction.collide_with_bodies=false
+    var selected:=get_world_3d().direct_space_state.intersect_ray(interaction)
     var query:=PhysicsRayQueryParameters3D.create(origin,origin+direction*1000.0,1)
     var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+    if story and not selected.is_empty():
+        var collider:=selected.get("collider") as Area3D
+        if collider and (hit.is_empty() or origin.distance_to(selected.position)<=origin.distance_to(hit.position)+.35):
+            if bool(story.call("request",str(collider.get_meta("interaction_id","")))):return
+    if story:story.call("cancel")
     if not hit.is_empty() and absf(float(hit.position.y))<.55 and hit.normal.y>.65:
         $Player.call("set_destination",hit.position)
 

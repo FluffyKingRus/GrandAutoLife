@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://world/map.gd" id="1"]
 [ext_resource type="PackedScene" path="res://world/map.glb" id="2"]
@@ -15,6 +15,7 @@
 
 [ext_resource type="Script" path="res://world/player.gd" id="9"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="10"]
+[ext_resource type="Script" path="res://game/story.gd" id="11"]
 
 [sub_resource type="Environment" id="Environment_map"]
 background_mode = 1
@@ -65,6 +66,9 @@ script = ExtResource("8")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 script = ExtResource("9")
+
+[node name="Story" type="Node3D" parent="."]
+script = ExtResource("11")
 
 [node name="GameUI" type="CanvasLayer" parent="."]
 layer = 10

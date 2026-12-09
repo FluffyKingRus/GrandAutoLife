@@ -1,0 +1,34 @@
+name: Build 016 — gameplay validation
+on:
+  push:
+    branches: [gameplay-016]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: bash tools/godot/install.sh
+      - name: Import and test
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          for test in map garage traffic original_assets environment districts camera hud_player story; do
+            timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
+          done
+          grep -F 'STORY_CHECK 0 failures' story.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' *.log; then exit 1; fi
+      - name: Capture actual game
+        run: |
+          mkdir -p review
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 720x1280 --write-movie "$PWD/review/yard.png" --quit-after 3 --scene res://main.tscn -- --hud-view
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gameplay-016-review
+          path: review/

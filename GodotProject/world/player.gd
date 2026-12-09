@@ -6,6 +6,7 @@ const SPAWN_LOCAL := Vector3(4.0,.22,-2.0)
 signal stats_changed
 var destination:=Vector3.ZERO
 var has_destination:=false
+var waypoints: Array[Vector3]=[]
 var age := 18:
     set(value):
         age=value
@@ -145,12 +146,26 @@ func _make_model() -> void:
     _part(self,"PlayerMarker",ring,Vector3(0,.065,0),Vector3.ONE,mark)
 func set_joystick(value: Vector2) -> void:
     joystick=value.limit_length(1.0)
+func apply_appearance(outfit: int,hair: int) -> void:
+    var clothes:=_mat(["#657158","#475b83","#985746","#45474d"][posmod(outfit,4)])
+    var hair_mat:=_mat(["#49382c","#242424","#ad835a","#8a4c34"][posmod(hair,4)])
+    for node in visual.find_children("*","MeshInstance3D",true,false):
+        var mesh:=node as MeshInstance3D
+        if String(mesh.name) in ["Hoodie","Shoulders","Sleeve"]:mesh.material_override=clothes
+        elif String(mesh.name)=="Hair":mesh.material_override=hair_mat
+func set_waypoints(path: Array[Vector3]) -> void:
+    if not controls_enabled or path.is_empty():return
+    waypoints=path.duplicate()
+    destination=waypoints.pop_front()
+    has_destination=true
 func set_destination(point: Vector3) -> void:
     if controls_enabled:
+        waypoints.clear()
         destination=point
         has_destination=true
 func cancel_destination() -> void:
     has_destination=false
+    waypoints.clear()
     joystick=Vector2.ZERO
 func _physics_process(delta: float) -> void:
     var raw:=joystick if controls_enabled else Vector2.ZERO
@@ -163,11 +178,15 @@ func _physics_process(delta: float) -> void:
     var dir: Vector3=right*raw.x+back*raw.y
     if raw.length_squared()>.01:
         has_destination=false
+        waypoints.clear()
+        var story:=world.get_node_or_null("Story")
+        if story:story.call("cancel")
     elif controls_enabled and has_destination:
         var offset:=destination-global_position
         offset.y=0
         if offset.length()<.22:
-            cancel_destination()
+            if not waypoints.is_empty():destination=waypoints.pop_front()
+            else:cancel_destination()
         else:
             dir=offset.normalized()
     velocity.x=dir.x*WALK_SPEED
