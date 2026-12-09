@@ -12,10 +12,15 @@ func _initialize() -> void:
     var state: Dictionary={"version":Store.VERSION,"profile":{"name":"CI","region":"124","outfit":1,"hair":2},"items":[{"uid":"1","id":"wheel","condition":42}],"searched":["Pile1"],"stage":2,"installed":[{"uid":"2","id":"engine","condition":55}],"carried":{},"remaining":{"Pile2":["metal"]},"next_item_id":3,"stats":{"rubles":375,"vossens":20,"xp":15}}
     check(Store.write(PATH,state)==OK,"Save writes")
     var read:=Store.read(PATH)
-    check(read.get("profile",{})==state["profile"],"Profile survives")
-    check(read.get("items",[])==state["items"],"Inventory survives")
-    check(read.get("installed",[])==state["installed"],"Assembly survives")
-    check(read.get("stats",{})==state["stats"],"Money and XP survive")
+    # Godot JSON decodes numbers as floats. Compare normalized JSON values,
+    # including every key and array element, not pre-serialization Variant types.
+    var expected: Dictionary=JSON.parse_string(JSON.stringify(state))
+    for key in ["profile","items","installed","stats","searched","stage","carried","remaining","next_item_id","version"]:
+        check(read.has(key) and JSON.stringify(read.get(key))==JSON.stringify(expected.get(key)),"Round trip: "+key)
+    # Negative control: normalization must not hide a changed amount.
+    var altered: Dictionary=expected.duplicate(true)
+    altered["stats"]["rubles"]=376
+    check(JSON.stringify(read.get("stats"))!=JSON.stringify(altered["stats"]),"Comparison detects changed balance")
     check(Store.write(PATH,state)==OK,"Second write")
     var changed:=state.duplicate(true)
     changed["stats"]["rubles"]=500
