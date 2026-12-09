@@ -88,9 +88,13 @@ marker("TireSign",cx,5.71,2.91)
 from mathutils import Matrix
 pivot=Vector(v(9.6,3.5,0))
 turn=Matrix.Translation(pivot) @ Matrix.Rotation(-pi/2,4,'Z') @ Matrix.Translation(-pivot)
-for name in ("TireShop","TireBay","TireSign"):
+bpy.context.view_layer.update()
+tire.matrix_world=turn @ tire.matrix_world
+# Set anchor coordinates explicitly rather than relying on a newly-created empty's cached matrix.
+for name,x,z,h in (("TireBay",bay,5.74,0),("TireSign",cx,5.71,2.91)):
     o=bpy.data.objects[name]
-    o.matrix_world=turn @ o.matrix_world
+    o.location=v(9.6-(z-3.5),3.5+(x-9.6),h)
+    o.rotation_euler.z=-pi/2
 bpy.context.view_layer.update()
 active(tire)
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)

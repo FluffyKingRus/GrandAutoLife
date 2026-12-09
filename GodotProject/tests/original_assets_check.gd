@@ -29,7 +29,7 @@ func _initialize() -> void:
     var tire_bay := island.find_child("TireBay",true,false) as Node3D
     if tire_bay:
         var local_bay := island.to_local(tire_bay.global_position)
-        check(local_bay.x<7.6 and local_bay.z>3.5,"Tire entrance faces the shared yard")
+        check(local_bay.distance_to(Vector3(7.36,0,4.12))<.04,"Tire entrance faces the shared yard: "+str(local_bay))
         check(tire_bay.global_basis.z.dot(-island.global_basis.x)>.999,"Tire sign and entrance rotated")
     print("ISLAND_CHECK ",failures," failures")
     for id in ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]:
