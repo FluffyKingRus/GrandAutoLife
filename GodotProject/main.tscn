@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://world/map.gd" id="1"]
 [ext_resource type="PackedScene" path="res://world/map.glb" id="2"]
@@ -8,6 +8,8 @@
 
 [ext_resource type="Script" path="res://world/reference_layer.gd" id="5"]
 [ext_resource type="Script" path="res://world/traffic/traffic.gd" id="6"]
+
+[ext_resource type="Script" path="res://world/districts.gd" id="7"]
 
 [sub_resource type="Environment" id="Environment_map"]
 background_mode = 1
@@ -49,3 +51,6 @@ script = ExtResource("5")
 
 [node name="Traffic" type="Node3D" parent="."]
 script = ExtResource("6")
+
+[node name="Districts" type="Node3D" parent="."]
+script = ExtResource("7")

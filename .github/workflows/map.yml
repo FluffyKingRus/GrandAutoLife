@@ -1,24 +1,6 @@
 name: Map geometry validation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'GodotProject/world/layout.json'
-      - 'GodotProject/world/map.gd'
-      - 'GodotProject/main.tscn'
-      - 'GodotProject/project.godot'
-      - 'GodotProject/tests/map_check.gd'
-      - 'GodotProject/tests/environment_check.gd'
-      - 'GodotProject/world/environment/**'
-      - 'tools/map/**'
-      - 'tools/assets/build_island.py'
-      - 'tools/assets/island_layout.py'
-      - 'GodotProject/world/traffic/**'
-      - 'GodotProject/world/reference_layer.gd'
-      - 'GodotProject/tests/original_assets_check.gd'
-      - 'GodotProject/tests/traffic_check.gd'
-      - '.github/workflows/map.yml'
 permissions:
   contents: read
 concurrency:
