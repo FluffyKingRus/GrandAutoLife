@@ -1,5 +1,5 @@
 {
-  "build": "017.1",
-  "reason": "Validated mobile onboarding hotfix: keyboard, region wheel, character preview and local reset",
-  "source_commit": "df29eb7a4a79d628fa966ceb22b2166e0d719818"
+  "build": "018",
+  "reason": "Unified UI sheets, character editor and world pathfinding; release gated by regression tests and physical gate/curb traversal",
+  "source_commit": "c4d67e78021dc43af18704341956a952c7b6fce2"
 }

@@ -17,11 +17,27 @@ func _initialize() -> void:
     var goal:=yard.to_global(Vector3(-5,0,-3))
     var path: Array[Vector3]=router.call("route",start,goal)
     check(path.size()>1,"Fence requires a detour")
+    # Smoothed waypoints need not fall inside the gate: test the actual segment
+    # crossing the front fence (local z=0), rather than individual waypoint x.
     var through_gate:=false
+    var prev:=yard.to_local(start)
     for p in path:
         var local:=yard.to_local(p)
-        if local.x>2.7 and local.x<8.3:through_gate=true
-    check(through_gate,"Path uses gate")
+        if prev.z>=0.0 and local.z<0.0:
+            var x:=lerpf(prev.x,local.x,prev.z/(prev.z-local.z))
+            print("FENCE_CROSSING x=",x)
+            if x>3.0 and x<8.0:through_gate=true
+        prev=local
+    check(through_gate,"Path crosses front fence through gate")
+    # Verify the path with the physical character, not only the grid graph.
+    hero.global_position=start+Vector3(0,.06,0)
+    hero.velocity=Vector3.ZERO
+    await physics_frame
+    hero.call("set_destination",goal)
+    for frame in range(900):
+        await physics_frame
+        if not bool(hero.get("has_destination")):break
+    check(Vector2(hero.position.x-goal.x,hero.position.z-goal.z).length()<.45,"Hero reaches target behind fence")
     # Verify a real road/sidewalk pair along the main straight eastern segment.
     var found:=false
     for z in range(-13,4):
