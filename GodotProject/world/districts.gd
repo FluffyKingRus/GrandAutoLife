@@ -3,7 +3,7 @@ extends Node3D
 const SITES := [
     {"id":"parts_market_lv5","origin":Vector3(-68,0,16),"label":"РЫНОК","pixel":.014,"solids":["MarketStalls"],"markers":["PartsCounter","GoodsCounter","TraderCounter"]},
     {"id":"recycling_plant_lv5","origin":Vector3(10,0,-25),"label":"ВТОРСЫРЬЁ","pixel":.018,"solids":["ProcessingHall","RecyclingEquipment"],"markers":["Dropoff_glass","Dropoff_plastic","Dropoff_metal","Dropoff_paper","TruckUnload"]},
-    {"id":"garage_coop_lv5","origin":Vector3(-1,0,15),"label":"ГСК","pixel":.013,"solids":["GarageRows"],"markers":["RaceMeet","TuningBay","QuestMeet"]}
+    {"id":"garage_coop_lv5","origin":Vector3(-8,0,14),"label":"ГСК","pixel":.013,"solids":["GarageRows"],"markers":["RaceMeet","TuningBay","QuestMeet","StoryCourt"]}
 ]
 var loaded_count := 0
 func _ready() -> void:
@@ -41,6 +41,9 @@ func _ready() -> void:
         for key in spec["markers"]:
             if item.find_child(key,true,false)==null:
                 push_error("District marker missing "+str(key))
+        if id=="recycling_plant_lv5":
+            _smoke(item,"Smoke1")
+            _smoke(item,"Smoke2")
         loaded_count += 1
         if "--view-"+id in OS.get_cmdline_user_args():
             _preview.call_deferred(item.position)
@@ -50,3 +53,39 @@ func _preview(pos: Vector3) -> void:
     world.set("_focus",Vector2(pos.x,pos.z))
     world.set("_distance",48.0)
     world.call("_apply_camera")
+
+func _smoke(item: Node3D, key: String) -> void:
+    var anchor := item.find_child(key,true,false) as Node3D
+    if anchor == null:
+        push_error("Missing factory smoke anchor "+key)
+        return
+    var p := CPUParticles3D.new()
+    p.name = "StackSmoke"
+    p.amount = 18
+    p.lifetime = 4.5
+    p.preprocess = 4.5
+    p.local_coords = false
+    p.direction = Vector3(.35,1,0)
+    p.spread = 17.0
+    p.gravity = Vector3(.12,.06,0)
+    p.initial_velocity_min = 1.1
+    p.initial_velocity_max = 1.8
+    p.scale_amount_min = .55
+    p.scale_amount_max = 1.35
+    var scale_curve := Curve.new()
+    scale_curve.add_point(Vector2(0,.35))
+    scale_curve.add_point(Vector2(1,1.8))
+    p.scale_amount_curve = scale_curve
+    var smoke := SphereMesh.new()
+    smoke.radius = .55
+    smoke.height = 1.10
+    smoke.radial_segments = 8
+    smoke.rings = 4
+    var material := StandardMaterial3D.new()
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.albedo_color = Color(.76,.77,.73,.38)
+    smoke.material = material
+    p.mesh = smoke
+    anchor.add_child(p)
+    p.emitting = true

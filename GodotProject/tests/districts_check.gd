@@ -18,18 +18,38 @@ func _initialize() -> void:
         if item==null:
             continue
         check(absf(item.rotation_degrees.y-35.0)<.01,"Facing "+id)
-        for key in ["SitePaving","Driveway","Entry","Sign"]:
+        for key in ["SitePaving","PedestrianAccess" if id=="parts_market_lv5" else "Driveway","Entry","Sign"]:
             check(item.find_child(key,true,false)!=null,"Missing "+id+" "+key)
         for key in spec["markers"]:
             check(item.find_child(key,true,false)!=null,"Missing interaction anchor "+str(key))
         for key in spec["solids"]:
             var m := item.find_child(key,true,false)
             check(m!=null and m.find_children("*","StaticBody3D",true,false).size()==1,"Collision "+str(key))
+    var market := districts.get_node_or_null("parts_market_lv5")
+    if market:
+        check(market.find_child("Parking1",true,false)==null and market.find_child("Driveway",true,false)==null,"Market is pedestrian only")
+        check(market.find_child("PedestrianEntry1",true,false)!=null,"Pedestrian access")
+    var factory := districts.get_node_or_null("recycling_plant_lv5")
+    if factory:
+        check(factory.find_children("StackSmoke","CPUParticles3D",true,false).size()==2,"Two smoke stacks")
     var coop := districts.get_node_or_null("garage_coop_lv5")
     if coop:
         for i in range(1,7):
             check(coop.find_child("Garage_1_"+str(i),true,false)!=null,"Rear garage "+str(i))
-        for i in range(1,5):
+        for i in range(1,7):
             check(coop.find_child("Garage_2_"+str(i),true,false)!=null,"Front garage "+str(i))
+    var rail := scene.get_node("Railway")
+    rail.set_process(false)
+    var cars: Array = rail.get("consist")
+    check(cars.size()==3 and float(rail.get("length"))>90.0,"Freight train and rail")
+    if cars.size()==3:
+        var first: Node3D = cars[0]
+        var before := first.position
+        rail.call("advance",8.0)
+        check(first.position.distance_to(before)>10.0,"Train moves along rail")
+        for i in range(1,3):
+            var a: Node3D = cars[i-1]
+            var b: Node3D = cars[i]
+            check(a.position.distance_to(b.position)>4.4 and a.position.distance_to(b.position)<5.6,"Consist spacing")
     print("DISTRICTS_CHECK ",failures," failures")
     quit(1 if failures else 0)

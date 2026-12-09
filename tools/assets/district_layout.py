@@ -21,39 +21,84 @@ roads=unary_union([LineString(catmull([world(D['nodes'][a]),*[world(p) for p in 
 walk=roads.buffer(D['sidewalk_width_m'],quad_segs=12)
 coast=sorted([world(p) for p in D['coast'] if -20<=p[0]<=1650 and p[1]>=590])
 land=Polygon(coast+[(coast[-1][0],-64),(coast[0][0],-64)])
-specs=[('parts_market_lv5',(-68,16),14,10),('recycling_plant_lv5',(10,-25),24,12),('garage_coop_lv5',(-1,15),28,18)]
+# Actual enclosed island, irregular open cooperative parcel and existing industrial plot.
+specs=[('parts_market_lv5',(-68,16)),('recycling_plant_lv5',(10,-25)),('garage_coop_lv5',(-8,14))]
+market_hole=next(Polygon(r) for r in roads.interiors if Polygon(r).contains(Point(-68,16)))
+market=market_hole.buffer(-1.65,quad_segs=8).simplify(.05,preserve_topology=True)
+raw=Polygon([(-32,-12),(12,-4),(22,7),(23,19),(20,28),(16,33),(10,39),(4,43),(-9,43),(-23,42),(-34,36),(-42,14)])
+free=raw.difference(walk.buffer(.23)).intersection(land.buffer(-2))
+coop=max(free.geoms,key=lambda p:p.area) if free.geom_type=='MultiPolygon' else free
+coop=coop.simplify(.07,preserve_topology=True)
+plant=translate(rotate(box(-12,-6,12,6),-35,origin=(0,0)),xoff=10,yoff=-25)
+sites={'parts_market_lv5':market,'garage_coop_lv5':coop,'recycling_plant_lv5':plant}
 def tris(g):
     if g.geom_type!='Polygon':return [t for p in g.geoms if p.geom_type=='Polygon' for t in tris(p)]
     return [list(t.exterior.coords)[:-1] for t in constrained_delaunay_triangles(g).geoms if t.area>1e-6]
-sites=[];result={}
-for name,(x,z),w,d in specs:
+result={}
+for name,(x,z) in specs:
     def to_world(p):return translate(rotate(p,-35,origin=(0,0)),xoff=x,yoff=z)
     def to_local(p):return rotate(translate(p,xoff=-x,yoff=-z),35,origin=(0,0))
-    rect=box(-w/2,-d/2,w/2,d/2)
-    site=to_world(rect)
-    assert site.distance(walk)>.12,(name,'road clearance',site.distance(walk))
+    site=sites[name]
+    assert site.geom_type=='Polygon' and site.distance(walk)>.07,(name,'road clearance',site.distance(walk))
     assert land.buffer(-1).covers(site),(name,'coast')
-    assert all(not site.intersects(p) for p in sites),(name,'site overlap')
-    sites.append(site)
-    # Choose access from the free front apron for market and recycler; cooperative
-    # access uses the left end of its common central aisle or front apron.
-    candidates=[(0,d/2)]
-    if name=='garage_coop_lv5':candidates=[(-w/2,1.3),(w/2,1.3),(5.0,d/2)]
-    if name=='recycling_plant_lv5':candidates=[(6.7,d/2),(9.5,d/2),(w/2,2.4)]
-    options=[]
-    for local in candidates:
-        start=to_world(Point(local))
-        end=nearest_points(start,roads)[1]
-        line=LineString([start,end])
-        if line.length<.05:continue
-        # The connector stays outside its own territory except at the mouth.
-        if line.intersection(site.buffer(-.15)).length>.12:continue
-        strip=line.buffer(1.7 if name=='parts_market_lv5' else 2.0,cap_style=2).difference(roads.buffer(.035)).difference(site)
-        if strip.area<.15 or not land.covers(strip):continue
-        if any(strip.intersects(p) for p in sites[:-1]):continue
-        options.append((line.length,local,strip))
-    assert options,(name,'no valid access')
-    length,entry,drive=min(options,key=lambda a:a[0])
-    result[name]={'origin':[x,z],'yaw':35,'width':w,'depth':d,'site':tris(rect),'driveway':tris(to_local(drive)),'entry':entry,'road_clearance_m':round(site.distance(walk),3),'driveway_length_m':round(length,3),'area_m2':w*d}
-    print('DISTRICT_LAYOUT_OK',name,'area',w*d,'clearance',round(site.distance(walk),2),'entry',entry)
+    assert all(not site.intersects(p) for key,p in sites.items() if key!=name),(name,'site overlap')
+    loc=to_local(site)
+    # Road-adjacent pedestrian entrances connect to sidewalks, never across asphalt.
+    if name=='parts_market_lv5':
+        assert market.area/market_hole.buffer(-1.5).area>.97
+        # several access points distributed along the outline
+        entries=[];access=[]
+        for anchor in [(-18,-1),(15,5),(0,15)]:
+            p=nearest_points(Point(anchor),loc.boundary)[1]
+            pw=to_world(p);end=nearest_points(pw,walk.boundary)[1]
+            line=LineString([pw,end])
+            strip=line.buffer(1.05,cap_style=2).difference(site).difference(roads.buffer(.08))
+            if strip.area>.01:access.append(strip);entries.append([p.x,p.y])
+        assert entries
+        drive=unary_union(access);entry=entries[0]
+    else:
+        candidates=[(6.7,6),(9.5,6),(12,2.4)] if name=='recycling_plant_lv5' else [(-14,-9),(-10,1),(-12,10),(-23,16)]
+        opts=[]
+        for target in candidates:
+            p=nearest_points(Point(target),loc.boundary)[1]
+            start=to_world(p);end=nearest_points(start,roads)[1]
+            line=LineString([start,end])
+            if line.intersection(site.buffer(-.15)).length>.12:continue
+            strip=line.buffer(1.9,cap_style=2).difference(roads.buffer(.035)).difference(site)
+            if strip.area<.15 or not land.covers(strip):continue
+            if any(strip.intersects(q) for key,q in sites.items() if key!=name):continue
+            opts.append((line.length,[p.x,p.y],strip))
+        assert opts,(name,'no valid access')
+        _,entry,drive=min(opts,key=lambda a:a[0]);entries=[entry]
+    # Each structure envelope is selected against the real, nonrectangular site.
+    rows=[]
+    if name=='parts_market_lv5':
+        for zz,xs in [(-4.3,[-14,-10,-6,-2,2,6]),(2.5,[-7,-3,1,5,9]),(9.3,[-1,3,7,11])]:
+            for xx in xs:
+                env=box(xx-1.82,zz-1.56,xx+1.82,zz+1.92)
+                if loc.buffer(-.05).covers(env):rows.append([xx,zz])
+        assert len(rows)>=12,len(rows)
+    elif name=='garage_coop_lv5':
+        for row,zz,xs in [(1,-12,[-12,-8,-4,0,4,8]),(2,-3,[-8,-4,0,4,8,12,16])]:
+            for xx in xs:
+                env=box(xx-1.95,zz-2.45,xx+1.95,zz+2.50)
+                if loc.buffer(-.04).covers(env):rows.append([row,xx,zz])
+        assert len(rows)>=12,len(rows)
+        assert loc.contains(Point(-13,15)) and loc.contains(Point(8,19))
+    result[name]={'origin':[x,z],'yaw':35,'width':loc.bounds[2]-loc.bounds[0],'depth':loc.bounds[3]-loc.bounds[1],
+        'outline':list(loc.exterior.coords),'site':tris(loc),'driveway':tris(to_local(drive)),'entry':entry,'entries':entries,'rows':rows,
+        'road_clearance_m':round(site.distance(walk),3),'area_m2':round(site.area,2)}
+    if name=='garage_coop_lv5':
+        result[name]['meeting']=tris(loc.intersection(box(-60,8,60,60)).buffer(-.18))
+    print('DISTRICT_LAYOUT_OK',name,'area',round(site.area,2),'road clearance',round(site.distance(walk),2),'units',len(rows))
+# Rail track entirely on the flat mainland behind plant; separate from road graph.
+rail=LineString(catmull([(8,-42),(25,-42),(39,-46),(49,-52),(62,-60),(100,-62)]))
+assert rail.buffer(1.65).distance(walk)>2.0
+assert all(rail.buffer(1.65).distance(p)>1.0 for p in sites.values())
+assert rail.bounds[0]>0 and rail.bounds[3]<-40 and rail.bounds[1]>-64
+distances=[i*.60 for i in range(math.floor(rail.length/.60)+1)]+[rail.length]
+points=[list(rail.interpolate(d).coords[0]) for d in distances]
+result['railway']={'points':points,'length':rail.length,'ballast':tris(rail.buffer(1.48,cap_style=2))}
+print('RAIL_LAYOUT_OK',round(rail.length,2),'m clearance',round(rail.distance(walk),2))
 Path(sys.argv[2]).write_text(json.dumps(result,indent=2))
+Path(sys.argv[3]).write_text(json.dumps({'points':points,'length':rail.length},separators=(',',':'))+'\n')

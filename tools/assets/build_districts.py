@@ -1,4 +1,4 @@
-"""Original 009 compound meshes, no third-party data or final textures."""
+"""010: full pedestrian market, organic cooperative, industrial plant and railway. Original geometry."""
 from pathlib import Path
 import sys,json,random,math
 root=Path(sys.argv[sys.argv.index("--")+1]).resolve()
@@ -26,9 +26,12 @@ def palette():
     global M
     M={k:mat(k,h,.8 if k not in ['glass','metal','gold'] else .36) for k,h in {'yard':'7e8581','concrete':'b0aba0','wall':'d8cbb1','brick':'ad7660','roof':'526675','rust':'995b43','dark':'343e43','metal':'9ba8a9','white':'e7e2ce','blue':'3e6c8c','red':'b94c3e','green':'678957','glass':'52879d','yellow':'e4bc4b','rubber':'292d32','gold':'d7ae45','cardboard':'ae8c60','purple':'806993','cloth':'d6bc8a'}.items()}
 def base(data):
-    surface("SitePaving",data['site'],.035,M['yard'])
-    surface("Driveway",data['driveway'],.145,M['concrete'])
+    pedestrian=len(data['entries'])>1
+    surface("SitePaving",data['site'],.038,M['concrete'] if pedestrian else M['yard'])
+    surface("PedestrianAccess" if pedestrian else "Driveway",data['driveway'],.137 if pedestrian else .145,M['concrete'])
     marker("Entry",*data['entry'],0)
+    if pedestrian:
+        for i,p in enumerate(data['entries'],1):marker("PedestrianEntry"+str(i),*p,0)
 def parking(x,z,count,spacing=2.45):
     for i in range(count+1):b('Parking_line',x+i*spacing,z,.047,.075,4.35,.018,M['white'])
     b('Parking_end',x+count*spacing/2,z-2.15,.048,count*spacing,.07,.017,M['white'])
@@ -70,55 +73,80 @@ def kiosk(x,z,w,d,color,opened=True):
     roof('Gable',x,z,w+.14,d+.20,h,.30,M[color])
     b('Awning',x,fr+.29,2.18,w+.08,.62,.11,M[color],.018)
 def market(data):
+    rows=data['rows']
     def shell():
-        for x,c in [(-4.55,'blue'),(0,'red'),(4.55,'green')]:kiosk(x,-3.15,4.10,3.0,c)
+        for i,(x,z) in enumerate(rows):
+            kiosk(x,z,3.45,2.9,['blue','red','green','rust','metal','purple'][i%6])
     group('MarketStalls',shell)
-    marker('Sign',0,-1.62,2.30);marker('PartsCounter',-4.55,-1.30,0);marker('GoodsCounter',0,-1.30,0);marker('TraderCounter',4.55,-1.30,0)
+    x,z=rows[1];marker('Sign',x,z+1.49,2.30)
+    for i,(key,xz) in enumerate(zip(['PartsCounter','GoodsCounter','TraderCounter'],[rows[0],rows[2],rows[-2]])):
+        x,z=xz;marker(key,x,z+1.83,0)
     def stock():
-        # original spare parts, audio units, household goods, and a jewellery display
-        for i in range(3):tyre(-5.75,-1.94,.27+i*.14,.28)
-        for i in range(2):
-            x=-4.85+i*.75;b('Battery',x,-1.76,1.13,.45,.30,.23,M['dark'],.018)
-            for dx in [-.12,.12]:rod('Terminal',x+dx,-1.76,1.27,.045,.045,M['metal'],segments=8)
-        for i in range(3):
-            x=-.93+i*.67;b('Stereo',x,-1.77,1.10,.48,.23,.17,M['dark'],.018)
-            b('Stereo_display',x,-1.64,1.12,.26,.022,.065,M['glass'])
-            rod('Knob',x-.15,-1.63,1.10,.041,.025,M['metal'],'y',8)
-        for i in range(4):
-            x=3.45+i*.58;b('Goods_box',x,-1.78,1.10,.42,.29,.15,M['cloth'])
-            for j in range(5):rod('Jewellery_link',x-.14+j*.065,-1.79,1.20,.045,.022,M['gold'],segments=8)
-        for i in range(3):b('Crate',-5.8+i*.56,-.63,.24,.46,.49,.42,M['cardboard'],.015)
-        for x in [-5.55,5.55]:
-            b('Sale_table',x,.04,.65,1.25,.68,.12,M['metal'])
-            for xx in [x-.48,x+.48]:
-                for z in [-.19,.25]:b('Table_leg',xx,z,.32,.075,.075,.60,M['dark'])
-            for i in range(3):b('Merchandise',x-.40+i*.40,.04,.80,.30,.25,.18,M[['red','blue','cardboard'][i]],.012)
+        # All stalls have merchandise; leave the 3m+ pedestrian aisles free.
+        for i,(x,z) in enumerate(rows):
+            zz=z+1.06
+            if i%4==0:
+                for j in range(3):tyre(x-.87+j*.62,zz,1.10,.25)
+                for j in range(2):
+                    b('Battery',x-.28+j*.52,zz,1.12,.39,.27,.25,M['dark'],.01)
+            elif i%4==1:
+                for j in range(3):
+                    xx=x-.83+j*.75;b('Stereo',xx,zz,1.11,.55,.24,.18,M['dark'],.012)
+                    b('Stereo_display',xx,zz+.14,1.12,.29,.02,.07,M['glass'])
+                    rod('Knob',xx-.18,zz+.153,1.11,.045,.02,M['metal'],'y',8)
+            elif i%4==2:
+                for j in range(4):
+                    xx=x-.98+j*.63;b('Goods_box',xx,zz,1.10,.44,.28,.14,M['cloth'])
+                    for k in range(4):rod('Jewellery_link',xx-.11+k*.071,zz,1.19,.045,.019,M['gold'],segments=8)
+            else:
+                for j in range(3):b('Goods',x-.85+j*.82,zz,1.14,.55,.32,.27,M[['red','blue','cardboard'][j]],.01)
+            for j in range(2):b('Crate',x-.54+j*.55,z-.7,.28,.42,.45,.4,M['cardboard'])
     group('MarketGoods',stock)
     def yard():
-        parking(-6.3,2.64,2)
-        # leave the central entry and front circulation clear
-        for i in range(2):bollard(5.2+i*.9,-.85)
-        fence_segment(-6.75,-4.75,6.75,-4.75)
+        # Benches and small planters at the far side of the final row; no parking or drive lanes.
+        for x,z in [(1.0,13.2),(4.5,13.2)]:
+            b('Bench',x,z,.48,1.7,.45,.13,M['cardboard'],.015)
+            for xx in [x-.62,x+.62]:b('Leg',xx,z,.24,.13,.34,.44,M['dark'])
+        for x,z in [(-12.2,.0),(-8.5,5.4),(12.3,6.6)]:
+            b('Planter',x,z,.24,.72,.72,.44,M['brick'],.025)
+            rod('Foliage',x,z,.58,.31,.30,M['green'],segments=8)
+        for x,z in [(-10.8,-.4),(10.7,7.6),(2.0,12.4)]:
+            rod('Lamp',x,z,1.6,.062,3.2,M['dark'],segments=8)
+            b('Lamp_head',x,z,3.19,.38,.28,.12,M['white'])
     group('MarketYard',yard)
 def recycler(data):
     def building():
-        # Deep industrial hall with real open receiving bay and two roof monitor sections.
-        x,z,w,d,h=-4.8,-2.8,13.2,5.4,3.8;fr=z+d/2;bk=z-d/2
+        # Tall factory, brick piers, industrial glazing, loading portals and stacks.
+        x,z,w,d,h=-4.8,-2.8,13.2,5.4,7.1;fr=z+d/2;bk=z-d/2
         b('Hall_floor',x,z,.12,w,d,.16,M['concrete'])
-        b('Hall_back',x,bk+.14,h/2,w,.28,h,M['wall'])
-        for xx in [x-w/2+.14,x+w/2-.14]:b('Hall_side',xx,z,h/2,.28,d,h,M['wall'])
-        for xx in [-9.7,-5.7,-1.7,1.55]:b('Hall_column',xx,fr-.10,h/2,.32,.28,h,M['blue'])
-        for xx in [-7.7,-3.7,.1]:
-            b('Hall_lintel',xx,fr-.10,3.47,3.7,.28,.66,M['wall'])
-            b('Portal_header',xx,fr+.04,3.13,3.7,.15,.15,M['blue'])
-        shutters(-7.7,fr-.11,3.45,3.00)
-        b('Raised_door',-3.7,fr-.16,2.9,3.45,.12,.33,M['metal'])
-        b('Raised_door',.1,fr-.16,2.9,3.30,.12,.33,M['metal'])
-        roof('Industrial_roof',x,z,w+.32,d+.3,h,.78,M['roof'])
-        b('Monitor',-4.8,-3.0,4.50,5.2,.9,.42,M['blue'],.025)
-        for i in range(5):b('Monitor_glass',-6.8+i, -2.52,4.50,.80,.035,.25,M['glass'])
-        rod('Exhaust_stack',.15,-3.5,4.75,.28,2.1,M['metal'],segments=12)
-    group('ProcessingHall',building);marker('Sign',-4.8,.12,3.50)
+        b('Hall_back',x,bk+.14,h/2,w,.28,h,M['brick'])
+        for xx in [x-w/2+.14,x+w/2-.14]:b('Hall_side',xx,z,h/2,.28,d,h,M['brick'])
+        for xx in [-11.2,-7.2,-3.2,1.55]:b('Masonry_pier',xx,fr-.10,h/2,.44,.38,h,M['brick'])
+        for xx in [-9.2,-5.2,-.95]:
+            b('Gate_lintel',xx,fr-.10,5.75,3.55,.28,2.70,M['brick'])
+            for dx in [-1.77,1.77]:b('Gate_frame',xx+dx,fr+.03,2.14,.13,.20,4.27,M['blue'])
+            b('Gate_header',xx,fr+.03,4.33,3.62,.20,.20,M['blue'])
+            # clerestory window band, inset mullions
+            b('Clerestory_frame',xx,fr+.065,6.10,3.10,.11,1.20,M['metal'])
+            for j in range(3):b('Window',xx-.99+j*.99,fr+.132,6.10,.91,.035,1.01,M['glass'])
+        shutters(-9.2,fr-.08,3.30,4.12)
+        shutters(-5.2,fr-.08,3.30,4.12,'blue')
+        b('Raised_gate',-.95,fr-.10,4.00,3.28,.13,.32,M['metal'])
+        b('Sign_fascia',-4.8,fr+.15,4.80,8.0,.13,.64,M['blue'])
+        roof('Industrial_roof',x,z,w+.32,d+.3,h,1.12,M['roof'])
+        b('Roof_monitor',-4.8,-3.1,8.20,7.5,1.15,.62,M['blue'],.025)
+        for i in range(6):b('Monitor_glass',-7.7+i*1.12,-2.49,8.22,.91,.04,.39,M['glass'])
+        for xx,hh in [(-9.0,12.6),(-1.3,11.0)]:
+            # Segmented smokestack taper, rim and cap; open smoke anchor.
+            rod('Stack_base',xx,-4.05,6.85,.56,1.1,M['brick'],segments=16)
+            rings=[]
+            for rad,high in [(.49,7.0),(.46,8.5),(.36,hh-.38),(.37,hh)]:
+                rings.append([v(xx+rad*cos(2*pi*i/16),-4.05+rad*sin(2*pi*i/16),high) for i in range(16)])
+            loft('Chimney',rings,M['brick'])
+            rod('Stack_rim',xx,-4.05,hh-.11,.47,.22,M['metal'],segments=16)
+            rod('Stack_mouth',xx,-4.05,hh+.01,.33,.035,M['dark'],segments=16)
+            marker('Smoke'+('1' if xx< -5 else '2'),xx,-4.05,hh+.11)
+    group('ProcessingHall',building);marker('Sign',-4.8,.18,4.81)
     def machinery():
         # recognizable hopper and inclined conveyor with belt, supports and roller drums
         x,z=6.9,-2.6
@@ -163,55 +191,125 @@ def recycler(data):
     group('ResourceSorting',sorting)
 def coop(data):
     def garages():
-        # Six full-depth rear bays plus four offset front bays; all fronts face the camera.
-        for row,xs,z in [(0,[-10,-6,-2,2,6,10],-6.3),(1,[-10,-6,-2,2],3.8)]:
-            for i,x in enumerate(xs):
-                w,d,h=3.74,4.65,2.7;fr=z+d/2;bk=z-d/2
-                col=['brick','wall','concrete','brick','wall','brick'][i]
-                door=['blue','rust','green','metal','red','dark'][i]
-                b('Garage_floor',x,z,.105,w,d,.13,M['concrete'])
-                b('Garage_back',x,bk+.09,h/2,w,.18,h,M[col])
-                for xx in [x-w/2+.09,x+w/2-.09]:b('Garage_side',xx,z,h/2,.18,d,h,M[col])
-                b('Garage_header',x,fr-.09,2.52,w,.18,.36,M[col])
-                open_bay=(row==0 and i in (1,4)) or (row==1 and i==3)
-                if open_bay:
-                    b('Raised_door',x,fr-.12,2.29,w-.32,.10,.26,M[door])
-                    b('Workbench',x,z-1.75,.65,1.7,.45,.95,M['dark'])
-                    for j in range(2):tyre(x-1.12,z-1.25,.25+j*.15,.27)
-                else:shutters(x,fr-.1,w-.32,2.24,door)
-                roof('Garage_roof',x,z,w+.13,d+.13,h,.15+(i%3)*.10,M['roof'] if i%2 else M['rust'])
-                b('Roof_gutter',x,fr+.07,h-.02,w+.1,.075,.075,M['metal'])
-                marker('Garage_%d_%d'%(row+1,i+1),x,fr+.25,0)
+        counts={1:0,2:0}
+        for row,x,z in data['rows']:
+            i=counts[row];counts[row]+=1
+            w,d,h=3.74,4.65,2.7;fr=z+d/2;bk=z-d/2
+            col=['brick','wall','concrete','brick','wall','brick'][i%6]
+            door=['blue','rust','green','metal','red','dark'][i%6]
+            b('Garage_floor',x,z,.105,w,d,.13,M['concrete'])
+            b('Garage_back',x,bk+.09,h/2,w,.18,h,M[col])
+            for xx in [x-w/2+.09,x+w/2-.09]:b('Garage_side',xx,z,h/2,.18,d,h,M[col])
+            b('Garage_header',x,fr-.09,2.52,w,.18,.36,M[col])
+            if i in (1,4):
+                b('Raised_door',x,fr-.12,2.29,w-.32,.10,.26,M[door])
+                b('Workbench',x,z-1.75,.65,1.7,.45,.95,M['dark'])
+                tyre(x-1.12,z-1.25,.25,.27)
+            else:shutters(x,fr-.1,w-.32,2.24,door)
+            roof('Garage_roof',x,z,w+.13,d+.13,h,.15+(i%3)*.10,M['roof'] if i%2 else M['rust'])
+            b('Roof_gutter',x,fr+.07,h-.02,w+.1,.075,.075,M['metal'])
+            marker('Garage_%d_%d'%(row,i+1),x,fr+.25,0)
     group('GarageRows',garages)
+    # Irregular waterfront meeting area follows the actual parcel, not a rectangular island.
+    surface('MeetingCourt',data['meeting'],.052,M['yard'])
     def meeting():
-        # central aisle plus larger open meeting area right of front row.
-        parking(4.7,5.9,3,2.55)
-        for xx in [5.2,10.6]:
-            b('Canopy_post',xx,-.25,1.3,.12,.12,2.5,M['dark'])
-            b('Canopy_post',xx,1.6,1.3,.12,.12,2.5,M['dark'])
-        roof('Meeting_canopy',7.9,.65,5.7,2.1,2.50,.24,M['blue'])
-        b('Bench',7.9,.65,.52,3.6,.45,.15,M['cardboard'],.015)
-        for xx in [6.3,9.5]:b('Bench_leg',xx,.65,.25,.10,.30,.46,M['dark'])
-        for j in range(3):rod('Barrel',-12.5,-1.2+j*.64,.42,.26,.78,M[['blue','rust','dark'][j]],segments=12)
-        for j in range(3):tyre(12.4,-1.8,.18+j*.14,.32)
-        fence_segment(-13.65,-8.7,13.65,-8.7)
-        fence_segment(-13.65,-8.7,-13.65,-.7)
-        fence_segment(13.65,-8.7,13.65,8.7)
-    group('MeetingYard',meeting);marker('Sign',2,-3.92,2.53);marker('RaceMeet',7.9,2.3,0);marker('TuningBay',6,-3.7,0);marker('QuestMeet',-6,-1.2,0)
+        # Open assembly court with furniture concentrated at its sides.
+        for xx in [17.0,22.0]:
+            for zz in [10.0,13.2]:b('Canopy_post',xx,zz,1.3,.14,.14,2.5,M['dark'])
+        roof('Meeting_canopy',19.5,11.6,5.35,3.55,2.50,.24,M['blue'])
+        b('Bench',19.5,11.6,.52,3.6,.45,.15,M['cardboard'],.015)
+        for xx in [18,21]:b('Bench_leg',xx,11.6,.25,.10,.30,.46,M['dark'])
+        for j in range(4):rod('Barrel',-9.0,14.2+j*.64,.42,.26,.78,M[['blue','rust','dark','metal'][j]],segments=12)
+        for j in range(3):tyre(21.3,16.8,.18+j*.14,.32)
+        for x,z in [(-9,3.0),(-8,10),(15,9),(20,18),(5,24)]:
+            rod('Yard_lamp',x,z,1.7,.075,3.35,M['dark'],segments=8)
+            b('Lamp_head',x,z,3.36,.55,.26,.15,M['white'])
+        # Low barriers away from the access mouths; don't enclose the coastal activity area.
+        fence_segment(-5,25,9,25)
+        fence_segment(18,19,21,16)
+    group('MeetingYard',meeting)
+    marker('Sign',-4,-9.6,2.53);marker('RaceMeet',8,19,0);marker('TuningBay',4,-9.4,0);marker('QuestMeet',-13,15,0);marker('StoryCourt',2,16,0)
 for name,fn in [('parts_market_lv5',market),('recycling_plant_lv5',recycler),('garage_coop_lv5',coop)]:
     reset();palette();data=layouts[name];base(data);fn(data)
     bpy.context.view_layer.update()
-    # all geometry apart from approach must fit the plot, with small numerical margin.
+    # Exact parcel containment (including concave sides), not only a bounding rectangle.
+    def inside(x,z):
+        ring=data['outline'];ok=False
+        for a,b in zip(ring,ring[1:]):
+            dx=b[0]-a[0];dz=b[1]-a[1]
+            t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz or 1)))
+            if math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<.06:return True
+            if (a[1]>z)!=(b[1]>z) and x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]:ok=not ok
+        return ok
     for o in bpy.context.scene.objects:
-        if o.type!='MESH' or o.name=='Driveway':continue
+        if o.type!='MESH' or o.name in ('Driveway','PedestrianAccess'):continue
         for p in o.data.vertices:
             q=o.matrix_world@p.co
-            assert abs(q.x)<=data['width']/2+.03 and abs(q.y)<=data['depth']/2+.03,(name,o.name,tuple(q))
+            assert inside(q.x,-q.y),(name,o.name,tuple(q))
     export(name,{'kind':'business_territory','level':5,'origin':data['origin'],'yaw':35,'area_m2':data['area_m2'],'road_clearance_m':data['road_clearance_m'],'entry':data['entry'],'provenance':'Original Blender-authored geometry; no imported third-party resources','status':'prototype geometry; no final textures'})
     expected=[o.name for o in bpy.context.scene.objects if o.type in ('MESH','EMPTY')]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(out/(name+'.glb')))
     for key in expected:assert bpy.data.objects.get(key) is not None,(name,key)
     print('DISTRICT_BLENDER_OK',name)
+# Rail bed, continuous twin rail strips and sleepers, all in world metres.
+reset();palette()
+rail=layouts['railway'];pts=rail['points']
+surface('Ballast',rail['ballast'],.03,M['concrete'])
+def rails():
+    for side in (-1,1):
+        vv=[];ff=[]
+        for i,p in enumerate(pts):
+            a=pts[max(0,i-1)];c=pts[min(len(pts)-1,i+1)];dx,dz=c[0]-a[0],c[1]-a[1];n=math.hypot(dx,dz);nx,nz=-dz/n,dx/n
+            for off,h in [(-.045,.10),(.045,.10),(.045,.20),(-.045,.20)]:
+                vv.append(v(p[0]+nx*(side*.76+off),p[1]+nz*(side*.76+off),h))
+        for i in range(len(pts)-1):
+            for j in range(4):ff.append((4*i+j,4*i+(j+1)%4,4*(i+1)+(j+1)%4,4*(i+1)+j))
+        ff.extend([(0,3,2,1),tuple(range(4*(len(pts)-1),4*len(pts)))])
+        mesh('Rail',vv,ff,M['metal'])
+    for i,p in enumerate(pts[:-1]):
+        a=pts[max(0,i-1)];c=pts[i+1];ang=math.atan2(c[1]-a[1],c[0]-a[0])
+        o=b('Sleeper',p[0],p[1],.072,.22,2.35,.105,M['dark'])
+        o.rotation_euler.z=-ang
+group('Track',rails)
+export('railway_010',{'kind':'railway','length_m':round(rail['length'],2),'gauge_m':1.52,'origin':[0,0],'status':'visual single-track route'})
+# One locomotive and one wagon mesh, both centred at local origin, +X forward.
+reset();palette()
+def wheels(length):
+    for x in [-length*.34,length*.34]:
+        for z in [-.76,.76]:
+            rod('Rail_wheel',x,z,.41,.25,.19,M['dark'],'y',12)
+            rod('Hub',x,z+(.12 if z>0 else -.12),.41,.12,.045,M['metal'],'y',10)
+    b('Chassis',0,0,.65,length,2.05,.26,M['dark'])
+def loco():
+    wheels(5.4)
+    b('Engine_hood',.6,0,1.30,3.8,1.8,1.12,M['green'],.045)
+    b('Cab',-1.65,0,1.65,1.58,2.12,1.78,M['green'],.04)
+    b('Cab_roof',-1.65,0,2.59,1.74,2.26,.18,M['roof'],.03)
+    for z in [-1.07,1.07]:b('Cab_window',-1.62,z,2.01,.92,.035,.68,M['glass'],.012)
+    b('Front_window',-.84,0,2.10,.04,1.64,.62,M['glass'],.012)
+    b('Nose_trim',2.52,0,1.13,.14,1.85,.42,M['yellow'],.018)
+    for z in [-.55,.55]:rod('Headlamp',2.63,z,1.65,.14,.10,M['white'],'x',10)
+    for x in [-2.78,2.78]:b('Coupler',x,0,.60,.28,.34,.19,M['metal'])
+    for j in range(5):b('Engine_vent',-.3+j*.47,.917,1.28,.28,.025,.42,M['dark'])
+group('Locomotive',loco)
+def wagon():
+    wheels(4.8)
+    b('Wagon_floor',0,0,.87,4.80,2.13,.18,M['rust'])
+    for z in [-1.06,1.06]:
+        b('Wagon_wall',0,z,1.46,4.80,.14,1.05,M['rust'])
+        for x in [-2.24,-1.15,0,1.15,2.24]:b('Rib',x,z*1.02,1.46,.13,.17,1.08,M['metal'])
+    for x in [-2.33,2.33]:
+        b('End_wall',x,0,1.46,.14,2.13,1.05,M['rust'])
+        b('Coupler',x*1.10,0,.60,.35,.34,.18,M['metal'])
+    for j in range(4):
+        b('Resource_bale',-1.66+j*1.1,0,1.29,.89,1.73,.69,M[['metal','cardboard','green','blue'][j]],.035)
+group('Wagon',wagon)
+export('freight_train_010',{'kind':'rail_vehicle','locomotive_length_m':5.4,'wagon_length_m':4.8,'origin':[0,0],'status':'visual freight consist'})
+for name,keys in [('railway_010',['Track','Ballast']),('freight_train_010',['Locomotive','Wagon'])]:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(out/(name+'.glb')))
+    assert all(bpy.data.objects.get(k) is not None for k in keys)
+    print('RAIL_BLENDER_OK',name)
 (out/'districts_manifest.json').write_text(json.dumps(report,indent=2))
 print('DISTRICTS_BLENDER_OK 3')
