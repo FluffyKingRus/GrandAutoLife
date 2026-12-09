@@ -2,6 +2,12 @@ extends Node3D
 ## Overview is a development camera. Future gameplay will restrict the eastern region.
 @onready var camera: Camera3D = $MapCamera
 var _dragging := false
+var _rotating := false
+const INITIAL_YAW := deg_to_rad(35.0)
+var _yaw := INITIAL_YAW
+var _display_yaw := INITIAL_YAW
+var _pinch_angle := 0.0
+var _compass: Button
 var _focus := Vector2.ZERO
 var _touches: Dictionary = {}
 var _pinch_distance := 0.0
@@ -46,6 +52,10 @@ func _ready() -> void:
     elif "--shore-close" in args:
         _focus = Vector2(-53,30)
         _distance = MIN_DISTANCE
+    for arg in args:
+        if arg.begins_with("--yaw="):
+            _yaw = deg_to_rad(float(arg.trim_prefix("--yaw=")))
+    _make_compass()
     _apply_camera()
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
@@ -69,9 +79,14 @@ func _apply_camera() -> void:
     # Immediate sync reserved for initial framing, previews and teleports.
     _display_focus = _focus
     _display_distance = _distance
+    _display_yaw = _yaw
     _draw_camera()
 
 func _draw_camera() -> void:
+    camera.rotation = Vector3(-PITCH,_display_yaw,0.0)
+    if is_instance_valid(_compass):
+        _compass.text = "N " + str(int(round(rad_to_deg(fposmod(_display_yaw,TAU)))) % 360) + "°  ↺"
+        _compass.tooltip_text = "Вернуть исходный ракурс"
     camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
 
 func _process(delta: float) -> void:
@@ -81,6 +96,7 @@ func _smooth_camera(delta: float) -> void:
     var weight := 1.0 - exp(-CAMERA_RESPONSE * maxf(delta,0.0))
     _display_focus = _display_focus.lerp(_focus,weight)
     _display_distance = lerpf(_display_distance,_distance,weight)
+    _display_yaw = lerp_angle(_display_yaw,_yaw,weight)
     _draw_camera()
 
 func _move(delta: Vector2) -> void:
@@ -96,31 +112,84 @@ func _zoom(factor: float) -> void:
     # Dolly zoom with fixed FOV and camera orientation; focus remains fixed.
     _distance = clampf(_distance * factor, MIN_DISTANCE, MAX_DISTANCE)
 
+func _orbit(delta: float) -> void:
+    _yaw = wrapf(_yaw+delta,-PI,PI)
+
+func _reset_yaw() -> void:
+    _yaw = INITIAL_YAW
+    _dragging = false
+    _rotating = false
+
+func _make_compass() -> void:
+    var hud := CanvasLayer.new()
+    hud.name = "CameraHUD"
+    add_child(hud)
+    _compass = Button.new()
+    _compass.name = "Compass"
+    _compass.focus_mode = Control.FOCUS_NONE
+    _compass.add_theme_font_size_override("font_size",32)
+    _compass.pressed.connect(_reset_yaw)
+    hud.add_child(_compass)
+    _compass.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    _compass.offset_left = -192
+    _compass.offset_right = -20
+    _compass.offset_top = 20
+    _compass.offset_bottom = 104
+
+func _sync_pinch() -> void:
+    _pinch_distance = 0.0
+    if _touches.size()==2:
+        var pair := _touches.values()
+        var a: Vector2 = pair[0]
+        var b: Vector2 = pair[1]
+        _pinch_distance = a.distance_to(b)
+        _pinch_angle = (b-a).angle()
+        _pinch_center = (a+b)*.5
+
+func _input(event: InputEvent) -> void:
+    # Releases over GUI must also clear tracked world gestures.
+    if event is InputEventScreenTouch and not event.pressed and _touches.has(event.index):
+        _touches.erase(event.index)
+        _sync_pinch()
+    elif event is InputEventMouseButton and not event.pressed:
+        if event.button_index==MOUSE_BUTTON_RIGHT:
+            _rotating=false
+        elif event.button_index==MOUSE_BUTTON_LEFT or event.button_index==MOUSE_BUTTON_MIDDLE:
+            _dragging=false
+
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode==KEY_Q:
+            _orbit(deg_to_rad(-30.0))
+        elif event.keycode==KEY_E:
+            _orbit(deg_to_rad(30.0))
+        elif event.keycode==KEY_R:
+            _reset_yaw()
+        return
     if event is InputEventMouseButton:
         if not _touches.is_empty():
             return
-        if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_MIDDLE:
+        if event.button_index == MOUSE_BUTTON_RIGHT:
+            _rotating = event.pressed
+        elif event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_MIDDLE:
             _dragging = event.pressed
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
             _zoom(0.87)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             _zoom(1.15)
-    elif event is InputEventMouseMotion and _dragging and _touches.is_empty():
-        _move(event.relative)
+    elif event is InputEventMouseMotion and _touches.is_empty():
+        if _rotating:
+            _orbit(-event.relative.x*.006)
+        elif _dragging:
+            _move(event.relative)
     elif event is InputEventScreenTouch:
         _dragging = false
         if event.pressed:
             _touches[event.index] = event.position
         else:
             _touches.erase(event.index)
-        _pinch_distance = 0.0
-        if _touches.size() == 2:
-            var pair := _touches.values()
-            var first: Vector2 = pair[0]
-            var second: Vector2 = pair[1]
-            _pinch_distance = first.distance_to(second)
-            _pinch_center = (first+second)*.5
+        _rotating = false
+        _sync_pinch()
     elif event is InputEventScreenDrag:
         if not _touches.has(event.index):
             return
@@ -135,6 +204,10 @@ func _unhandled_input(event: InputEvent) -> void:
             var distance := a.distance_to(b)
             if _pinch_distance > 1.0 and distance > 1.0:
                 _zoom(_pinch_distance / distance)
+            var angle := (b-a).angle()
+            if _pinch_distance>1.0 and distance>1.0:
+                _orbit(-wrapf(angle-_pinch_angle,-PI,PI))
+            _pinch_angle=angle
             var center := (a+b)*.5
             _move(center-_pinch_center)
             _pinch_center = center

@@ -10,7 +10,7 @@ func _initialize() -> void:
     await process_frame
     await physics_frame
     var districts := scene.get_node("Districts")
-    check(int(districts.get("loaded_count"))==3,"Three districts loaded")
+    check(int(districts.get("loaded_count"))==4,"Four districts loaded")
     for spec: Dictionary in districts.get_script().get_script_constant_map()["SITES"]:
         var id: String = spec["id"]
         var item := districts.get_node_or_null(id) as Node3D

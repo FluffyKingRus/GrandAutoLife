@@ -26,7 +26,7 @@ def palette():
     global M
     M={k:mat(k,h,.8 if k not in ['glass','metal','gold'] else .36) for k,h in {'yard':'7e8581','concrete':'b0aba0','wall':'d8cbb1','brick':'ad7660','roof':'526675','rust':'995b43','dark':'343e43','metal':'9ba8a9','white':'e7e2ce','blue':'3e6c8c','red':'b94c3e','green':'678957','glass':'52879d','yellow':'e4bc4b','rubber':'292d32','gold':'d7ae45','cardboard':'ae8c60','purple':'806993','cloth':'d6bc8a'}.items()}
 def base(data):
-    pedestrian=len(data['entries'])>1
+    pedestrian=len(data['entries'])>1 and 'wash_plan' not in data
     surface("SitePaving",data['site'],.038,M['concrete'] if pedestrian else M['yard'])
     surface("PedestrianAccess" if pedestrian else "Driveway",data['driveway'],.137 if pedestrian else .145,M['concrete'])
     marker("Entry",*data['entry'],0)
@@ -75,8 +75,30 @@ def kiosk(x,z,w,d,color,opened=True):
 def market(data):
     rows=data['rows']
     def shell():
+        # Open fabric stalls: no masonry walls, shutters, or enclosed kiosk volumes.
         for i,(x,z) in enumerate(rows):
-            kiosk(x,z,3.45,2.9,['blue','red','green','rust','metal','purple'][i%6])
+            col=M[['blue','red','green','rust','purple','yellow'][i%6]]
+            w=3.25 if i%3 else 3.05;d=2.65
+            h=2.12+.14*(i%3)
+            # Uneven rows of canvas strips over a pitched or shallow bowed canopy.
+            for xx in [x-w/2+.10,x+w/2-.10]:
+                for zz in [z-d/2+.10,z+d/2-.10]:
+                    b('Tent_pole',xx,zz,h/2,.085,.085,h,M['metal'])
+            for j in range(6):
+                a=x-w/2+j*w/6;c=x-w/2+(j+1)*w/6
+                high=h+(.43 if i%3 else .22)
+                vs=[v(a,z-d/2,h),v(c,z-d/2,h),v(c,z,high),v(a,z,high),v(a,z+d/2,h),v(c,z+d/2,h)]
+                # Double-sided fabric thickness, irregular alternating canvas colours.
+                mesh('Canvas_stripe',vs,[(0,1,2,3),(3,2,5,4),(3,2,1,0),(4,5,2,3)],col if j%2==0 else M['white'])
+                b('Canvas_valance',(a+c)/2,z+d/2,h-.10,c-a,.035,.20,col if j%2==0 else M['white'])
+            b('Open_counter',x,z+1.06,.91,w-.32,.58,.13,M['cardboard'],.015)
+            for xx in [x-w/2+.31,x+w/2-.31]:
+                for zz in [z+.84,z+1.28]:b('Table_leg',xx,zz,.46,.085,.085,.86,M['dark'])
+            if i%3==2:
+                stick('Clothes_rack',(x-w/2+.2,z-.8,1.58),(x+w/2-.2,z-.8,1.58),.065,M['metal'])
+                for j in range(4):
+                    xx=x-.9+j*.60
+                    b('Hanging_clothes',xx,z-.79,1.18,.43,.09,.66,M[['blue','red','cloth','green'][j]],.018)
     group('MarketStalls',shell)
     x,z=rows[1];marker('Sign',x,z+1.49,2.30)
     for i,(key,xz) in enumerate(zip(['PartsCounter','GoodsCounter','TraderCounter'],[rows[0],rows[2],rows[-2]])):
@@ -284,7 +306,49 @@ def coop(data):
         fence_segment(18,19,21,16)
     group('MeetingYard',meeting)
     marker('Sign',-4,-9.6,2.53);marker('RaceMeet',8,19,0);marker('TuningBay',4,-9.4,0);marker('QuestMeet',-13,15,0);marker('StoryCourt',2,16,0)
-for name,fn in [('parts_market_lv5',market),('recycling_plant_lv5',recycler),('garage_coop_lv5',coop)]:
+def wash(data):
+    center=data['wash_plan']['center'];angle=math.radians(data['wash_plan']['angle'])
+    def place(x,z):
+        return center[0]+math.cos(angle)*x-math.sin(angle)*z,center[1]+math.sin(angle)*x+math.cos(angle)*z
+    before=set(bpy.context.scene.objects)
+    def canopy():
+        # Shared thin metal roof, three open-ended wash lanes, exposed uprights.
+        for xx in [-4.75,-1.58,1.58,4.75]:
+            for zz in [-2.98,2.98]:b('Wash_column',xx,zz,1.62,.15,.15,3.20,M['blue'])
+            b('Low_splash_partition',xx,0,.60,.075,4.8,1.15,M['glass'])
+        b('Canopy_roof',0,0,3.30,9.78,6.35,.17,M['blue'],.025)
+        for zz in [-3.10,3.10]:
+            b('Canopy_fascia',0,zz,3.23,9.78,.11,.44,M['blue'])
+            b('Fascia_stripe',0,zz+(.065 if zz>0 else -.065),3.12,9.62,.025,.10,M['white'])
+        for i,xx in enumerate([-3.16,0,3.16],1):
+            b('Drain_channel',xx,0,.075,.22,5.75,.025,M['dark'])
+            for j in range(13):b('Drain_grate',xx,-2.65+j*.44,.092,.29,.07,.022,M['metal'])
+            b('Control_panel',xx+1.30,-.95,1.18,.22,.48,1.20,M['blue'],.018)
+            b('Panel_screen',xx+1.30,-.696,1.51,.15,.025,.25,M['glass'])
+            stick('Boom_arm',(xx+1.4,-1.0,2.80),(xx,-.2,2.80),.08,M['metal'])
+            stick('Hose',(xx,-.2,2.80),(xx+.7,-.1,1.28),.035,M['dark'])
+            stick('Wash_lance',(xx+.7,-.1,1.28),(xx+1.0,-.1,.8),.05,M['metal'])
+            marker('WashBay'+str(i),xx,0,0)
+    group('WashCanopy',canopy)
+    def equipment():
+        b('Equipment_room',6.02,-1.25,1.38,2.30,3.65,2.72,M['wall'],.025)
+        b('Equipment_roof',6.02,-1.25,2.82,2.58,3.90,.20,M['roof'])
+        b('Equipment_door',6.02,.60,1.09,.94,.06,2.05,M['blue'])
+        b('Vent',6.02,.61,2.35,1.35,.05,.33,M['metal'])
+        for j in range(5):b('Vent_slit',5.50+j*.26,.65,2.35,.10,.018,.22,M['dark'])
+        for zz in [1.32,2.46]:
+            rod('Vacuum_body',6.02,zz,.78,.28,1.40,M['blue'],segments=10)
+            rod('Vacuum_cap',6.02,zz,1.49,.34,.15,M['metal'],segments=10)
+            stick('Vacuum_hose',(6.02,zz,1.33),(6.58,zz,.85),.045,M['dark'])
+        marker('Vacuum',5.45,2.1,0);marker('EquipmentRoom',6.02,1.0,0)
+    group('WashEquipment',equipment)
+    marker('Sign',0,3.20,3.27)
+    # Rotate and move the actual meshes and anchors in the parcel's local coordinate frame.
+    from mathutils import Matrix
+    T=Matrix.Translation((center[0],-center[1],0))@Matrix.Rotation(-angle,4,'Z')
+    for o in set(bpy.context.scene.objects)-before:o.matrix_world=T@o.matrix_world
+    for i,p in enumerate(data['entries'],1):marker('VehicleAccess'+str(i),*p,0)
+for name,fn in [('parts_market_lv5',market),('recycling_plant_lv5',recycler),('garage_coop_lv5',coop),('car_wash_lv5',wash)]:
     reset();palette();data=layouts[name];base(data);fn(data)
     bpy.context.view_layer.update()
     # Exact parcel containment (including concave sides), not only a bounding rectangle.
@@ -396,4 +460,4 @@ for name,keys in [('railway_010',['Track','Ballast','RailTunnelPortal','RailPort
     assert all(bpy.data.objects.get(k) is not None for k in keys)
     print('RAIL_BLENDER_OK',name)
 (out/'districts_manifest.json').write_text(json.dumps(report,indent=2))
-print('DISTRICTS_BLENDER_OK 3')
+print('DISTRICTS_BLENDER_OK 4')

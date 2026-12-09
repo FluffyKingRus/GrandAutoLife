@@ -22,7 +22,7 @@ walk=roads.buffer(D['sidewalk_width_m'],quad_segs=12)
 coast=sorted([world(p) for p in D['coast'] if -20<=p[0]<=1650 and p[1]>=590])
 land=Polygon(coast+[(coast[-1][0],-64),(coast[0][0],-64)])
 # Actual enclosed island, irregular open cooperative parcel and existing industrial plot.
-specs=[('parts_market_lv5',(-68,16)),('recycling_plant_lv5',(20,-31)),('garage_coop_lv5',(-8,14))]
+specs=[('parts_market_lv5',(-68,16)),('recycling_plant_lv5',(20,-31)),('garage_coop_lv5',(-8,14)),('car_wash_lv5',(-34,29))]
 market_hole=next(Polygon(r) for r in roads.interiors if Polygon(r).contains(Point(-68,16)))
 market=market_hole.buffer(-1.65,quad_segs=8).simplify(.05,preserve_topology=True)
 raw=Polygon([(-32,-12),(12,-4),(22,7),(23,19),(20,28),(16,33),(10,39),(4,43),(-9,43),(-23,42),(-34,36),(-42,14)])
@@ -41,7 +41,9 @@ portal_x,portal_z=96.0,-62.0
 portal_dist=rail.project(Point(portal_x,portal_z))
 assert rail.length-portal_dist>28
 
-sites={'parts_market_lv5':market,'garage_coop_lv5':coop,'recycling_plant_lv5':plant}
+wash_hole=next(Polygon(r) for r in roads.interiors if Polygon(r).contains(Point(-34,29)))
+wash=wash_hole.buffer(-1.65,quad_segs=8).simplify(.05,preserve_topology=True)
+sites={'parts_market_lv5':market,'garage_coop_lv5':coop,'recycling_plant_lv5':plant,'car_wash_lv5':wash}
 def tris(g):
     if g.geom_type!='Polygon':return [t for p in g.geoms if p.geom_type=='Polygon' for t in tris(p)]
     return [list(t.exterior.coords)[:-1] for t in constrained_delaunay_triangles(g).geoms if t.area>1e-6]
@@ -68,6 +70,40 @@ for name,(x,z) in specs:
             if strip.area>.01:access.append(strip);entries.append([p.x,p.y])
         assert entries
         drive=unary_union(access);entry=entries[0]
+    elif name=='car_wash_lv5':
+        # Fit three 3.15m-wide, 6m-deep open drive-through bays and a slim equipment room.
+        # All three bays have separate approaches from both sides, across sidewalk only.
+        candidates=[]
+        minx,minz,maxx,maxz=loc.bounds
+        for angle in range(0,180,10):
+            for ix in range(math.ceil(minx),math.floor(maxx)+1):
+                for iz in range(math.ceil(minz),math.floor(maxz)+1):
+                    def place(g):return translate(rotate(g,angle,origin=(0,0)),xoff=ix,yoff=iz)
+                    env=place(box(-4.95,-3.22,7.35,3.22))
+                    if not loc.buffer(-.10).covers(env):continue
+                    corridors=[];ends=[]
+                    for side in [-1,1]:
+                        p=place(Point(0,side*3.2))
+                        far=place(Point(0,side*50))
+                        line=LineString([p,far])
+                        end=nearest_points(p,line.intersection(loc.boundary))[1]
+                        # Stop at asphalt, preserving sidewalk crossing and free frontage.
+                        we=to_world(end);wp=to_world(p);ray=LineString([wp,to_world(far)])
+                        hit=ray.intersection(roads.boundary)
+                        if hit.is_empty:break
+                        road_end=nearest_points(we,hit)[1]
+                        segment=LineString([wp,road_end])
+                        if segment.length>24:break
+                        strip=segment.buffer(4.8,cap_style=2).difference(roads.buffer(.04)).difference(site)
+                        if strip.is_empty or not land.covers(strip) or any(strip.intersects(q) for k,q in sites.items() if k!=name):break
+                        corridors.append(strip);ends.append([end.x,end.y])
+                    if len(corridors)==2:
+                        score=sum(g.area for g in corridors)+.15*math.hypot(ix,iz)
+                        candidates.append((score,ix,iz,angle,corridors,ends))
+        assert candidates,('car wash fit',loc.area,loc.bounds)
+        _,ix,iz,angle,corridors,entries=min(candidates,key=lambda x:x[0])
+        entry=entries[0];drive=unary_union(corridors)
+        wash_plan={'center':[ix,iz],'angle':angle}
     else:
         candidates=[(11.0,23),(14.0,23),(8.0,23)] if name=='recycling_plant_lv5' else [(-14,-9),(-10,1),(-12,10),(-23,16)]
         opts=[]
@@ -100,6 +136,8 @@ for name,(x,z) in specs:
     result[name]={'origin':[x,z],'yaw':yaw,'width':loc.bounds[2]-loc.bounds[0],'depth':loc.bounds[3]-loc.bounds[1],
         'outline':list(loc.exterior.coords),'site':tris(loc),'driveway':tris(to_local(drive)),'entry':entry,'entries':entries,'rows':rows,
         'road_clearance_m':round(site.distance(walk),3),'area_m2':round(site.area,2)}
+    if name=='car_wash_lv5':
+        result[name]['wash_plan']=wash_plan
     if name=='recycling_plant_lv5':
         opening=Point(entry).buffer(3.55).union(to_local(rail.buffer(2.1)))
         boundary=loc.buffer(-.38).boundary.difference(opening)

@@ -25,20 +25,22 @@ func _initialize() -> void:
     var bad := 0
     # Analytic camera coverage: ray parameter is camera-forward depth, not Euclidean distance.
     # Includes phone portrait, 16:9 and ultrawide aspect ratios, all legal pan/zoom corners.
-    for aspect in [0.46,1.0,16.0/9.0,2.4]:
-        for distance in [28.0,64.0,280.0,320.0]:
-            for x in [-100.0,0.0,100.0]:
-                for z in [-85.0,0.0,85.0]:
-                    var origin: Vector3 = Vector3(x,0,z)+cam.basis.z*distance
-                    for i in range(-4,5):
-                        for j in range(-3,4):
-                            var k := tan(deg_to_rad(cam.fov*.5))
-                            var ray: Vector3 = -cam.basis.z+cam.basis.x*(float(i)/4.0*k*aspect)+cam.basis.y*(float(j)/3.0*k)
-                            var depth := (-7.15-origin.y)/ray.y
-                            var p := origin+ray*depth
-                            samples+=1
-                            if ray.y>=0 or depth>=cam.far or absf(p.x)>=1900 or p.z<=-2200 or p.z>=2150:
-                                bad+=1
+    for yaw in range(0,360,45):
+        cam.rotation.y=deg_to_rad(float(yaw))
+        for aspect in [0.46,1.0,16.0/9.0,2.4]:
+            for distance in [28.0,64.0,280.0,320.0]:
+                for x in [-100.0,0.0,100.0]:
+                    for z in [-85.0,0.0,85.0]:
+                        var origin: Vector3 = Vector3(x,0,z)+cam.basis.z*distance
+                        for i in range(-4,5):
+                            for j in range(-3,4):
+                                var k := tan(deg_to_rad(cam.fov*.5))
+                                var ray: Vector3 = -cam.basis.z+cam.basis.x*(float(i)/4.0*k*aspect)+cam.basis.y*(float(j)/3.0*k)
+                                var depth := (-7.15-origin.y)/ray.y
+                                var p := origin+ray*depth
+                                samples+=1
+                                if ray.y>=0 or depth>=cam.far or absf(p.x)>=1900 or p.z<=-2200 or p.z>=2150:
+                                    bad+=1
     check(bad==0,"Camera coverage misses "+str(bad)+"/"+str(samples))
     print("ENVIRONMENT_CHECK ",failures," failures; frustum samples=",samples," misses=",bad)
     quit(1 if failures else 0)
