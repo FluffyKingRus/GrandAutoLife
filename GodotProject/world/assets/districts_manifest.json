@@ -34,32 +34,32 @@
     "kind": "business_territory",
     "level": 5,
     "origin": [
-      10,
-      -25
+      20,
+      -31
     ],
-    "yaw": 35,
-    "area_m2": 288.0,
-    "road_clearance_m": 0.835,
+    "yaw": 0,
+    "area_m2": 1629.86,
+    "road_clearance_m": 0.191,
     "entry": [
-      6.7,
-      5.999999999999999
+      10.999992132566968,
+      19.513550221233967
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 4653,
+    "triangles": 9347,
     "bounds_blender": [
       [
-        -12.0,
-        -18.824106216430664,
-        -0.004999995231628418
+        -28.917888641357422,
+        -21.20855712890625,
+        -0.005899994168430567
       ],
       [
-        12.0,
-        6.0,
-        12.6274995803833
+        21.0,
+        21.0,
+        15.026724815368652
       ]
     ],
-    "bytes": 330028
+    "bytes": 669072
   },
   "garage_coop_lv5": {
     "kind": "business_territory",
@@ -94,33 +94,33 @@
   },
   "railway_010": {
     "kind": "railway",
-    "length_m": 96.95,
+    "length_m": 124.8,
     "gauge_m": 1.52,
     "origin": [
       0,
       0
     ],
     "status": "visual single-track route",
-    "triangles": 5050,
+    "triangles": 6491,
     "bounds_blender": [
       [
-        7.875538349151611,
-        40.22393798828125,
-        0.019499998539686203
+        5.878248691558838,
+        40.22388458251953,
+        0.0
       ],
       [
-        100.07393646240234,
-        63.478153228759766,
-        0.20000000298023224
+        128.0,
+        72.0,
+        9.699999809265137
       ]
     ],
-    "bytes": 331412,
+    "bytes": 412324,
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
   },
   "freight_train_010": {
     "kind": "rail_vehicle",
-    "locomotive_length_m": 5.4,
-    "wagon_length_m": 4.8,
+    "locomotive_length_m": 6.6,
+    "wagon_length_m": 6.4,
     "origin": [
       0,
       0
@@ -129,17 +129,17 @@
     "triangles": 2212,
     "bounds_blender": [
       [
-        -2.9200000762939453,
+        -3.6415398120880127,
         -1.166200041770935,
         0.1599999964237213
       ],
       [
-        2.9200000762939453,
+        3.6415398120880127,
         1.166200041770935,
-        2.679999828338623
+        3.309999704360962
       ]
     ],
-    "bytes": 157248,
+    "bytes": 155712,
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
   }
 }
