@@ -7,28 +7,28 @@
       16
     ],
     "yaw": 35,
-    "area_m2": 140,
-    "road_clearance_m": 1.56,
+    "area_m2": 515.04,
+    "road_clearance_m": 0.104,
     "entry": [
-      0,
-      5.0
+      -17.182742317384697,
+      -1.909514627604782
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 3825,
+    "triangles": 11119,
     "bounds_blender": [
       [
-        -7.669038772583008,
-        -11.375736236572266,
-        -1.4901161193847656e-08
+        -19.25334358215332,
+        -16.79309844970703,
+        -2.9802322387695312e-08
       ],
       [
-        7.0,
-        5.0,
-        2.799999952316284
+        18.03817367553711,
+        7.430573463439941,
+        3.25
       ]
     ],
-    "bytes": 273484
+    "bytes": 762672
   },
   "recycling_plant_lv5": {
     "kind": "business_territory",
@@ -38,58 +38,108 @@
       -25
     ],
     "yaw": 35,
-    "area_m2": 288,
+    "area_m2": 288.0,
     "road_clearance_m": 0.835,
     "entry": [
       6.7,
-      6.0
+      5.999999999999999
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 3789,
+    "triangles": 4653,
     "bounds_blender": [
       [
         -12.0,
-        -18.88003158569336,
+        -18.824106216430664,
         -0.004999995231628418
       ],
       [
         12.0,
         6.0,
-        5.800000190734863
+        12.6274995803833
       ]
     ],
-    "bytes": 273944
+    "bytes": 330028
   },
   "garage_coop_lv5": {
     "kind": "business_territory",
     "level": 5,
     "origin": [
-      -1,
-      15
+      -8,
+      14
     ],
     "yaw": 35,
-    "area_m2": 504,
-    "road_clearance_m": 1.174,
+    "area_m2": 1714.36,
+    "road_clearance_m": 0.164,
     "entry": [
-      -14.0,
-      1.3
+      -11.285248361421997,
+      10.323889385470364
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 3639,
+    "triangles": 3667,
     "bounds_blender": [
       [
-        -17.08717155456543,
-        -9.0,
+        -26.59761619567871,
+        -30.803176879882812,
         -2.2351741790771484e-08
       ],
       [
-        14.0,
-        9.0,
-        3.049999952316284
+        28.589595794677734,
+        22.267192840576172,
+        3.434999942779541
       ]
     ],
-    "bytes": 258152
+    "bytes": 265508
+  },
+  "railway_010": {
+    "kind": "railway",
+    "length_m": 96.95,
+    "gauge_m": 1.52,
+    "origin": [
+      0,
+      0
+    ],
+    "status": "visual single-track route",
+    "triangles": 5050,
+    "bounds_blender": [
+      [
+        7.875538349151611,
+        40.22393798828125,
+        0.019499998539686203
+      ],
+      [
+        100.07393646240234,
+        63.478153228759766,
+        0.20000000298023224
+      ]
+    ],
+    "bytes": 331412,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+  },
+  "freight_train_010": {
+    "kind": "rail_vehicle",
+    "locomotive_length_m": 5.4,
+    "wagon_length_m": 4.8,
+    "origin": [
+      0,
+      0
+    ],
+    "status": "visual freight consist",
+    "triangles": 2212,
+    "bounds_blender": [
+      [
+        -2.9200000762939453,
+        -1.166200041770935,
+        0.1599999964237213
+      ],
+      [
+        2.9200000762939453,
+        1.166200041770935,
+        2.679999828338623
+      ]
+    ],
+    "bytes": 157248,
+    "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
   }
 }
