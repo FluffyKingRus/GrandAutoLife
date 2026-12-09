@@ -249,7 +249,9 @@ func _make_tools() -> void:
     camera_tools.name="CameraTools"
     camera_tools.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.add_child(camera_tools)
-    var compass:=_button("N 35°",Callable(world,"_reset_yaw"),"compass")
+    var compass:=_button("N 035°",Callable(world,"_reset_yaw"),"compass")
+    compass.add_theme_font_size_override("font_size",26)
+    compass.custom_minimum_size=Vector2(224,64)
     compass.name="Compass"
     camera_tools.add_child(compass)
     world.set("_compass",compass)
@@ -356,7 +358,11 @@ func _layout() -> void:
     stick.position=Vector2(margin,h-margin-diameter-(n.y+20 if portrait else 0))
     var ct:=camera_tools.get_combined_minimum_size()
     camera_tools.size=ct
-    camera_tools.position=Vector2(w-margin-ct.x,h-margin-ct.y-(n.y+20 if portrait else 0))
+    camera_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_KEEP_SIZE)
+    camera_tools.offset_right=-margin
+    camera_tools.offset_left=-margin-ct.x
+    camera_tools.offset_bottom=-margin-(n.y+20 if portrait else 0)
+    camera_tools.offset_top=camera_tools.offset_bottom-ct.y
     if is_instance_valid(overlay):
         var ow:=minf(w-2*margin,920)
         overlay.size=Vector2(ow,maxf(320,overlay.get_combined_minimum_size().y))

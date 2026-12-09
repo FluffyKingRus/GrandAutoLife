@@ -91,7 +91,7 @@ func _apply_camera() -> void:
 func _draw_camera() -> void:
     camera.rotation = Vector3(-PITCH,_display_yaw,0.0)
     if is_instance_valid(_compass):
-        _compass.text = "N " + str(int(round(rad_to_deg(fposmod(_display_yaw,TAU)))) % 360) + "°  ↺"
+        _compass.text = "N %03d°" % (int(round(rad_to_deg(fposmod(_display_yaw,TAU)))) % 360)
         _compass.tooltip_text = "Вернуть исходный ракурс"
     camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
 

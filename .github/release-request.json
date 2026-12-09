@@ -1,5 +1,5 @@
 {
-  "build": "011",
-  "source_commit": "83a3e16891d2ec31e3e5a8fe068da60efb47af7b",
-  "reason": "User-approved factory and railway publication; optimize fence and gate on all tests"
+  "build": "013",
+  "source_commit": "cc81cce413c4fee9eba23f360bb66e75fad14571",
+  "reason": "User-approved HUD and playable character; correct camera controls viewport anchoring; all checks required"
 }
