@@ -3,8 +3,8 @@
     "kind": "business_territory",
     "level": 5,
     "origin": [
-      -68,
-      16
+      10,
+      6
     ],
     "yaw": 35,
     "area_m2": 515.04,
@@ -15,20 +15,20 @@
     ],
     "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources",
     "status": "prototype geometry; no final textures",
-    "triangles": 5155,
+    "triangles": 6739,
     "bounds_blender": [
       [
-        -19.25334358215332,
-        -16.79309844970703,
+        -87.69413757324219,
+        -16.732526779174805,
         0.0
       ],
       [
         18.03817367553711,
-        7.430573463439941,
+        39.17657470703125,
         4.327499866485596
       ]
     ],
-    "bytes": 368396
+    "bytes": 472816
   },
   "recycling_plant_lv5": {
     "kind": "business_territory",
