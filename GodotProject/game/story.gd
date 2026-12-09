@@ -1,5 +1,6 @@
 extends Node3D
 const Saves=preload("res://game/save_store.gd")
+const Regions=preload("res://game/regions.gd")
 const SAVE_PATH="user://gal_progress_v1.json"
 const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
 const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей"}
@@ -392,10 +393,46 @@ func _refresh_carry() -> void:
 func set_profile(name_value: String,region: String,outfit: int,hair: int) -> bool:
     var cleaned:=name_value.strip_edges()
     if cleaned.length()<2 or cleaned.length()>32:return false
-    if region.length()<2 or region.length()>3 or not region.is_valid_int() or int(region)<=0:return false
-    profile={"name":cleaned,"region":region,"outfit":posmod(outfit,4),"hair":posmod(hair,4)}
+    var code:=Regions.canonical(region)
+    if code.is_empty():return false
+    profile={"name":cleaned,"region":code,"outfit":posmod(outfit,4),"hair":posmod(hair,4)}
     player.call("apply_appearance",profile["outfit"],profile["hair"])
     _save()
+    return true
+func reset_progress() -> bool:
+    if DisplayServer.get_name()!="headless":
+        # Delete recovery files first; if a deletion fails the primary save is kept.
+        for suffix in [".tmp",".bak",""]:
+            var path: String=SAVE_PATH+suffix
+            if FileAccess.file_exists(path):
+                var err:=DirAccess.remove_absolute(path)
+                if err!=OK:
+                    save_status="Не удалось удалить сохранение. Попробуй ещё раз."
+                    return false
+    profile={"name":"","region":"","outfit":0,"hair":0}
+    items=[]
+    searched=[]
+    installed=[]
+    carried={}
+    stage=0
+    dialogue_index=-1
+    next_item_id=1
+    target=""
+    message=""
+    save_blocked=false
+    save_status=""
+    _init_loot()
+    _rebuild_car()
+    _refresh_carry()
+    player.call("cancel_destination")
+    player.position=player.get("spawn")
+    player.set("last_safe",player.position)
+    player.velocity=Vector3.ZERO
+    for pair in [["age",18],["level",1],["xp",0],["xp_goal",100],["rubles",0],["vossens",20]]:
+        player.set(pair[0],pair[1])
+    player.call("apply_appearance",0,0)
+    world.set("_focus",Vector2(player.position.x,player.position.z))
+    world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
     return {"version":2,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}

@@ -1,5 +1,9 @@
 extends Control
 const TouchButton=preload("res://ui/touch_button.gd")
+const TouchName=preload("res://ui/touch_name.gd")
+const RegionWheel=preload("res://ui/region_wheel.gd")
+const HeroPreview=preload("res://ui/hero_preview.gd")
+const Regions=preload("res://game/regions.gd")
 const GOLD=Color("#e8b83d")
 const INK=Color("#202223")
 const LIGHT=Color("#f3f0e7")
@@ -44,6 +48,7 @@ var premium_label: Label
 var story: Node
 var profile_outfit:=0
 var profile_hair:=0
+var profile_preview: SubViewportContainer
 func _ready() -> void:
     world=get_parent().get_parent() as Node3D
     player=world.get_node("Player") as CharacterBody3D
@@ -64,11 +69,11 @@ func _ready() -> void:
     _layout()
     _select(0)
     var args:=OS.get_cmdline_user_args()
-    if not args.is_empty() and not ("--hud-view" in args or "--hud-menu-view" in args or "--character-view" in args):
+    if not args.is_empty() and not ("--hud-view" in args or "--hud-menu-view" in args or "--character-view" in args or "--profile-view" in args):
         visible=false
     if "--hud-menu-view" in args:
         _select(3)
-    if OS.has_feature("web") and str(story.get("profile").get("name","")).is_empty():
+    if "--profile-view" in args or (OS.has_feature("web") and str(story.get("profile").get("name","")).is_empty()):
         _open.call_deferred("Создание персонажа")
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
@@ -345,6 +350,8 @@ func _open(page: String) -> void:
     row.add_child(heading)
     close_button=_button("×",func():_select(0))
     row.add_child(close_button)
+    close_button.visible=page!="Создание персонажа"
+    main_group.visible=not _is_character_page()
     var lines: Array[String]=[]
     match page:
         "Инвентарь":
@@ -419,6 +426,18 @@ func _open(page: String) -> void:
             var profile_data: Dictionary=story.get("profile")
             lines=[str(profile_data.get("name",""))+" · "+str(player.get("age"))+" лет","Регион: "+str(profile_data.get("region","")),"Уровень "+str(player.get("level"))+" · "+str(player.get("xp"))+" XP",_money_text(int(player.get("rubles")))+" · "+str(player.get("vossens"))+" Воссенов",str(story.get("save_status"))]
             overlay_body.add_child(_button("Настроить персонажа",func():_open("Настройка персонажа"),"person"))
+            overlay_body.add_child(_button("Сбросить прогресс (тест)",func():_open("Сброс прогресса")))
+        "Сброс прогресса":
+            var warning:=_label("Удалить персонажа, деньги, детали, автомобиль и задания на этом устройстве?",26,Color("#ef917b"))
+            warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            overlay_body.add_child(warning)
+            overlay_body.add_child(_button("Отмена",func():_open("Профиль")))
+            var error:=_label("",22,Color("#ef917b"))
+            error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            overlay_body.add_child(error)
+            overlay_body.add_child(_button("Удалить и начать заново",func():
+                if bool(story.call("reset_progress")):_open("Создание персонажа")
+                else:error.text=str(story.get("save_status"))))
         "Ещё":
             overlay_body.add_child(_button("Профиль",func():_open("Профиль"),"person"))
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
@@ -441,48 +460,71 @@ func _open(page: String) -> void:
     overlay.show()
     _layout()
     _layout.call_deferred()
-    close_button.grab_focus()
+    if close_button.visible:close_button.grab_focus()
 func _carry_part(uid: String) -> void:
     if bool(story.call("pick_up",uid)):_go_to_chassis()
 func _go_to_chassis() -> void:
     _close()
     story.call("request","BareChassis")
+func _is_character_page() -> bool:
+    return current_page in ["Создание персонажа","Настройка персонажа"]
 func _profile_form() -> void:
     var data: Dictionary=story.get("profile")
     profile_outfit=int(data.get("outfit",0))
     profile_hair=int(data.get("hair",0))
-    var name_input:=LineEdit.new()
+    var welcome:=_label("Добро пожаловать в GrandAutoLife" if current_page=="Создание персонажа" else "Твой персонаж",26,GOLD)
+    welcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    welcome.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    overlay_body.add_child(welcome)
+    profile_preview=HeroPreview.new()
+    profile_preview.name="HeroPreview"
+    overlay_body.add_child(profile_preview)
+    profile_preview.call("setup",player.get("visual"))
+    profile_preview.call("apply",profile_outfit,profile_hair)
+    var appearance:=HBoxContainer.new()
+    overlay_body.add_child(appearance)
+    var clothing:=_button("Одежда "+str(profile_outfit+1)+" ›",func():pass)
+    clothing.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    clothing.pressed.connect(func():
+        profile_outfit=(profile_outfit+1)%4
+        clothing.text="Одежда "+str(profile_outfit+1)+" ›"
+        profile_preview.call("apply",profile_outfit,profile_hair))
+    appearance.add_child(clothing)
+    var hair:=_button("Волосы "+str(profile_hair+1)+" ›",func():pass)
+    hair.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    hair.pressed.connect(func():
+        profile_hair=(profile_hair+1)%4
+        hair.text="Волосы "+str(profile_hair+1)+" ›"
+        profile_preview.call("apply",profile_outfit,profile_hair))
+    appearance.add_child(hair)
+    var name_input:=TouchName.new() as LineEdit
+    name_input.name="CharacterName"
     name_input.placeholder_text="Имя персонажа"
     name_input.text=str(data.get("name",""))
     name_input.max_length=32
     name_input.custom_minimum_size.y=58
     overlay_body.add_child(name_input)
-    var region:=LineEdit.new()
-    region.placeholder_text="Код региона (например, 124)"
-    region.text=str(data.get("region",""))
-    region.max_length=3
-    region.custom_minimum_size.y=58
-    overlay_body.add_child(region)
-    var clothing:=_button("Одежда "+str(profile_outfit+1),func():pass)
-    clothing.pressed.connect(func():
-        profile_outfit=(profile_outfit+1)%4
-        clothing.text="Одежда "+str(profile_outfit+1)
-        player.call("apply_appearance",profile_outfit,profile_hair))
-    overlay_body.add_child(clothing)
-    var hair:=_button("Цвет волос "+str(profile_hair+1),func():pass)
-    hair.pressed.connect(func():
-        profile_hair=(profile_hair+1)%4
-        hair.text="Цвет волос "+str(profile_hair+1)
-        player.call("apply_appearance",profile_outfit,profile_hair))
-    overlay_body.add_child(hair)
+    if OS.has_feature("web"):
+        # Native browser dialog fallback, triggered only by a real press; no user string is evaluated.
+        overlay_body.add_child(_button("Не открылась клавиатура? Ввести имя",func():
+            var result: Variant=JavaScriptBridge.eval("window.prompt('Имя персонажа (до 32 символов)')",true)
+            if result is String:name_input.text=result.substr(0,32)))
+    overlay_body.add_child(_label("Регион автомобильных номеров",22,MUTED))
+    var wheel:=RegionWheel.new()
+    wheel.name="RegionWheel"
+    overlay_body.add_child(wheel)
+    wheel.call("select_code",str(data.get("region","")))
     var error:=_label("",21,Color("#ef917b"))
     error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     overlay_body.add_child(error)
-    overlay_body.add_child(_button("Сохранить",func():
-        if bool(story.call("set_profile",name_input.text,region.text,profile_outfit,profile_hair)):
+    overlay_body.add_child(_button("Начать игру" if current_page=="Создание персонажа" else "Сохранить",func():
+        if bool(story.call("set_profile",name_input.text,str(wheel.call("selected")),profile_outfit,profile_hair)):
             _close()
-        else:error.text="Имя: 2–32 символа. Код региона: 2–3 цифры.","",true))
+        else:error.text="Укажи имя от 2 до 32 символов.","",true))
+
 func _close() -> void:
+    if current_page=="Создание персонажа" and str(story.get("profile").get("name","")).is_empty():return
+    main_group.show()
     if current_page in ["Создание персонажа","Настройка персонажа"]:
         var data: Dictionary=story.get("profile")
         player.call("apply_appearance",int(data.get("outfit",0)),int(data.get("hair",0)))
@@ -512,6 +554,12 @@ func _layout() -> void:
     camera_tools.size=ct
     camera_tools.position=Vector2(w-margin-ct.x,nav_shell.position.y-ct.y-14)
     if is_instance_valid(overlay):
+        if _is_character_page():
+            var width_value:=minf(w-2*margin,720.0)
+            overlay.size=Vector2(width_value,h-2*margin)
+            overlay.position=Vector2((w-width_value)*.5,margin)
+            if is_instance_valid(profile_preview):profile_preview.custom_minimum_size.y=clampf(h*.36,220,440)
+            return
         var ow:=minf(w-2*margin,720.0)
         var available:=maxf(100.0,nav_shell.position.y-(top.position.y+top.size.y)-24)
         overlay.size=Vector2(ow,minf(available,clampf(float(overlay_body.get_combined_minimum_size().y)+26.0,190.0,510.0)))
