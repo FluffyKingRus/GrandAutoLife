@@ -25,6 +25,13 @@ func _initialize() -> void:
         for key in spec["solids"]:
             var m := item.find_child(key,true,false)
             check(m!=null and m.find_children("*","StaticBody3D",true,false).size()==1,"Collision "+str(key))
+    # Lock approved world layout: new wash must not displace any existing business.
+    var service := scene.get_node_or_null("ReferenceLayer/island_lv5") as Node3D
+    check(service!=null and service.position.distance_to(Vector3(-45,0,-7))<.01,"Service placement unchanged")
+    var wash := districts.get_node_or_null("car_wash_lv5") as Node3D
+    check(wash!=null and wash.position.distance_to(Vector3(-34,0,29))<.01,"Wash on separate coastal island")
+    var coop_site := districts.get_node_or_null("garage_coop_lv5") as Node3D
+    check(coop_site!=null and coop_site.position.distance_to(Vector3(-8,0,14))<.01,"Cooperative placement unchanged")
     var market := districts.get_node_or_null("parts_market_lv5")
     if market:
         check(market.find_child("Parking1",true,false)==null and market.find_child("Driveway",true,false)==null,"Market is pedestrian only")

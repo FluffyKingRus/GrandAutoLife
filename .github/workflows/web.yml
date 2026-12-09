@@ -61,10 +61,11 @@ jobs:
           set -euo pipefail
           mkdir -p review
           GODOT="$HOME/.local/bin/godot"
-          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 orbit180 orbit270 overview; do
+          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview; do
             args="--view-$mode"
             if [ "$mode" = overview ]; then args="--assets-preview"; fi
             if [ "$mode" = rail-tunnel ]; then args="--rail-tunnel-view"; fi
+            if [ "$mode" = market-wash ]; then args="--market-wash-view"; fi
             if [ "$mode" = orbit180 ]; then args="--assets-preview --yaw=180"; fi
             if [ "$mode" = orbit270 ]; then args="--assets-preview --yaw=270"; fi
             LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$PWD/review/$mode.png" --quit-after 3 --scene res://main.tscn -- $args 2>&1 | tee "review-$mode.log"

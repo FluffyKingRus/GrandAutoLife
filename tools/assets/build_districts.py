@@ -89,16 +89,21 @@ def market(data):
                 high=h+(.43 if i%3 else .22)
                 vs=[v(a,z-d/2,h),v(c,z-d/2,h),v(c,z,high),v(a,z,high),v(a,z+d/2,h),v(c,z+d/2,h)]
                 # Double-sided fabric thickness, irregular alternating canvas colours.
-                mesh('Canvas_stripe',vs,[(0,1,2,3),(3,2,5,4),(3,2,1,0),(4,5,2,3)],col if j%2==0 else M['white'])
+                # Distinct upper/lower surfaces joined at all six edges; no duplicate coplanar faces.
+                lower=[(p[0],p[1],p[2]-.028) for p in vs]
+                ring=[0,1,2,5,4,3]
+                fs=[(0,1,2,3),(3,2,5,4),(9,8,7,6),(10,11,8,9)]
+                fs.extend((a,b,b+6,a+6) for a,b in zip(ring,ring[1:]+ring[:1]))
+                mesh('Canvas_stripe',vs+lower,fs,col if j%2==0 else M['white'])
                 b('Canvas_valance',(a+c)/2,z+d/2,h-.10,c-a,.035,.20,col if j%2==0 else M['white'])
-            b('Open_counter',x,z+1.06,.91,w-.32,.58,.13,M['cardboard'],.015)
+            b('Open_counter',x,z+1.06,.91,w-.32,.58,.13,M['cardboard'])
             for xx in [x-w/2+.31,x+w/2-.31]:
                 for zz in [z+.84,z+1.28]:b('Table_leg',xx,zz,.46,.085,.085,.86,M['dark'])
             if i%3==2:
                 stick('Clothes_rack',(x-w/2+.2,z-.8,1.58),(x+w/2-.2,z-.8,1.58),.065,M['metal'])
                 for j in range(4):
                     xx=x-.9+j*.60
-                    b('Hanging_clothes',xx,z-.79,1.18,.43,.09,.66,M[['blue','red','cloth','green'][j]],.018)
+                    b('Hanging_clothes',xx,z-.79,1.18,.43,.09,.66,M[['blue','red','cloth','green'][j]])
     group('MarketStalls',shell)
     x,z=rows[1];marker('Sign',x,z+1.49,2.30)
     for i,(key,xz) in enumerate(zip(['PartsCounter','GoodsCounter','TraderCounter'],[rows[0],rows[2],rows[-2]])):
@@ -110,10 +115,10 @@ def market(data):
             if i%4==0:
                 for j in range(3):tyre(x-.87+j*.62,zz,1.10,.25)
                 for j in range(2):
-                    b('Battery',x-.28+j*.52,zz,1.12,.39,.27,.25,M['dark'],.01)
+                    b('Battery',x-.28+j*.52,zz,1.12,.39,.27,.25,M['dark'])
             elif i%4==1:
                 for j in range(3):
-                    xx=x-.83+j*.75;b('Stereo',xx,zz,1.11,.55,.24,.18,M['dark'],.012)
+                    xx=x-.83+j*.75;b('Stereo',xx,zz,1.11,.55,.24,.18,M['dark'])
                     b('Stereo_display',xx,zz+.14,1.12,.29,.02,.07,M['glass'])
                     rod('Knob',xx-.18,zz+.153,1.11,.045,.02,M['metal'],'y',8)
             elif i%4==2:
@@ -121,16 +126,16 @@ def market(data):
                     xx=x-.98+j*.63;b('Goods_box',xx,zz,1.10,.44,.28,.14,M['cloth'])
                     for k in range(4):rod('Jewellery_link',xx-.11+k*.071,zz,1.19,.045,.019,M['gold'],segments=8)
             else:
-                for j in range(3):b('Goods',x-.85+j*.82,zz,1.14,.55,.32,.27,M[['red','blue','cardboard'][j]],.01)
+                for j in range(3):b('Goods',x-.85+j*.82,zz,1.14,.55,.32,.27,M[['red','blue','cardboard'][j]])
             for j in range(2):b('Crate',x-.54+j*.55,z-.7,.28,.42,.45,.4,M['cardboard'])
     group('MarketGoods',stock)
     def yard():
         # Benches and small planters at the far side of the final row; no parking or drive lanes.
         for x,z in [(1.0,13.2),(4.5,13.2)]:
-            b('Bench',x,z,.48,1.7,.45,.13,M['cardboard'],.015)
+            b('Bench',x,z,.48,1.7,.45,.13,M['cardboard'])
             for xx in [x-.62,x+.62]:b('Leg',xx,z,.24,.13,.34,.44,M['dark'])
         for x,z in [(-12.2,.0),(-7.3,5.4),(12.3,6.6)]:
-            b('Planter',x,z,.24,.72,.72,.44,M['brick'],.025)
+            b('Planter',x,z,.24,.72,.72,.44,M['brick'])
             rod('Foliage',x,z,.58,.31,.30,M['green'],segments=8)
         for x,z in [(-10.8,-.4),(10.7,7.6),(2.0,12.4)]:
             rod('Lamp',x,z,1.6,.062,3.2,M['dark'],segments=8)

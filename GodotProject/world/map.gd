@@ -37,6 +37,9 @@ func _ready() -> void:
     if OS.has_feature("web") or "--assets-preview" in args or "--coast-view" in args:
         _focus = Vector2(-51,4)
         _distance = 64.0
+    if "--market-wash-view" in args:
+        _focus = Vector2(-51,16)
+        _distance = 83.0
     if "--wide-view" in args:
         _focus = Vector2.ZERO
         _distance = MAX_DISTANCE
