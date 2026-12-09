@@ -2,7 +2,7 @@ extends Node3D
 ## Three original district compounds; gameplay markers are data anchors only.
 const SITES := [
     {"id":"parts_market_lv5","origin":Vector3(-68,0,16),"label":"РЫНОК","pixel":.014,"solids":["MarketStalls"],"markers":["PartsCounter","GoodsCounter","TraderCounter"]},
-    {"id":"recycling_plant_lv5","origin":Vector3(10,0,-25),"label":"ВТОРСЫРЬЁ","pixel":.018,"solids":["ProcessingHall","RecyclingEquipment"],"markers":["Dropoff_glass","Dropoff_plastic","Dropoff_metal","Dropoff_paper","TruckUnload"]},
+    {"id":"recycling_plant_lv5","origin":Vector3(20,0,-31),"label":"ВТОРСЫРЬЁ","pixel":.018,"solids":["ProcessingHall","RecyclingEquipment","FactoryFence","LoadingCranes"],"markers":["Dropoff_glass","Dropoff_plastic","Dropoff_metal","Dropoff_paper","TruckUnload","FactoryGate","RailLoad1","RailLoad2"]},
     {"id":"garage_coop_lv5","origin":Vector3(-8,0,14),"label":"ГСК","pixel":.013,"solids":["GarageRows"],"markers":["RaceMeet","TuningBay","QuestMeet","StoryCourt"]}
 ]
 var loaded_count := 0
@@ -17,7 +17,7 @@ func _ready() -> void:
         item.name = id
         add_child(item)
         item.position = spec["origin"]
-        item.rotation_degrees.y = 35.0
+        item.rotation_degrees.y = 0.0 if id=="recycling_plant_lv5" else 35.0
         # Mesh collision only for walls and industrial equipment in this blockout.
         # Site paving uses original terrain collider; open bays remain open.
         for key in spec["solids"]:
@@ -51,7 +51,7 @@ func _ready() -> void:
 func _preview(pos: Vector3) -> void:
     var world := get_parent()
     world.set("_focus",Vector2(pos.x,pos.z))
-    world.set("_distance",48.0)
+    world.set("_distance",82.0 if pos.x>0 else 48.0)
     world.call("_apply_camera")
 
 func _smoke(item: Node3D, key: String) -> void:

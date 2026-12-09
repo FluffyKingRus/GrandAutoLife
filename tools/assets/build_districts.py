@@ -114,6 +114,19 @@ def market(data):
             rod('Lamp',x,z,1.6,.062,3.2,M['dark'],segments=8)
             b('Lamp_head',x,z,3.19,.38,.28,.12,M['white'])
     group('MarketYard',yard)
+def transform_group(o,scale,shift):
+    # join() applies all transforms, so vertices are already in the compound frame.
+    for p in o.data.vertices:
+        p.co.x=p.co.x*scale[0]+shift[0]
+        p.co.y=p.co.y*scale[1]-shift[1]
+        p.co.z=p.co.z*scale[2]+shift[2]
+    o.data.update()
+def move_anchor(name,scale,shift):
+    o=bpy.data.objects.get(name)
+    if o:
+        o.location.x=o.location.x*scale[0]+shift[0]
+        o.location.y=o.location.y*scale[1]-shift[1]
+        o.location.z=o.location.z*scale[2]+shift[2]
 def recycler(data):
     def building():
         # Tall factory, brick piers, industrial glazing, loading portals and stacks.
@@ -146,7 +159,9 @@ def recycler(data):
             rod('Stack_rim',xx,-4.05,hh-.11,.47,.22,M['metal'],segments=16)
             rod('Stack_mouth',xx,-4.05,hh+.01,.33,.035,M['dark'],segments=16)
             marker('Smoke'+('1' if xx< -5 else '2'),xx,-4.05,hh+.11)
-    group('ProcessingHall',building);marker('Sign',-4.8,.18,4.81)
+    hall=group('ProcessingHall',building);marker('Sign',-4.8,.18,4.81)
+    transform_group(hall,(1.40,1.65,1.19),(0,4.1,0))
+    for key in ['Sign','Smoke1','Smoke2']:move_anchor(key,(1.40,1.65,1.19),(0,4.1,0))
     def machinery():
         # recognizable hopper and inclined conveyor with belt, supports and roller drums
         x,z=6.9,-2.6
@@ -168,7 +183,8 @@ def recycler(data):
             rod('Roller',9.65,zz,hh,.19,1.52,M['metal'],'x',12)
         for zz,hh in [(0,.75),(-2.2,2.08)]:
             for xx in [8.95,10.35]:b('Conveyor_support',xx,zz,hh/2,.19,.19,hh,M['dark'])
-    group('RecyclingEquipment',machinery)
+    equipment=group('RecyclingEquipment',machinery)
+    transform_group(equipment,(1.30,1.25,1.18),(0,4.1,0))
     def sorting():
         # four public drop-off bins, visually differentiated. Open tops and sorted contents.
         for i,(color,goods) in enumerate([('green','glass'),('blue','plastic'),('yellow','metal'),('rust','paper')]):
@@ -186,9 +202,35 @@ def recycler(data):
         b('TruckScale',7.0,3.45,.083,3.7,4.5,.095,M['metal'])
         for xx in [5.25,8.75]:b('Scale_mark',xx,3.45,.141,.07,4.4,.015,M['yellow'])
         marker('TruckUnload',7,3.45,0)
-        fence_segment(-11.7,-5.8,11.7,-5.8)
-        fence_segment(-11.7,-5.8,-11.7,5.7)
-    group('ResourceSorting',sorting)
+    stock=group('ResourceSorting',sorting)
+    transform_group(stock,(1.20,1.0,1.0),(0,9.0,0))
+    for key in ['Dropoff_glass','Dropoff_plastic','Dropoff_metal','Dropoff_paper','TruckUnload']:move_anchor(key,(1.20,1.0,1.0),(0,9.0,0))
+    def cranes():
+        for i,(x,zc) in enumerate([(-9,-11),(4,-11)]):
+            for zz in [zc-3.1,zc+3.1]:
+                for xx in [x-1.25,x+1.25]:
+                    b('Crane_foot',xx,zz,.20,.75,.65,.36,M['dark'])
+                    stick('Crane_leg',(xx,zz,.38),(x+(-.78 if xx<x else .78),zz,5.8),.32,M['yellow'])
+                stick('Crane_brace',(x-1.25,zz,.75),(x+.78,zz,4.7),.12,M['dark'])
+                stick('Crane_brace',(x+1.25,zz,.75),(x-.78,zz,4.7),.12,M['dark'])
+            for xx in [x-.82,x+.82]:b('Crane_bridge',xx,zc,6.15,.42,7.0,.62,M['yellow'],.025)
+            for zz in [zc-2.7,zc+2.7]:b('Bridge_end',x,zz,6.15,2.0,.35,.55,M['yellow'])
+            b('Crane_trolley',x,zc+1.15,5.88,1.42,1.0,.43,M['dark'])
+            stick('Hoist_cable',(x,zc+1.15,5.66),(x,zc+1.15,4.55),.055,M['dark'])
+            b('Grab',x,zc+1.15,4.42,.73,.75,.30,M['metal'],.035)
+            marker('RailLoad'+str(i+1),x,zc,0)
+        for i in range(5):
+            for j in range(2):b('Finished_bale',-12+i*2.7,-6.8+j*.9,.47,1.23,.81,.82,M[['metal','green','cardboard','blue'][i%4]],.035)
+    group('LoadingCranes',cranes)
+    def perimeter():
+        for a,c in data['fence']:fence_segment(*a,*c)
+        ex,ez=data['entry']
+        for xx in [ex-3.0,ex+3.0]:b('Gate_pier',xx,ez-.55,1.35,.38,.38,2.65,M['brick'])
+        # Open gate leaves, truck clearance unrestricted.
+        for xx in [ex-3.05,ex+3.05]:
+            b('Gate_leaf',xx,ez-1.7,1.20,.12,2.1,2.35,M['blue'])
+        marker('FactoryGate',ex,ez,0)
+    group('FactoryFence',perimeter)
 def coop(data):
     def garages():
         counts={1:0,2:0}
@@ -246,7 +288,7 @@ for name,fn in [('parts_market_lv5',market),('recycling_plant_lv5',recycler),('g
         for p in o.data.vertices:
             q=o.matrix_world@p.co
             assert inside(q.x,-q.y),(name,o.name,tuple(q))
-    export(name,{'kind':'business_territory','level':5,'origin':data['origin'],'yaw':35,'area_m2':data['area_m2'],'road_clearance_m':data['road_clearance_m'],'entry':data['entry'],'provenance':'Original Blender-authored geometry; no imported third-party resources','status':'prototype geometry; no final textures'})
+    export(name,{'kind':'business_territory','level':5,'origin':data['origin'],'yaw':data['yaw'],'area_m2':data['area_m2'],'road_clearance_m':data['road_clearance_m'],'entry':data['entry'],'provenance':'Original Blender-authored geometry; no imported third-party resources','status':'prototype geometry; no final textures'})
     expected=[o.name for o in bpy.context.scene.objects if o.type in ('MESH','EMPTY')]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(out/(name+'.glb')))
@@ -272,6 +314,33 @@ def rails():
         o=b('Sleeper',p[0],p[1],.072,.22,2.35,.105,M['dark'])
         o.rotation_euler.z=-ang
 group('Track',rails)
+# Separate railroad tunnel: real open arch, inner shell and hillside covering the track.
+px,pz=rail['portal']
+def tunnel():
+    N=12
+    inner=[(-2.60,0),(-2.60,2.65)]+[(2.60*cos(pi-i*pi/N),2.65+2.60*sin(pi-i*pi/N)) for i in range(1,N+1)]+[(2.60,0)]
+    outer=[(-3.35,0),(-3.35,2.65)]+[(3.35*cos(pi-i*pi/N),2.65+3.35*sin(pi-i*pi/N)) for i in range(1,N+1)]+[(3.35,0)]
+    n=len(inner)
+    def ring(coords,x):return [v(x,pz+z,h) for z,h in coords]
+    verts=ring(inner,px)+ring(outer,px)+ring(inner,px+26)
+    fs=[(i,i+1,n+i+1,n+i) for i in range(n-1)]+[(i,2*n+i,2*n+i+1,i+1) for i in range(n-1)]
+    mesh('RailTunnelPortal',verts,fs,[M['concrete'],M['dark']],[0]*(n-1)+[1]*(n-1))
+    b('TunnelDarkEnd',px+29,pz,2.7,.25,5.2,5.4,M['dark'])
+    sections=[(0,7.0,6.6),(5,9.0,8.6),(14,10.0,9.7),(27,9.4,9.0),(32,8.5,8.0)]
+    V=[];F=[]
+    for dx,w,h in sections:
+        V.extend([v(px+dx,pz+z,hh) for z,hh in [(-w,0),(-w*.74,h*.57),(-3.35,h*.88),(0,h),(3.35,h*.88),(w*.74,h*.57),(w,0)]])
+    for i in range(len(sections)-1):
+        for j in range(6):F.append((7*i+j,7*i+j+1,7*(i+1)+j+1,7*(i+1)+j))
+    mesh('RailTunnelHill',V,F,M['wall'])
+    for side in [-1,1]:
+        pts=[v(px,pz+side*z,h) for z,h in [(3.35,0),(7,0),(5.18,3.76),(3.35,5.80),(3.35,2.65)]]
+        mesh('PortalWing',pts,[(0,1,2,3,4)],M['brick'])
+    arc=outer[1:-1]
+    top=[(z,6.60-.79*abs(z)/3.35) for z,h in arc]
+    mesh('PortalCrown',ring(arc,px)+ring(top,px),[(i,i+1,i+1+len(arc),i+len(arc)) for i in range(len(arc)-1)],M['wall'])
+    marker('RailPortal',px,pz,0)
+tunnel()
 export('railway_010',{'kind':'railway','length_m':round(rail['length'],2),'gauge_m':1.52,'origin':[0,0],'status':'visual single-track route'})
 # One locomotive and one wagon mesh, both centred at local origin, +X forward.
 reset();palette()
@@ -292,7 +361,8 @@ def loco():
     for z in [-.55,.55]:rod('Headlamp',2.63,z,1.65,.14,.10,M['white'],'x',10)
     for x in [-2.78,2.78]:b('Coupler',x,0,.60,.28,.34,.19,M['metal'])
     for j in range(5):b('Engine_vent',-.3+j*.47,.917,1.28,.28,.025,.42,M['dark'])
-group('Locomotive',loco)
+l=group('Locomotive',loco)
+transform_group(l,(1.22,1.0,1.25),(0,0,-.04))
 def wagon():
     wheels(4.8)
     b('Wagon_floor',0,0,.87,4.80,2.13,.18,M['rust'])
@@ -304,9 +374,10 @@ def wagon():
         b('Coupler',x*1.10,0,.60,.35,.34,.18,M['metal'])
     for j in range(4):
         b('Resource_bale',-1.66+j*1.1,0,1.29,.89,1.73,.69,M[['metal','cardboard','green','blue'][j]],.035)
-group('Wagon',wagon)
-export('freight_train_010',{'kind':'rail_vehicle','locomotive_length_m':5.4,'wagon_length_m':4.8,'origin':[0,0],'status':'visual freight consist'})
-for name,keys in [('railway_010',['Track','Ballast']),('freight_train_010',['Locomotive','Wagon'])]:
+w=group('Wagon',wagon)
+transform_group(w,(1.33,1.0,1.23),(0,0,-.035))
+export('freight_train_010',{'kind':'rail_vehicle','locomotive_length_m':6.6,'wagon_length_m':6.4,'origin':[0,0],'status':'visual freight consist'})
+for name,keys in [('railway_010',['Track','Ballast','RailTunnelPortal','RailPortal']),('freight_train_010',['Locomotive','Wagon'])]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(out/(name+'.glb')))
     assert all(bpy.data.objects.get(k) is not None for k in keys)

@@ -17,7 +17,7 @@ func _initialize() -> void:
         check(item!=null,"Missing "+id)
         if item==null:
             continue
-        check(absf(item.rotation_degrees.y-35.0)<.01,"Facing "+id)
+        check(absf(item.rotation_degrees.y-(0.0 if id=="recycling_plant_lv5" else 35.0))<.01,"Facing "+id)
         for key in ["SitePaving","PedestrianAccess" if id=="parts_market_lv5" else "Driveway","Entry","Sign"]:
             check(item.find_child(key,true,false)!=null,"Missing "+id+" "+key)
         for key in spec["markers"]:
@@ -50,6 +50,12 @@ func _initialize() -> void:
         for i in range(1,3):
             var a: Node3D = cars[i-1]
             var b: Node3D = cars[i]
-            check(a.position.distance_to(b.position)>4.4 and a.position.distance_to(b.position)<5.6,"Consist spacing")
+            check(a.position.distance_to(b.position)>6.0 and a.position.distance_to(b.position)<6.9,"Consist spacing")
+    check(rail.find_child("RailTunnelPortal",true,false)!=null,"Dedicated rail portal")
+    check(float(rail.get("length"))-float(rail.get("portal_distance"))>27.0,"Tunnel hides entire consist")
+    if cars.size()==3:
+        rail.set("clock",3.0+(float(rail.get("length"))-4.0-17.0)/4.4)
+        rail.call("advance",0.0)
+        check(not cars[0].visible and not cars[1].visible and not cars[2].visible,"All cars behind portal at destination")
     print("DISTRICTS_CHECK ",failures," failures")
     quit(1 if failures else 0)

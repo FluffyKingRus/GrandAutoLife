@@ -3,10 +3,11 @@ extends Node3D
 var curve := Curve3D.new()
 var consist: Array[Node3D] = []
 var length := 0.0
+var portal_distance := 0.0
 var clock := 0.0
 const SPEED := 4.4
-const OFFSETS := [0.0,5.35,10.45]
-const START := 14.0
+const OFFSETS := [0.0,6.65,13.20]
+const START := 17.0
 const END_MARGIN := 4.0
 const PAUSE := 3.0
 func _ready() -> void:
@@ -16,7 +17,10 @@ func _ready() -> void:
     if track==null or train==null or file==null:
         push_error("Missing railway assets")
         return
-    add_child(track.instantiate())
+    var rail_mesh := track.instantiate() as Node3D
+    add_child(rail_mesh)
+    if rail_mesh.find_child("RailTunnelPortal",true,false)==null:
+        push_error("Rail portal missing")
     var data: Variant = JSON.parse_string(file.get_as_text())
     if not data is Dictionary:
         push_error("Invalid railway path")
@@ -25,6 +29,7 @@ func _ready() -> void:
     for p: Array in data["points"]:
         curve.add_point(Vector3(float(p[0]),0.0,float(p[1])))
     length=curve.get_baked_length()
+    portal_distance=float(data["portal_distance"])
     if length<80.0:
         push_error("Rail route too short")
         return
@@ -41,6 +46,8 @@ func _ready() -> void:
         add_child(car)
         consist.append(car)
     advance(0.0)
+    if "--rail-tunnel-view" in OS.get_cmdline_user_args():
+        _preview.call_deferred()
     print("RAILWAY_READY cars=3")
 func _process(delta: float) -> void:
     advance(delta)
@@ -67,3 +74,12 @@ func advance(delta: float) -> void:
         var tangent := b-a
         consist[i].position=pos
         consist[i].rotation.y=atan2(-tangent.z,tangent.x)
+        consist[i].visible=d-3.8<portal_distance+5.0
+
+func _preview() -> void:
+    var world := get_parent()
+    world.set("_focus",Vector2(95,-62))
+    world.set("_distance",45.0)
+    world.call("_apply_camera")
+    clock=PAUSE+(portal_distance-START-3.0)/SPEED
+    advance(0.0)
