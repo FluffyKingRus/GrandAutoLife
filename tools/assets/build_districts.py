@@ -73,74 +73,64 @@ def kiosk(x,z,w,d,color,opened=True):
     roof('Gable',x,z,w+.14,d+.20,h,.30,M[color])
     b('Awning',x,fr+.29,2.18,w+.08,.62,.11,M[color],.018)
 def market(data):
-    rows=data['rows']
+    # Compact permanent parts-market hall: detailed real geometry, pedestrian frontage.
     def shell():
-        # Open fabric stalls: no masonry walls, shutters, or enclosed kiosk volumes.
-        for i,(x,z) in enumerate(rows):
-            col=M[['blue','red','green','rust','purple','yellow'][i%6]]
-            w=3.25 if i%3 else 3.05;d=2.65
-            h=2.12+.14*(i%3)
-            # Uneven rows of canvas strips over a pitched or shallow bowed canopy.
-            for xx in [x-w/2+.10,x+w/2-.10]:
-                for zz in [z-d/2+.10,z+d/2-.10]:
-                    b('Tent_pole',xx,zz,h/2,.085,.085,h,M['metal'])
-            for j in range(6):
-                a=x-w/2+j*w/6;c=x-w/2+(j+1)*w/6
-                high=h+(.43 if i%3 else .22)
-                vs=[v(a,z-d/2,h),v(c,z-d/2,h),v(c,z,high),v(a,z,high),v(a,z+d/2,h),v(c,z+d/2,h)]
-                # Double-sided fabric thickness, irregular alternating canvas colours.
-                # Distinct upper/lower surfaces joined at all six edges; no duplicate coplanar faces.
-                lower=[(p[0],p[1],p[2]-.028) for p in vs]
-                ring=[0,1,2,5,4,3]
-                fs=[(0,1,2,3),(3,2,5,4),(9,8,7,6),(10,11,8,9)]
-                fs.extend((a,b,b+6,a+6) for a,b in zip(ring,ring[1:]+ring[:1]))
-                mesh('Canvas_stripe',vs+lower,fs,col if j%2==0 else M['white'])
-                b('Canvas_valance',(a+c)/2,z+d/2,h-.10,c-a,.035,.20,col if j%2==0 else M['white'])
-            b('Open_counter',x,z+1.06,.91,w-.32,.58,.13,M['cardboard'])
-            for xx in [x-w/2+.31,x+w/2-.31]:
-                for zz in [z+.84,z+1.28]:b('Table_leg',xx,zz,.46,.085,.085,.86,M['dark'])
-            if i%3==2:
-                stick('Clothes_rack',(x-w/2+.2,z-.8,1.58),(x+w/2-.2,z-.8,1.58),.065,M['metal'])
-                for j in range(4):
-                    xx=x-.9+j*.60
-                    b('Hanging_clothes',xx,z-.79,1.18,.43,.09,.66,M[['blue','red','cloth','green'][j]])
+        b('Market_floor',0,0,.13,12,8,.24,M['concrete'],.025)
+        b('Back_wall',0,-3.87,1.70,12,.26,3.40,M['wall'])
+        for x in (-5.87,5.87):
+            b('Side_wall',x,-.8,1.70,.26,6.2,3.4,M['wall'])
+            b('Side_pier',x,3.12,1.70,.26,1.76,3.4,M['brick'])
+        for x in (-5.75,-1.30,1.30,5.75):
+            b('Front_pier',x,3.86,1.70,.38,.28,3.4,M['brick'])
+        for x in (-3.55,3.55):
+            b('Window_base',x,3.86,.42,4.05,.26,.84,M['wall'])
+            b('Window_frame',x,3.87,1.82,4.05,.19,1.95,M['dark'])
+            for dx in (-1.32,0,1.32):
+                b('Shop_glazing',x+dx,4.00,1.82,1.24,.035,1.74,M['glass'])
+                b('Window_highlight',x+dx,4.023,2.47,1.18,.012,.06,M['metal'])
+        b('Entry_header',0,3.86,3.03,2.62,.28,.74,M['brick'])
+        b('Front_fascia',0,3.94,3.30,12,.36,.48,M['brick'])
+        b('Roof',0,0,3.51,12.40,8.40,.26,M['dark'],.035)
+        for x in (-6.10,6.10):
+            b('Parapet',x,0,3.80,.16,8.3,.36,M['wall'])
+        for z in (-4.10,4.10):
+            b('Parapet',0,z,3.80,12.20,.16,.36,M['wall'])
+        b('Sign_board',0,4.20,3.61,4.55,.18,.84,M['rust'],.03)
+        # Striped fabric canopies over two display windows.
+        for x in (-3.55,3.55):
+            for i in range(10):
+                b('Awning_stripe',x-1.80+i*.40,4.59,2.68,.40,1.06,.10,M['yellow' if i%2==0 else 'white'],.01)
+                b('Awning_valance',x-1.80+i*.40,5.10,2.58,.40,.06,.20,M['yellow' if i%2==0 else 'white'])
+            for dx in (-1.85,1.85):
+                stick('Awning_brace',(x+dx,4.0,2.29),(x+dx,5.05,2.63),.055,M['metal'])
     group('MarketStalls',shell)
-    x,z=rows[1];marker('Sign',x,z+1.49,2.30)
-    for i,(key,xz) in enumerate(zip(['PartsCounter','GoodsCounter','TraderCounter'],[rows[0],rows[2],rows[-2]])):
-        x,z=xz;marker(key,x,z+1.83,0)
+    marker('Sign',0,4.31,3.62)
+    for key,x in [('PartsCounter',-3.5),('GoodsCounter',3.5),('TraderCounter',0)]:
+        marker(key,x,5.72,0)
+    def roof_details():
+        b('Skylight_frame',0,-.55,3.80,4.15,2.15,.22,M['metal'])
+        for x in (-1.45,0,1.45):
+            for z in (-1.04,-.05):
+                b('Skylight_glass',x,z,3.93,1.33,.89,.06,M['glass'])
+        for x,z in [(-4.4,-2.4),(4.4,-2.4),(4.4,2.1)]:
+            b('HVAC_base',x,z,3.75,1.22,.91,.18,M['metal'])
+            b('HVAC_unit',x,z,4.04,1.06,.77,.50,M['metal'],.035)
+            rod('Fan_grille',x,z,4.31,.27,.035,M['dark'],segments=12)
+            for i in range(5):b('Vent_slit',x-.32+i*.16,z+.40,4.02,.08,.018,.30,M['dark'])
+    group('MarketRoofDetails',roof_details)
     def stock():
-        # All stalls have merchandise; leave the 3m+ pedestrian aisles free.
-        for i,(x,z) in enumerate(rows):
-            zz=z+1.06
-            if i%4==0:
-                for j in range(3):tyre(x-.87+j*.62,zz,1.10,.25)
-                for j in range(2):
-                    b('Battery',x-.28+j*.52,zz,1.12,.39,.27,.25,M['dark'])
-            elif i%4==1:
-                for j in range(3):
-                    xx=x-.83+j*.75;b('Stereo',xx,zz,1.11,.55,.24,.18,M['dark'])
-                    b('Stereo_display',xx,zz+.14,1.12,.29,.02,.07,M['glass'])
-                    rod('Knob',xx-.18,zz+.153,1.11,.045,.02,M['metal'],'y',8)
-            elif i%4==2:
-                for j in range(4):
-                    xx=x-.98+j*.63;b('Goods_box',xx,zz,1.10,.44,.28,.14,M['cloth'])
-                    for k in range(4):rod('Jewellery_link',xx-.11+k*.071,zz,1.19,.045,.019,M['gold'],segments=8)
-            else:
-                for j in range(3):b('Goods',x-.85+j*.82,zz,1.14,.55,.32,.27,M[['red','blue','cardboard'][j]])
-            for j in range(2):b('Crate',x-.54+j*.55,z-.7,.28,.42,.45,.4,M['cardboard'])
+        for x in (-4.4,-3.25,3.25,4.4):
+            b('Display_crate',x,5.42,.37,.98,.66,.65,M['cardboard'])
+            for j in range(3):
+                if x<0:tyre(x-.30+j*.30,5.42,.84,.14)
+                else:b('Parts_box',x-.30+j*.30,5.42,.79,.25,.36,.21,M[['blue','red','metal'][j]])
+        for x in (-5.2,5.2):
+            b('Planter',x,5.64,.24,.68,.68,.44,M['brick'])
+            rod('Foliage',x,5.64,.58,.30,.34,M['green'],segments=8)
+        for x in (-2.0,2.0):
+            rod('Bollard',x,5.80,.35,.07,.66,M['dark'],segments=8)
     group('MarketGoods',stock)
-    def yard():
-        # Benches and small planters at the far side of the final row; no parking or drive lanes.
-        for x,z in [(1.0,13.2),(4.5,13.2)]:
-            b('Bench',x,z,.48,1.7,.45,.13,M['cardboard'])
-            for xx in [x-.62,x+.62]:b('Leg',xx,z,.24,.13,.34,.44,M['dark'])
-        for x,z in [(-12.2,.0),(-7.3,5.4),(12.3,6.6)]:
-            b('Planter',x,z,.24,.72,.72,.44,M['brick'])
-            rod('Foliage',x,z,.58,.31,.30,M['green'],segments=8)
-        for x,z in [(-10.8,-.4),(10.7,7.6),(2.0,12.4)]:
-            rod('Lamp',x,z,1.6,.062,3.2,M['dark'],segments=8)
-            b('Lamp_head',x,z,3.19,.38,.28,.12,M['white'])
-    group('MarketYard',yard)
+
 def transform_group(o,scale,shift):
     # join() applies all transforms, so vertices are already in the compound frame.
     for p in o.data.vertices:
@@ -348,6 +338,20 @@ def wash(data):
         marker('Vacuum',5.45,2.1,0);marker('EquipmentRoom',6.02,1.0,0)
     group('WashEquipment',equipment)
     marker('Sign',0,3.20,3.27)
+    # Two distinct marked 2.6 x 5.1 m drying stalls, outside the wash lanes.
+    from mathutils import Matrix
+    for i,(px,pz,pa) in enumerate(data['wash_plan']['drying'],1):
+        previous=set(bpy.context.scene.objects)
+        def drying_lines():
+            for x in (-1.25,1.25):b('Drying_line',x,0,.062,.07,5.0,.019,M['white'])
+            b('Drying_end',0,-2.48,.062,2.50,.075,.019,M['white'])
+            # Yellow corner accents distinguish drying from the wash lane.
+            for x in (-1.05,1.05):
+                b('Drying_corner',x,-2.34,.075,.25,.22,.02,M['yellow'])
+        group('DryingMarkings'+str(i),drying_lines)
+        marker('DryingParking'+str(i),0,0,0)
+        P=Matrix.Translation((px,-pz,0))@Matrix.Rotation(-math.radians(pa),4,'Z')
+        for o in set(bpy.context.scene.objects)-previous:o.matrix_world=P@o.matrix_world
     # Rotate and move the actual meshes and anchors in the parcel's local coordinate frame.
     from mathutils import Matrix
     T=Matrix.Translation((center[0],-center[1],0))@Matrix.Rotation(-angle,4,'Z')
@@ -370,7 +374,7 @@ for name,fn in [('parts_market_lv5',market),('recycling_plant_lv5',recycler),('g
         for p in o.data.vertices:
             q=o.matrix_world@p.co
             assert inside(q.x,-q.y),(name,o.name,tuple(q))
-    export(name,{'kind':'business_territory','level':5,'origin':data['origin'],'yaw':data['yaw'],'area_m2':data['area_m2'],'road_clearance_m':data['road_clearance_m'],'entry':data['entry'],'provenance':'Original Blender-authored geometry; no imported third-party resources','status':'prototype geometry; no final textures'})
+    export(name,{'kind':'business_territory','level':5,'origin':data['origin'],'yaw':data['yaw'],'area_m2':data['area_m2'],'road_clearance_m':data['road_clearance_m'],'entry':data['entry'],'provenance':'Original Blender-authored geometry; no imported third-party resources','status':'prototype geometry; no final textures',**({'wash_plan':data['wash_plan']} if name=='car_wash_lv5' else {})})
     expected=[o.name for o in bpy.context.scene.objects if o.type in ('MESH','EMPTY')]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(out/(name+'.glb')))

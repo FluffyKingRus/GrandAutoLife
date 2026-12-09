@@ -62,7 +62,7 @@ func _ready() -> void:
     if not args.is_empty() and not ("--hud-view" in args or "--hud-menu-view" in args or "--character-view" in args):
         visible=false
     if "--hud-menu-view" in args:
-        _select(1)
+        _select(3)
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
     var s:=StyleBoxFlat.new()
@@ -174,7 +174,8 @@ func _make_top() -> void:
     line.add_child(stats)
     var name_label:=_label("Ур. "+str(player.get("level"))+" · 18 лет",22)
     stats.add_child(name_label)
-    stats.add_child(_progress(float(player.get("xp")),float(player.get("xp_goal"))))
+    var xp_bar:=_progress(float(player.get("xp")),float(player.get("xp_goal")))
+    stats.add_child(xp_bar)
     var xp_label:=_label(str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP",19,MUTED)
     stats.add_child(xp_label)
     line.add_child(VSeparator.new())
@@ -182,7 +183,7 @@ func _make_top() -> void:
     m.icon=_icon("money",Color("#79b46a"))
     m.custom_minimum_size=Vector2(54,58)
     line.add_child(m)
-    balance_label=_label(str(player.get("rubles"))+" ₽",27)
+    balance_label=_label(_money_text(int(player.get("rubles"))),27)
     line.add_child(balance_label)
     line.add_child(VSeparator.new())
     var v:=_button("",func():_toggle_page("Магазин"),"gem")
@@ -190,13 +191,28 @@ func _make_top() -> void:
     v.custom_minimum_size=Vector2(54,58)
     line.add_child(v)
     premium_label=_label(str(player.get("vossens"))+" В",27,GOLD)
+    v.tooltip_text="Воссены · магазин"
+    m.tooltip_text="Рубли · магазин"
+    profile.tooltip_text="Профиль"
     line.add_child(premium_label)
     player.connect("stats_changed",func():
-        balance_label.text=str(player.get("rubles"))+" ₽"
+        balance_label.text=_money_text(int(player.get("rubles")))
         premium_label.text=str(player.get("vossens"))+" В"
         name_label.text="Ур. "+str(player.get("level"))+" · "+str(player.get("age"))+" лет"
-        xp_label.text=str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP")
+        xp_label.text=str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP"
+        xp_bar.max_value=float(player.get("xp_goal"))
+        xp_bar.value=float(player.get("xp"))
+        _layout.call_deferred())
 
+func _money_text(value: int) -> String:
+    if abs(value)>=1000000000:return "%.1f млрд ₽" % (float(value)/1000000000.0)
+    if abs(value)>=1000000:return "%.1f млн ₽" % (float(value)/1000000.0)
+    var s:=str(value)
+    var result:=""
+    for i in range(s.length()):
+        if i>0 and (s.length()-i)%3==0 and s[i-1]!="-":result+=" "
+        result+=s[i]
+    return result+" ₽"
 func _make_quest() -> void:
     quest=_panel(main_group,"QuestCard")
     var v:=VBoxContainer.new()
@@ -235,7 +251,7 @@ func _make_nav() -> void:
         icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         col.add_child(icon)
-        var name_label:=_label(NAV[i],18)
+        var name_label:=_label(NAV[i],22 if i!=1 else 19)
         name_label.name="Caption"
         name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         col.add_child(name_label)
@@ -292,10 +308,14 @@ func _sync_tabs() -> void:
     for i in range(tabs.size()):
         var b:=tabs[i]
         b.set_pressed_no_signal(i==active)
+        if i==active:
+            b.add_theme_stylebox_override("normal",_box(Color("#57451f"),GOLD,2,13))
+        else:
+            b.remove_theme_stylebox_override("normal")
         var col:=b.get_child(0)
         var icon:=col.get_node("Icon") as TextureRect
         var caption:=col.get_node("Caption") as Label
-        var tint:=INK if i==active else LIGHT
+        var tint:=GOLD if i==active else LIGHT
         icon.texture=_icon(["map","bag","car","quest","shop","more"][i],tint)
         caption.add_theme_color_override("font_color",tint)
 
@@ -319,7 +339,17 @@ func _open(page: String) -> void:
     match page:
         "Инвентарь": lines=["Инвентарь пуст.","Здесь будут найденные запчасти, ресурсы и вещи."]
         "Авто": lines=["У тебя пока нет автомобиля.","Первую машину предстоит собрать на свалке."]
-        "Задания": lines=["Глава 01 · Заколдобино","Первые детали","Сюжетные задания пока не активированы."]
+        "Задания":
+            for entry in [["Глава 01 · Заколдобино","Начало истории на свалке"],["Первые детали","Задание ещё не активировано"],["Сюжетные задания","Пока не активированы"]]:
+                var card:=_panel(overlay_body,"QuestEntry")
+                var stack:=VBoxContainer.new()
+                card.add_child(stack)
+                var title:=_label(entry[0],27,GOLD)
+                title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                stack.add_child(title)
+                var description:=_label(entry[1],23,MUTED)
+                description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                stack.add_child(description)
         "Магазин": lines=["0 ₽   •   20 Воссенов","Покупки и пополнение пока недоступны."]
         "Уведомления": lines=["Новых уведомлений нет."]
         "Профиль": lines=["Главный герой · 18 лет","Уровень 1 · 0 / 100 XP","0 ₽ · 20 Воссенов","Настройка внешности и имени — в следующем этапе."]
@@ -344,6 +374,7 @@ func _open(page: String) -> void:
     modal_shade.show()
     overlay.show()
     _layout()
+    _layout.call_deferred()
     close_button.grab_focus()
 func _close() -> void:
     menu_open=false
@@ -359,12 +390,11 @@ func _layout() -> void:
     var w:=size.x
     var h:=size.y
     if w<10 or h<10:return
-    var portrait:=w<h
     var margin:=16.0
     var top_width:=minf(w-2*margin,760.0)
     top.size=Vector2(top_width,0)
     top.position=Vector2(w-margin-top_width,margin)
-    quest.position=Vector2(margin,top.position.y+top.get_combined_minimum_size().y+14)
+    quest.position=Vector2(margin,top.position.y+top.size.y+14)
     quest.size=Vector2.ZERO
     var nw:=minf(w-2*margin,940.0)
     nav_shell.size=Vector2(nw,nav_shell.get_combined_minimum_size().y)
@@ -374,7 +404,7 @@ func _layout() -> void:
     camera_tools.position=Vector2(w-margin-ct.x,nav_shell.position.y-ct.y-14)
     if is_instance_valid(overlay):
         var ow:=minf(w-2*margin,720.0)
-        var available:=maxf(100.0,nav_shell.position.y-(top.position.y+top.get_combined_minimum_size().y)-24)
+        var available:=maxf(100.0,nav_shell.position.y-(top.position.y+top.size.y)-24)
         overlay.size=Vector2(ow,minf(available,clampf(float(overlay_body.get_combined_minimum_size().y)+26.0,190.0,510.0)))
         overlay.position=Vector2((w-ow)*.5,nav_shell.position.y-overlay.size.y-12)
 

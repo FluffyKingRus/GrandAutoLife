@@ -101,9 +101,30 @@ for name,(x,z) in specs:
                         score=sum(g.area for g in corridors)+.15*math.hypot(ix,iz)
                         candidates.append((score,ix,iz,angle,corridors,ends))
         assert candidates,('car wash fit',loc.area,loc.bounds)
-        _,ix,iz,angle,corridors,entries=min(candidates,key=lambda x:x[0])
+        # Reserve two drying stalls outside the full-width drive-through corridor.
+        # Prefer an orientation different from the old 10-degree local alignment.
+        solutions=[]
+        for score,ix,iz,angle,corridors,entries in candidates:
+            aligned=rotate(translate(loc,xoff=-ix,yoff=-iz),-angle,origin=(0,0))
+            free=aligned.buffer(-.18).difference(box(-4.95,-50,4.95,50)).difference(box(4.95,-3.3,7.5,3.3))
+            if free.is_empty:continue
+            spots=[]
+            for a in (0,90):
+                for xx in range(math.ceil(free.bounds[0]),math.floor(free.bounds[2])+1):
+                    for zz in range(math.ceil(free.bounds[1]),math.floor(free.bounds[3])+1):
+                        rect=translate(rotate(box(-1.3,-2.55,1.3,2.55),a,origin=(0,0)),xoff=xx,yoff=zz)
+                        if free.covers(rect):spots.append((xx,zz,a,rect))
+            for i,s in enumerate(spots):
+                for t in spots[i+1:]:
+                    if s[3].distance(t[3])<.10:continue
+                    # Keep stalls near each other and favor a direct, visibly rotated approach.
+                    penalty=.09*min(abs(angle-50),180-abs(angle-50))+.03*math.hypot(s[0]-t[0],s[1]-t[1])
+                    solutions.append((score+penalty,ix,iz,angle,corridors,entries,[list(s[:3]),list(t[:3])]))
+        assert solutions,('wash drying parking fit',loc.area)
+        _,ix,iz,angle,corridors,entries,drying=min(solutions,key=lambda x:x[0])
         entry=entries[0];drive=unary_union(corridors)
-        wash_plan={'center':[ix,iz],'angle':angle}
+        wash_plan={'center':[ix,iz],'angle':angle,'drying':drying}
+        print('WASH_DRIVE_AND_DRYING_OK',wash_plan)
     else:
         candidates=[(11.0,23),(14.0,23),(8.0,23)] if name=='recycling_plant_lv5' else [(-14,-9),(-10,1),(-12,10),(-23,16)]
         opts=[]
@@ -121,11 +142,10 @@ for name,(x,z) in specs:
     # Each structure envelope is selected against the real, nonrectangular site.
     rows=[]
     if name=='parts_market_lv5':
-        for zz,xs in [(-4.3,[-14,-10,-6,-2,2,6]),(2.5,[-7,-3,1,5,9]),(9.3,[-1,3,7,11])]:
-            for xx in xs:
-                env=box(xx-1.82,zz-1.56,xx+1.82,zz+1.92)
-                if loc.buffer(-.05).covers(env):rows.append([xx,zz])
-        assert len(rows)>=12,len(rows)
+        # Fixed 12 x 8 m enclosed hall, with clear front pedestrian apron.
+        assert loc.buffer(-.10).covers(box(-6.3,-4.3,6.3,6.1)), 'market building footprint'
+        rows=[[0,0]]
+
     elif name=='garage_coop_lv5':
         for row,zz,xs in [(1,-12,[-12,-8,-4,0,4,8]),(2,-3,[-8,-4,0,4,8,12,16])]:
             for xx in xs:

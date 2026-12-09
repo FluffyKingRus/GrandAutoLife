@@ -30,12 +30,18 @@ func _initialize() -> void:
     check(service!=null and service.position.distance_to(Vector3(-45,0,-7))<.01,"Service placement unchanged")
     var wash := districts.get_node_or_null("car_wash_lv5") as Node3D
     check(wash!=null and wash.position.distance_to(Vector3(-34,0,29))<.01,"Wash on separate coastal island")
+    if wash:
+        var p1:=wash.find_child("DryingParking1",true,false) as Node3D
+        var p2:=wash.find_child("DryingParking2",true,false) as Node3D
+        check(p1!=null and p2!=null,"Two drying parking spaces")
+        if p1 and p2:check(p1.position.distance_to(p2.position)>2.6,"Separate drying bays")
     var coop_site := districts.get_node_or_null("garage_coop_lv5") as Node3D
     check(coop_site!=null and coop_site.position.distance_to(Vector3(-8,0,14))<.01,"Cooperative placement unchanged")
     var market := districts.get_node_or_null("parts_market_lv5")
     if market:
         check(market.find_child("Parking1",true,false)==null and market.find_child("Driveway",true,false)==null,"Market is pedestrian only")
         check(market.find_child("PedestrianEntry1",true,false)!=null,"Pedestrian access")
+        check(market.find_child("MarketRoofDetails",true,false)!=null,"Permanent market hall and roof equipment")
     var factory := districts.get_node_or_null("recycling_plant_lv5")
     if factory:
         check(factory.find_children("StackSmoke","CPUParticles3D",true,false).size()==2,"Two smoke stacks")

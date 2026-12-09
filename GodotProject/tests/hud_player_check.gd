@@ -27,6 +27,24 @@ func _initialize() -> void:
         check(bool(h.get("menu_open")) and not bool(p.get("controls_enabled")),"Menu opens and stops movement "+str(index))
         h.call("_select",index)
         check(not bool(h.get("menu_open")) and bool(p.get("controls_enabled")),"Menu closes "+str(index))
+    # Reflow the actual HUD at portrait, landscape and tall portrait logical sizes.
+    var original_size:=h.size
+    for target in [Vector2(720,1280),Vector2(1280,720),Vector2(720,1560)]:
+        h.size=target
+        h.call("_layout")
+        h.call("_select",3)
+        await process_frame
+        await process_frame
+        var rect:=Rect2(Vector2.ZERO,h.size)
+        for id in ["TopHUD","NavigationBar","MenuPanel"]:
+            var c:=h.find_child(id,true,false) as Control
+            check(rect.grow(1.0).encloses(c.get_global_rect()),"Responsive "+id+" "+str(target))
+        var menu:=h.find_child("MenuPanel",true,false) as Control
+        var bottom:=h.find_child("NavigationBar",true,false) as Control
+        check(menu.get_global_rect().end.y<=bottom.get_global_rect().position.y,"Menu leaves navigation accessible")
+        h.call("_select",3)
+    h.size=original_size
+    h.call("_layout")
     var old:=p.global_position
     p.call("set_destination",old+Vector3(0,0,-1.2))
     for i in range(18):

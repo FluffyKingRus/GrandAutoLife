@@ -62,10 +62,11 @@ jobs:
           set -euo pipefail
           mkdir -p review
           GODOT="$HOME/.local/bin/godot"
-          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview hud-view hud-menu-view character-view hud-portrait; do
+          for mode in parts_market_lv5 recycling_plant_lv5 garage_coop_lv5 rail-tunnel car_wash_lv5 market-wash orbit180 orbit270 overview hud-view hud-menu-view character-view hud-portrait hud-menu-portrait; do
             args="--view-$mode"
             resolution=1648x928
             if [ "$mode" = hud-portrait ]; then args="--hud-view"; resolution=720x1280; fi
+            if [ "$mode" = hud-menu-portrait ]; then args="--hud-menu-view"; resolution=720x1280; fi
             if [ "$mode" = overview ]; then args="--assets-preview"; fi
             if [[ "$mode" == hud-view || "$mode" == hud-menu-view || "$mode" == character-view ]]; then args="--$mode"; fi
             if [ "$mode" = rail-tunnel ]; then args="--rail-tunnel-view"; fi
@@ -78,7 +79,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: districts-013-review
+          name: districts-014-review
           path: |
             review/*00000002.png
             GodotProject/world/assets/districts_manifest.json
@@ -88,10 +89,10 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           mkdir -p build/web
-          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal013.html" 2>&1 | tee export.log
-          for f in gal013.html gal013.js gal013.wasm gal013.pck; do test -s "build/web/$f"; done
-          mv build/web/gal013.html build/web/index.html
-          "$GODOT" --headless --main-pack "$PWD/build/web/gal013.pck" --quit-after 30 2>&1 | tee pack.log
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/gal014.html" 2>&1 | tee export.log
+          for f in gal014.html gal014.js gal014.wasm gal014.pck; do test -s "build/web/$f"; done
+          mv build/web/gal014.html build/web/index.html
+          "$GODOT" --headless --main-pack "$PWD/build/web/gal014.pck" --quit-after 30 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
           grep -F 'DISTRICTS_READY count=4' pack.log
           grep -F 'HUD_READY tabs=6' pack.log
@@ -123,10 +124,10 @@ jobs:
           git config user.name "GrandAutoLife asset builder"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f GodotProject/world/assets/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.glb GodotProject/world/assets/districts_manifest.json art/source/{parts_market_lv5,recycling_plant_lv5,garage_coop_lv5,car_wash_lv5,railway_010,freight_train_010}.blend GodotProject/world/railway_path.json
-          if ! git diff --cached --quiet; then git commit -m "Bake verified original district models and railway for 013"; git push origin HEAD:main; fi
+          if ! git diff --cached --quiet; then git commit -m "Bake verified original district models and railway for 014"; git push origin HEAD:main; fi
           SHA="$(git rev-parse HEAD)"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          printf '{"commit":"%s","map":"hud-player-013"}\n' "$SHA" > build/web/version.json
+          printf '{"commit":"%s","map":"market-wash-hud-014"}\n' "$SHA" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: grandautolife-web

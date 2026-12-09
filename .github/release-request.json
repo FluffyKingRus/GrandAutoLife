@@ -1,5 +1,5 @@
 {
-  "build": "013",
-  "source_commit": "6d17212f731eed0f3c10abcfe6a942766f201575",
-  "reason": "Fix character screenshot startup: parent owns camera initialization after children are ready. Retry full verified publication."
+  "build": "014",
+  "reason": "Approved mobile HUD, tap-to-walk, permanent market hall, road-aligned wash and two drying spaces",
+  "source_commit": "ca7d7a29d5979db6e119ed18a33dff4ecc1de8a7"
 }
