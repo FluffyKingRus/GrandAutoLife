@@ -353,9 +353,20 @@ func _open(page: String) -> void:
             else:
                 for item: Dictionary in items:
                     var card:=_panel(overlay_body,"Item")
+                    var row_item:=HBoxContainer.new()
+                    card.add_child(row_item)
                     var info:=_label(str(item["name"])+" · "+str(item["condition"])+"%",26)
                     info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                    card.add_child(info)
+                    info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                    row_item.add_child(info)
+                    if bool(story.call("can_install",str(item["id"]))) and story.get("carried").is_empty():
+                        row_item.add_child(_button("Взять",_carry_part.bind(str(item["uid"]))))
+            var hand: Dictionary=story.get("carried")
+            if not hand.is_empty():
+                overlay_body.add_child(_label("В руках: "+str(hand["name"]),24,GOLD))
+                overlay_body.add_child(_button("Убрать в инвентарь",func():
+                    story.call("put_away")
+                    _open("Инвентарь")))
         "Разговор":
             var script: Script=story.get_script()
             var dialogue: Array=script.get_script_constant_map()["DIALOGUE"]
@@ -371,7 +382,26 @@ func _open(page: String) -> void:
             lines=[str(story.get("message")),str(story.call("quest_text"))]
         "Создание персонажа","Настройка персонажа":
             _profile_form()
-        "Авто": lines=["У тебя пока нет автомобиля.","Первую машину предстоит собрать на свалке."]
+        "Авто","Сборка автомобиля":
+            var details:=_label(str(story.call("assembly_text")),25,GOLD)
+            details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            overlay_body.add_child(details)
+            var slots: Dictionary=story.get_script().get_script_constant_map()["COMPLETE"]
+            var names: Dictionary=story.get_script().get_script_constant_map()["PARTS"]
+            for id in slots:
+                var count:=int(story.call("count_installed",id))
+                var label:=_label(str(names[id])+"  "+str(count)+"/"+str(slots[id]),22,GOLD if count==int(slots[id]) else MUTED)
+                overlay_body.add_child(label)
+            var hand: Dictionary=story.get("carried")
+            if not hand.is_empty():
+                overlay_body.add_child(_label("В руках: "+str(hand["name"]),23))
+                if page=="Сборка автомобиля":
+                    overlay_body.add_child(_button("Установить деталь",func():
+                        if bool(story.call("install_carried")):_open("Сборка автомобиля")
+                    ,"",true))
+                else:overlay_body.add_child(_button("Отнести к кузову",_go_to_chassis))
+            else:overlay_body.add_child(_button("Выбрать деталь",func():_open("Инвентарь")))
+            if bool(story.call("can_roll")):lines=["Управление автомобилем будет доступно на следующем этапе."]
         "Задания":
             for entry in [["Глава 01 · Заколдобино","Начало истории на свалке"],["Первые детали",str(story.call("quest_text"))],["Сюжетные задания","Пока не активированы"]]:
                 var card:=_panel(overlay_body,"QuestEntry")
@@ -412,6 +442,11 @@ func _open(page: String) -> void:
     _layout()
     _layout.call_deferred()
     close_button.grab_focus()
+func _carry_part(uid: String) -> void:
+    if bool(story.call("pick_up",uid)):_go_to_chassis()
+func _go_to_chassis() -> void:
+    _close()
+    story.call("request","BareChassis")
 func _profile_form() -> void:
     var data: Dictionary=story.get("profile")
     profile_outfit=int(data.get("outfit",0))

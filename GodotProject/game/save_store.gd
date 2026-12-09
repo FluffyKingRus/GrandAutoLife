@@ -1,5 +1,5 @@
 extends RefCounted
-const VERSION:=1
+const VERSION:=2
 static func write(path: String,data: Dictionary) -> Error:
     var tmp:=path+".tmp"
     var f:=FileAccess.open(tmp,FileAccess.WRITE)
@@ -20,8 +20,19 @@ static func read(path: String) -> Dictionary:
         var raw: Variant=parser.data
         if not raw is Dictionary:continue
         if int(raw.get("version",0))>VERSION:return {"unsupported":true}
-        if int(raw.get("version",0))!=VERSION:continue
+        if int(raw.get("version",0))<1:continue
         if not raw.get("profile") is Dictionary or not raw.get("items") is Array or not raw.get("searched") is Array:continue
         if not raw.get("stats") is Dictionary:continue
+        if int(raw.get("version",0))==1:
+            # Keep old finds and XP; initialize new stock at story startup.
+            var uid:=1
+            for item in raw["items"]:
+                if item is Dictionary:
+                    item["uid"]=str(uid)
+                    uid+=1
+            raw["next_item_id"]=uid
+            raw["installed"]=[]
+            raw["carried"]={}
+            raw["version"]=2
         return raw
     return {}

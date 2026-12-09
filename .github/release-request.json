@@ -1,5 +1,5 @@
 {
-  "build": "015",
-  "reason": "Compact character HUD, mirrored camera, bilateral market tents, two-way traffic through both tunnel portals",
-  "source_commit": "e365aa4e136ffa5a08e201a5c42c7e8fda9d83b5"
+  "build": "017",
+  "reason": "First car assembly, finite scrap loot, carry and install parts, migration from 016; includes validated 016",
+  "source_commit": "f90643e26701872319b886b2abd5efdf55299620"
 }

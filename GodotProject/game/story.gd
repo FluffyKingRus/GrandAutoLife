@@ -2,11 +2,23 @@ extends Node3D
 const Saves=preload("res://game/save_store.gd")
 const SAVE_PATH="user://gal_progress_v1.json"
 const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
-const PARTS=[{"id":"wheel","name":"Колесо"},{"id":"radiator","name":"Радиатор"},{"id":"battery","name":"Аккумулятор"},{"id":"seat","name":"Сиденье"},{"id":"metal","name":"Металлолом"},{"id":"starter","name":"Стартер"}]
+const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей"}
+# Each pile has finite stock. Essential prototype parts are guaranteed across the three piles,
+# but search order, condition and bonus scrap are randomized. Radiator and doors are market stock.
+const LOOT=[["engine","wheel","metal"],["suspension","wheel","wheel","battery"],["seat","wheel","starter"]]
+const REQUIRED={"engine":1,"suspension":1,"wheel":4,"seat":1}
+const COMPLETE={"engine":1,"suspension":1,"wheel":4,"seat":1,"battery":1,"starter":1,"radiator":1,"doors":1}
 const PILES=[Vector3(3,0,-8),Vector3(8,0,-13),Vector3(8,0,-18)]
 var profile: Dictionary={"name":"","region":"","outfit":0,"hair":0}
 var items: Array=[]
 var searched: Array=[]
+var remaining: Dictionary={}
+var installed: Array=[]
+var carried: Dictionary={}
+var next_item_id:=1
+var chassis: Node3D
+var component_root: Node3D
+var carry_root: Node3D
 var stage:=0
 var dialogue_index:=-1
 var target:=""
@@ -24,9 +36,13 @@ func _ready() -> void:
     garage=world.get_node("GarageBlockout") as Node3D
     _make_yard()
     _make_grid()
+    _init_loot()
     if not DisplayServer.get_name()=="headless" and OS.get_cmdline_user_args().is_empty():
         _restore()
+    _rebuild_car()
+    _refresh_carry()
     print("STORY_READY piles=3 lines=8")
+    print("ASSEMBLY_READY slots=8")
 func hud() -> Control:
     return world.get_node("GameUI/HUD") as Control
 func _mat(c: String) -> StandardMaterial3D:
@@ -115,16 +131,27 @@ func _make_yard() -> void:
         shape.position.y=.50
         blocker.add_child(shape)
     # First chassis is a visible story prop, not yet an assembled/driveable car.
-    var chassis:=Node3D.new()
-    chassis.name="BareChassis"
-    add_child(chassis)
-    chassis.global_position=garage.to_global(Vector3(-5,0,-6))
-    chassis.global_rotation.y=garage.global_rotation.y
+    chassis=_anchor("BareChassis",Vector3(-5,0,-6),"Первая машина",Vector3(1.95,1.8,4.1),Vector3(-2,0,-6))
+    var collider:=StaticBody3D.new()
+    chassis.add_child(collider)
+    var collision:=CollisionShape3D.new()
+    var bounds:=BoxShape3D.new()
+    bounds.size=Vector3(1.75,1.45,3.8)
+    collision.shape=bounds
+    collision.position.y=.73
+    collider.add_child(collision)
     _box(chassis,Vector3(0,.35,0),Vector3(1.55,.18,3.8),"#925e42")
     for x in [-.73,.73]:
         _box(chassis,Vector3(x,.66,0),Vector3(.12,.48,3.2),"#a37250")
         for z in [-.92,.9]:_box(chassis,Vector3(x,1.05,z),Vector3(.10,.82,.10),"#925e42",Vector3(.18,0,0))
     _box(chassis,Vector3(0,1.46,0),Vector3(1.35,.10,1.9),"#925e42")
+    component_root=Node3D.new()
+    component_root.name="InstalledParts"
+    chassis.add_child(component_root)
+    carry_root=Node3D.new()
+    carry_root.name="CarriedPart"
+    player.add_child(carry_root)
+    carry_root.position=Vector3(0,1.0,-.52)
 func _make_grid() -> void:
     # Meter-based local yard routing, with clearance for the hero capsule.
     grid.region=Rect2i(-12,-20,25,20)
@@ -185,6 +212,8 @@ func _arrive() -> void:
         else:
             message="Покопайся в кучах — там ещё может быть что-нибудь полезное."
             hud().call("_open","Свалка")
+    elif id=="BareChassis" and stage>0:
+        hud().call("_open","Сборка автомобиля")
     elif stage==0:
         message="Сначала поговори с владельцем свалки."
         hud().call("_open","Свалка")
@@ -201,21 +230,165 @@ func advance_dialogue() -> void:
             _save()
         hud().call("_close")
     else:hud().call("_open","Разговор")
+func _init_loot() -> void:
+    remaining={}
+    for i in range(LOOT.size()):
+        var stock: Array=LOOT[i].duplicate()
+        stock.shuffle()
+        remaining["Pile"+str(i+1)]=stock
 func quest_text() -> String:
     if stage==0:return "Поговори с владельцем свалки."
     if stage==1:return "Обыщи одну из трёх куч хлама."
-    return "Первая деталь найдена. Обыщи оставшиеся кучи: "+str(searched.size())+" / 3."
+    if can_roll():return "Минимальная сборка готова! Радиатор и двери появятся на рынке."
+    if not carried.is_empty():return "Отнеси деталь к кузову и установи её."
+    return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
 func search(id: String) -> String:
-    if stage==0 or not id.begins_with("Pile") or not targets.has(id):return "Поиск пока недоступен."
-    if searched.has(id):return "Эта куча уже обыскана."
-    var part: Dictionary=PARTS[randi_range(0,PARTS.size()-1)]
-    var item: Dictionary={"id":part["id"],"name":part["name"],"condition":randi_range(25,75),"source":id}
+    if stage==0 or not remaining.has(id):return "Поиск пока недоступен."
+    if not carried.is_empty():return "Сначала отнеси деталь к кузову или убери её в инвентарь."
+    var stock: Array=remaining[id]
+    if stock.is_empty():return "Эта куча уже обыскана."
+    var part_id: String=stock.pop_back()
+    var item: Dictionary={"uid":str(next_item_id),"id":part_id,"name":PARTS[part_id],"condition":randi_range(25,75),"source":id}
+    next_item_id+=1
     items.append(item)
-    searched.append(id)
+    if stock.is_empty() and not searched.has(id):searched.append(id)
     stage=2
     player.set("xp",int(player.get("xp"))+10)
     _save()
-    return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет добавлен в инвентарь."
+    return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет добавлен в инвентарь. Осталось находок: "+str(stock.size())+"."
+func count_installed(id: String) -> int:
+    var count:=0
+    for part: Dictionary in installed:
+        if str(part["id"])==id:count+=1
+    return count
+func installed_total() -> int:
+    return installed.size()
+func total_slots() -> int:
+    var count:=0
+    for id in COMPLETE:count+=int(COMPLETE[id])
+    return count
+func can_roll() -> bool:
+    for id in REQUIRED:
+        if count_installed(id)<int(REQUIRED[id]):return false
+    return true
+func car_condition() -> int:
+    if installed.is_empty():return 0
+    var sum:=0
+    for part: Dictionary in installed:sum+=int(part["condition"])
+    return roundi(float(sum)/installed.size())
+func assembly_text() -> String:
+    return ("Минимальная сборка готова" if can_roll() else "На ходу пока не будет")+" · "+str(installed_total())+"/"+str(total_slots())+"\nСостояние установленных деталей: "+str(car_condition())+"%"
+func can_install(id: String) -> bool:
+    return COMPLETE.has(id) and count_installed(id)<int(COMPLETE[id])
+func pick_up(uid: String) -> bool:
+    if stage==0 or not carried.is_empty():return false
+    for i in range(items.size()):
+        var item: Dictionary=items[i]
+        if str(item.get("uid",""))!=uid:continue
+        if not can_install(str(item["id"])):return false
+        carried=item
+        items.remove_at(i)
+        _refresh_carry()
+        _save()
+        return true
+    return false
+func put_away() -> void:
+    if carried.is_empty():return
+    items.append(carried)
+    carried={}
+    _refresh_carry()
+    _save()
+func install_carried() -> bool:
+    if stage==0 or carried.is_empty():return false
+    var approach: Vector3=targets["BareChassis"]["approach"]
+    if player.global_position.distance_to(garage.to_global(approach))>1.3:return false
+    var id:=str(carried["id"])
+    if not can_install(id):return false
+    installed.append(carried)
+    carried={}
+    player.set("xp",int(player.get("xp"))+5)
+    _rebuild_car()
+    _refresh_carry()
+    _save()
+    return true
+func _clear_parts(node: Node3D) -> void:
+    for child in node.get_children():
+        node.remove_child(child)
+        child.queue_free()
+func _wheel(parent: Node3D,p: Vector3) -> void:
+    var tire:=CylinderMesh.new()
+    tire.top_radius=.32
+    tire.bottom_radius=.32
+    tire.height=.22
+    tire.radial_segments=24
+    _piece(parent,tire,p,"#292c2d",Vector3(0,0,PI/2))
+    var rim:=CylinderMesh.new()
+    rim.top_radius=.19
+    rim.bottom_radius=.19
+    rim.height=.235
+    rim.radial_segments=16
+    _piece(parent,rim,p,"#a2a3a0",Vector3(0,0,PI/2))
+    for sign_value in [-1,1]:
+        var hub:=CylinderMesh.new()
+        hub.top_radius=.065
+        hub.bottom_radius=.065
+        hub.height=.025
+        _piece(parent,hub,p+Vector3(sign_value*.125,0,0),"#41474a",Vector3(0,0,PI/2))
+func _part_model(parent: Node3D,id: String,p: Vector3) -> void:
+    match id:
+        "wheel":_wheel(parent,p)
+        "engine":
+            _box(parent,p,Vector3(.62,.42,.67),"#737572")
+            _box(parent,p+Vector3(0,.27,0),Vector3(.50,.13,.61),"#3b4347")
+            for i in range(4):_box(parent,p+Vector3(.33,.07,-.24+i*.16),Vector3(.09,.15,.07),"#966044")
+        "suspension":
+            _box(parent,p,Vector3(1.30,.10,.12),"#55595a")
+            for x in [-.48,.48]:
+                var spring:=CylinderMesh.new()
+                spring.top_radius=.08
+                spring.bottom_radius=.08
+                spring.height=.30
+                _piece(parent,spring,p+Vector3(x,.07,0),"#a07e49")
+        "seat":
+            _box(parent,p,Vector3(.46,.13,.47),"#6b5444")
+            _box(parent,p+Vector3(0,.27,.20),Vector3(.45,.46,.12),"#6b5444",Vector3(.1,0,0))
+        "battery":_box(parent,p,Vector3(.28,.22,.21),"#383b3c")
+        "starter":
+            var starter:=CylinderMesh.new()
+            starter.top_radius=.10
+            starter.bottom_radius=.10
+            starter.height=.27
+            _piece(parent,starter,p,"#7c807e",Vector3(0,0,PI/2))
+        "radiator":
+            _box(parent,p,Vector3(.65,.42,.09),"#555f62")
+            for i in range(9):_box(parent,p+Vector3(0,-.18+i*.045,-.06),Vector3(.60,.016,.025),"#949b9c")
+        "doors":_box(parent,p,Vector3(.08,.51,.91),"#9e6d4c")
+func _rebuild_car() -> void:
+    _clear_parts(component_root)
+    var wheels:=0
+    var positions: Array[Vector3]=[Vector3(-.84,.32,-1.25),Vector3(.84,.32,-1.25),Vector3(-.84,.32,1.25),Vector3(.84,.32,1.25)]
+    for part: Dictionary in installed:
+        var id:=str(part["id"])
+        match id:
+            "wheel":
+                if wheels<4:_wheel(component_root,positions[wheels])
+                wheels+=1
+            "engine":_part_model(component_root,id,Vector3(0,.67,-1.22))
+            "suspension":
+                _part_model(component_root,id,Vector3(0,.23,-1.25))
+                _part_model(component_root,id,Vector3(0,.23,1.25))
+            "seat":_part_model(component_root,id,Vector3(-.34,.59,.22))
+            "battery":_part_model(component_root,id,Vector3(.49,.65,-1.05))
+            "starter":_part_model(component_root,id,Vector3(.29,.50,-.88))
+            "radiator":_part_model(component_root,id,Vector3(0,.65,-1.65))
+            "doors":
+                for x in [-.77,.77]:_part_model(component_root,id,Vector3(x,.80,.04))
+func _refresh_carry() -> void:
+    _clear_parts(carry_root)
+    if not carried.is_empty():
+        _part_model(carry_root,str(carried["id"]),Vector3.ZERO)
+        carry_root.scale=Vector3(.55,.55,.55)
+
 func set_profile(name_value: String,region: String,outfit: int,hair: int) -> bool:
     var cleaned:=name_value.strip_edges()
     if cleaned.length()<2 or cleaned.length()>32:return false
@@ -225,7 +398,7 @@ func set_profile(name_value: String,region: String,outfit: int,hair: int) -> boo
     _save()
     return true
 func capture() -> Dictionary:
-    return {"version":1,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"version":2,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> void:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -244,6 +417,10 @@ func _restore() -> void:
     stage=clampi(int(data.get("stage",0)),0,2)
     items=data["items"]
     searched=data["searched"]
+    remaining=data.get("remaining",remaining)
+    installed=data.get("installed",[])
+    carried=data.get("carried",{})
+    next_item_id=maxi(1,int(data.get("next_item_id",1)))
     var stats: Dictionary=data["stats"]
     for key in ["age","level","xp","xp_goal","rubles","vossens"]:
         if stats.has(key):player.set(key,maxi(0,int(stats[key])))
