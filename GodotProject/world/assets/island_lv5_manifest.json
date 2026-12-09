@@ -1,0 +1,30 @@
+{
+  "kind": "business_island",
+  "level": 5,
+  "service_bays": 3,
+  "tire_shop_from_level": 3,
+  "parking_spaces": 4,
+  "site_area_m2": 425.55,
+  "origin_world": [
+    -45,
+    0,
+    -7
+  ],
+  "yaw": 35,
+  "collision": "two building footprint proxies; driveways decorative for now",
+  "triangles": 11453,
+  "bounds_blender": [
+    [
+      -13.711739540100098,
+      -13.821490287780762,
+      -0.010000020265579224
+    ],
+    [
+      16.952804565429688,
+      9.787615776062012,
+      4.525000095367432
+    ]
+  ],
+  "bytes": 820228,
+  "provenance": "Original Blender geometry from approved GAL concept sheets; no imported third-party resources"
+}
