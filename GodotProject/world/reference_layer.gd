@@ -15,7 +15,7 @@ func _ready() -> void:
     island.rotation_degrees.y = 35.0
     add_child(island)
     _collision("ServiceBuilding",Vector3(0,1.85,-2.7),Vector3(12.5,3.7,5.49))
-    _collision("TireShop",Vector3(9.6,1.5,3.5),Vector3(4.68,3.0,4.03))
+    _collision("TireShop",Vector3(9.6,1.5,3.5),Vector3(4.03,3.0,4.68))
     _sign("ServiceSign","АВТОСЕРВИС",.019)
     _sign("TireSign","ШИНОМОНТАЖ",.009)
     print("ORIGINAL_BUILDINGS_READY count=",building_count)

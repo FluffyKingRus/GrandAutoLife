@@ -21,4 +21,6 @@ func make(id: String) -> bool:
     return true
 func roll(distance: float) -> void:
     for wheel in wheels:
-        wheel.rotation.x = fposmod(wheel.rotation.x-distance/radius,TAU)
+        # Forward is -Z (Blender +Y). Negative X rotation rolls forward.
+        # Limit the *visual* spoke step to below half the 5-spoke period to avoid aliasing backwards at low FPS.
+        wheel.rotation.x = fposmod(wheel.rotation.x-clampf(distance/radius,0.0,.48),TAU)

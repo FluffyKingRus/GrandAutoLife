@@ -83,6 +83,17 @@ b("Tire machine",9.25,2.48,.77,.44,.53,1.20,blue)
 tire=join("TireShop",[o for o in bpy.context.scene.objects if o not in before and o.type=="MESH"])
 marker("TireBay",bay,5.74,0)
 marker("TireSign",cx,5.71,2.91)
+# Clockwise in the gameplay view: local +Z front becomes -X (shared parking).
+# Rotate around the building center, carrying the sign and entrance anchors with it.
+from mathutils import Matrix
+pivot=Vector(v(9.6,3.5,0))
+turn=Matrix.Translation(pivot) @ Matrix.Rotation(-pi/2,4,'Z') @ Matrix.Translation(-pivot)
+for name in ("TireShop","TireBay","TireSign"):
+    o=bpy.data.objects[name]
+    o.matrix_world=turn @ o.matrix_world
+bpy.context.view_layer.update()
+active(tire)
+bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 # Four standard spaces, 2.45 x 4.5m. 5.2m clear maneuvering aisle.
 before=set(bpy.context.scene.objects)
 for i in range(5):b("Parking divider",-5.3+i*2.45,7.55,.044,.075,4.50,.018,white,0)

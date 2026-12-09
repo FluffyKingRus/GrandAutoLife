@@ -53,7 +53,7 @@ func _ready() -> void:
     advance(0.0)
     print("TRAFFIC_READY cars=",cars.size()," routes=",routes.size()," local_bodies=",reference_count)
     print("ORIGINAL_TRAFFIC_READY cars=",original_count," types=",MODELS.size())
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
     advance(delta)
 func advance(delta: float) -> void:
     clock += maxf(delta,0.0)

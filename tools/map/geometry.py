@@ -70,12 +70,28 @@ for a,b,kind,line in paths:
         pts=[line.interpolate(d0+(d1-d0)*i/4) for i in range(5)]
         seg=LineString(pts).buffer(.085,cap_style=2).difference(clear).intersection(road.buffer(-.15))
         flat('yellow' if kind=='main' else 'white',seg,.075)
-for px,py,angle in D['crosswalks']:
-    x,z=world((px,py)); theta=math.radians(angle); ux,uz=math.cos(theta),math.sin(theta)/SIN; norm=math.hypot(ux,uz);ux/=norm;uz/=norm; vx,vz=-uz,ux
+# Zebra bars always run parallel to traffic, with their row spanning the road.
+# At ambiguous junctions select the intended approach explicitly, then snap to its centreline.
+crosswalk_edges=[("west_a","west_mid"),("west_b","west_cross"),("spur_junction","spur_end"),("west_mid","west_cross"),("west_bottom","west_cross"),("west_mid","west_bottom"),("east_entry","east_center"),("east_entry","east_upper_left"),("east_upper_left","east_upper_mid"),("east_top","east_upper_mid"),("east_upper_mid","east_upper_right"),("east_upper_mid","east_center"),("east_center","east_inner_top"),("east_lower_left","east_lower_mid"),("east_lower_mid","east_inner_top"),("east_lower_right","east_lower_join")]
+assert len(crosswalk_edges)==len(D['crosswalks'])
+crosswalk_report=[]
+for (px,py,_),edge in zip(D['crosswalks'],crosswalk_edges):
+    line=next(l for a,b,_,l in paths if (a,b)==edge or (b,a)==edge)
+    d=line.project(Point(world((px,py))))
+    # Move crossings away from the actual junction centre if the reference marker was on it.
+    d=max(4.7,min(line.length-4.7,d)) if line.length>=9.4 else line.length*.5
+    p=line.interpolate(d);a=line.interpolate(max(0,d-.5));b=line.interpolate(min(line.length,d+.5))
+    ux,uz=b.x-a.x,b.y-a.y;n=math.hypot(ux,uz);ux/=n;uz/=n;vx,vz=-uz,ux
+    x,z=p.x,p.y
+    coverage=0
     for j in range(-4,5):
         off=j*.69
         corners=[(x+ux*a+vx*(off+b),z+uz*a+vz*(off+b)) for a,b in [(-1,-.20),(1,-.20),(1,.20),(-1,.20)]]
-        flat('white',Polygon(corners).intersection(road.buffer(-.12)),.08)
+        stripe=Polygon(corners).intersection(road.buffer(-.12))
+        coverage+=stripe.area
+        flat('white',stripe,.08)
+    assert coverage>5.0,(edge,coverage)
+    crosswalk_report.append({"road":"/".join(edge),"center":[round(x,3),round(z,3)],"angle_deg":round(math.degrees(math.atan2(uz,ux)),2),"paint_area":round(coverage,2)})
 # Two yield marking bands from the reference.
 for cx,cy,angle in [(545,514,-48),(485,580,132)]:
     theta=math.radians(angle); ux,uz=math.cos(theta),math.sin(theta)/SIN; norm=math.hypot(ux,uz);ux/=norm;uz/=norm;vx,vz=-uz,ux
@@ -108,4 +124,5 @@ assert len(visit('west_end'))==len(node)
 assert 'east_entry' not in visit('west_end',frozenset(('gate','east_entry')))
 report={'lane_width_m':HALF,'road_width_m':HALF*2,'sidewalk_width_m':SIDE,'width_samples':len(widths),'sampled_width_range_m':[round(min(widths),3),round(max(widths),3)],'road_segments':len(paths),'junctions':sum(v>=3 for v in degree.values()),'road_area_m2':round(road.area,1),'plots':plots,'camera_pitch_deg':D['camera_pitch_deg'],'mesh_triangles':{k:sum(len(f)-2 for f in m['faces']) for k,m in meshes.items()}}
 report['environment']=environment_report
+report['crosswalks']=crosswalk_report
 Path(sys.argv[2]).write_text(json.dumps({'meshes':meshes,'report':report},separators=(',',':')));print(json.dumps(report,indent=2))

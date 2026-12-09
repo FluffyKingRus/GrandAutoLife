@@ -26,7 +26,7 @@ site=next(p for p in holes if p.contains(Point(0,0))).buffer(-1.65,quad_segs=8).
 assert site.geom_type=='Polygon' and site.area>200
 # Bounding envelopes include trim, roof overhangs, bollards and aprons.
 service=box(-6.48,-5.70,6.48,.30)
-tire=box(7.10,1.30,12.10,5.70)
+tire=box(7.10,.99,12.10,6.01)
 parking=box(-5.3,5.3,4.5,9.8)
 for name,p in [('service',service),('tire',tire),('parking',parking),('pedestrian',box(-7.85,-3.5,-6.85,1.5)),('planter1',box(-8.525,-1.525,-7.675,-.275)),('planter2',box(-7.075,3.925,-6.225,5.175)),('light1',box(-6.45,7,-5.75,7.2)),('light2',box(4.75,8.25,5.45,8.45))]:
     assert site.buffer(.015).covers(p),(name,p.difference(site).area)

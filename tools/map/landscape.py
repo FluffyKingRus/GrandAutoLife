@@ -71,6 +71,12 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         for j in range(len(ds)-1):
             a,b,c,d=grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]
             face("grass",[a,b,c]);face("grass",[a,c,d])
+    # Sample actual triangulated ground for tree placement; no floating trees.
+    def ground(x,z):
+        i=max(0,min(len(xs)-2,bisect.bisect_right(xs,x)-1));t=(x-xs[i])/(xs[i+1]-xs[i])
+        d=shore(x)-z;j=max(0,min(len(ds)-2,bisect.bisect_right(ds,d)-1));u=max(0.,min(1.,(d-ds[j])/(ds[j+1]-ds[j])))
+        a,b,c,e=grid[i][j][2],grid[i+1][j][2],grid[i+1][j+1][2],grid[i][j+1][2]
+        return a+(b-a)*t+(c-b)*u if t>=u else a+(e-a)*u+(c-e)*t
     # Only the genuine coastline has cliffs. Irregular layered rock, no island sides.
     for i,((x,z),(xx,zz)) in enumerate(zip(coastline,coastline[1:])):
         def p(x,z,k):
@@ -114,44 +120,36 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
             k=.20;aa=(a[0]*(1+k/3.85),a[1]+k if a[1]>2.7 else a[1]);bb=(b[0]*(1+k/3.85),b[1]+k if b[1]>2.7 else b[1])
             face("tunnel_trim",[v(*a,-.04),v(*b,-.04),v(*bb,-.04),v(*aa,-.04)])
         face("tunnel_dark",[v(*p,10.05) for p in inner])
-        # A continuous overburden covers the tunnel lining and joins the mountain.
-        # The front surface follows the outer arch; the actual aperture stays open.
+        # Smooth compact tunnel mound, without the intersecting broad side skirts.
+        # Each edge tapers to the actual base surface; the portal aperture is retained.
         cap=[]
-        sections=[(.035,5.1,6.8),(1.6,6.3,8.0),(4.,9.,12.0),(8.,13.,17.5),(12.,17.,22.0),(18.,20.,25.),(25.,22.,24.),(32.,24.,0.)]
-        for j,(d,w,h) in enumerate(sections):
+        sections=[(.035,0.),(1.5,0.09),(3.,.22),(5.,.45),(8.,.70),(11.,.94),(14.,1.),(18.,.85),(22.,.50),(27.,.18),(32.,0.)]
+        width=8.5
+        xs_cap=sorted(set([-width,-7.5,-6.5,-5.1,5.1,6.5,7.5,width]+[5.1*cos(pi*i/16) for i in range(17)]+[i*.5 for i in range(-16,17)]))
+        for d,blend in sections:
             row=[]
-            for i in range(25):
-                q=-1.+i/12.
-                x=q*w
-                wp=v(x,0.,d)
-                terrain=height(wp[0],-wp[1])
-                if j==0:
-                    y=2.8+4.0*sqrt(max(0.,1.-q*q))
-                else:
-                    y=max(terrain+.025,h*max(0.,1.-q*q)**.67)
+            for x in xs_cap:
+                wp=v(x,0.,d);base=ground(wp[0],-wp[1])
+                a=abs(x)
+                front_h=2.8+4.0*sqrt(max(0.,1.-(a/5.1)**2)) if a<=5.1 else 2.8*(1.-smooth(5.1,width,a))
+                side=1.-smooth(4.1,width,a)
+                # First 11m cover the tunnel lining; rear fades into the original mountain.
+                h=front_h*(1.-smooth(11.,32.,d))+8.5*blend*side
+                y=base+max(0.,h-base)*side if a>5.1 else max(base,h)
+                if d>=32. or a>=width:y=base
                 row.append(v(x,y,d))
             cap.append(row)
         for j in range(len(cap)-1):
-            for i in range(24):
+            for i in range(len(xs_cap)-1):
                 a,b,c,d=cap[j][i],cap[j][i+1],cap[j+1][i+1],cap[j+1][i]
+                # Omit wholly buried triangles, avoiding coplanar surface flicker.
+                if all(p[2]<=ground(p[0],-p[1])+.015 for p in (a,b,c,d)):continue
                 face("tunnel_hills",[a,b,c]);face("tunnel_hills",[a,c,d])
-        # Fill side skirts so the overburden is a closed landform, not a floating roof.
-        for i in (0,24):
-            for j in range(len(cap)-1):
-                a,b=cap[j][i],cap[j+1][i]
-                aa=(a[0],a[1],height(a[0],-a[1])-.05);bb=(b[0],b[1],height(b[0],-b[1])-.05)
-                face("tunnel_hills",[a,b,bb,aa])
         # Flared retaining walls alongside road approach.
         for side in (-1,1):
             pts=[v(side*4.85,0,-.2),v(side*5.6,0,-6.5),v(side*5.6,1.15,-6.5),v(side*4.85,3.8,-.2)]
             face("tunnel_masonry",pts)
             face("tunnel_trim",[pts[2],pts[3],v(side*5.1,3.8,-.2),v(side*5.85,1.15,-6.5)])
-    # Sample actual triangulated ground for tree placement; no floating trees.
-    def ground(x,z):
-        i=max(0,min(len(xs)-2,bisect.bisect_right(xs,x)-1));t=(x-xs[i])/(xs[i+1]-xs[i])
-        d=shore(x)-z;j=max(0,min(len(ds)-2,bisect.bisect_right(ds,d)-1));u=max(0.,min(1.,(d-ds[j])/(ds[j+1]-ds[j])))
-        a,b,c,e=grid[i][j][2],grid[i+1][j][2],grid[i+1][j+1][2],grid[i][j+1][2]
-        return a+(b-a)*t+(c-b)*u if t>=u else a+(e-a)*u+(c-e)*t
     # Verify the actual triangulated ground never intrudes into the approach roads.
     max_ground=0.
     clearance_samples=0

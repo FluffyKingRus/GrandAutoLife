@@ -12,6 +12,12 @@ on:
       - 'GodotProject/tests/environment_check.gd'
       - 'GodotProject/world/environment/**'
       - 'tools/map/**'
+      - 'tools/assets/build_island.py'
+      - 'tools/assets/island_layout.py'
+      - 'GodotProject/world/traffic/**'
+      - 'GodotProject/world/reference_layer.gd'
+      - 'GodotProject/tests/original_assets_check.gd'
+      - 'GodotProject/tests/traffic_check.gd'
       - '.github/workflows/map.yml'
 permissions:
   contents: read
@@ -41,6 +47,9 @@ jobs:
           python tools/map/geometry.py GodotProject/world/layout.json "$RUNNER_TEMP/mesh.json" | tee "$RUNNER_TEMP/map-review/geometry-report.json"
           "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/map/bake.py -- "$RUNNER_TEMP/mesh.json" GodotProject/world/map.glb
           cp GodotProject/world/map.glb "$RUNNER_TEMP/map-review/"
+          python tools/assets/island_layout.py GodotProject/world/layout.json "$RUNNER_TEMP/island.json"
+          "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/assets/build_island.py -- "$PWD" "$RUNNER_TEMP/island.json" 2>&1 | tee "$RUNNER_TEMP/map-review/island.log"
+          grep -F ISLAND_BLENDER_OK "$RUNNER_TEMP/map-review/island.log"
       - name: Verify Godot scene and collision
         shell: bash
         run: |
@@ -61,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/map-review/frames"
-          for mode in coast-view wide-view west-view east-view mountain-view shore-close; do
+          for mode in coast-view island-view mountain-view wide-view; do
             LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/bin/godot" --path GodotProject --rendering-method gl_compatibility --resolution 1648x928 --write-movie "$RUNNER_TEMP/map-review/frames/$mode.png" --quit-after 3 -- --$mode 2>&1 | tee "$RUNNER_TEMP/map-review/$mode.log"
             test -s "$RUNNER_TEMP/map-review/frames/${mode}00000002.png"
           done
@@ -88,7 +97,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add GodotProject/world/map.glb
+          git add -f GodotProject/world/assets/island_lv5.glb GodotProject/world/assets/island_lv5_manifest.json art/source/island_lv5.blend
           if ! git diff --cached --quiet; then
-            git commit -m "Bake validated GrandAutoLife map geometry"
+            git commit -m "Bake validated 008 map and rotated island geometry"
             git push origin HEAD:main
           fi

@@ -10,6 +10,10 @@ const INITIAL_DISTANCE := 280.0
 const MIN_DISTANCE := 28.0
 const MAX_DISTANCE := 320.0
 var _distance := INITIAL_DISTANCE
+var _display_focus := Vector2.ZERO
+var _display_distance := INITIAL_DISTANCE
+const CAMERA_RESPONSE := 19.0
+var _pinch_center := Vector2.ZERO
 # Unlit blockout palette: reference geometry is evaluated without exposure or fog.
 const BLOCKOUT_COLORS := {
     "extension_asphalt": "#665e5e", "extension_shoulder": "#b6ad91", "extension_mark": "#edc134",
@@ -62,7 +66,22 @@ func _ready() -> void:
         print("MAINLAND_READY coast=1 exits=2")
 
 func _apply_camera() -> void:
-    camera.position = Vector3(_focus.x, 0.0, _focus.y) + camera.basis.z * _distance
+    # Immediate sync reserved for initial framing, previews and teleports.
+    _display_focus = _focus
+    _display_distance = _distance
+    _draw_camera()
+
+func _draw_camera() -> void:
+    camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
+
+func _process(delta: float) -> void:
+    _smooth_camera(delta)
+
+func _smooth_camera(delta: float) -> void:
+    var weight := 1.0 - exp(-CAMERA_RESPONSE * maxf(delta,0.0))
+    _display_focus = _display_focus.lerp(_focus,weight)
+    _display_distance = lerpf(_display_distance,_distance,weight)
+    _draw_camera()
 
 func _move(delta: Vector2) -> void:
     # Screen-relative pan, projected onto the horizontal ground plane.
@@ -72,15 +91,15 @@ func _move(delta: Vector2) -> void:
     _focus -= (right * delta.x + back * delta.y / sin(PITCH)) * factor
     _focus.x = clampf(_focus.x, -100.0, 100.0)
     _focus.y = clampf(_focus.y, -85.0, 85.0)
-    _apply_camera()
 
 func _zoom(factor: float) -> void:
     # Dolly zoom with fixed FOV and camera orientation; focus remains fixed.
     _distance = clampf(_distance * factor, MIN_DISTANCE, MAX_DISTANCE)
-    _apply_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
+        if not _touches.is_empty():
+            return
         if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_MIDDLE:
             _dragging = event.pressed
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -90,15 +109,25 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event is InputEventMouseMotion and _dragging and _touches.is_empty():
         _move(event.relative)
     elif event is InputEventScreenTouch:
+        _dragging = false
         if event.pressed:
             _touches[event.index] = event.position
         else:
             _touches.erase(event.index)
         _pinch_distance = 0.0
+        if _touches.size() == 2:
+            var pair := _touches.values()
+            var first: Vector2 = pair[0]
+            var second: Vector2 = pair[1]
+            _pinch_distance = first.distance_to(second)
+            _pinch_center = (first+second)*.5
     elif event is InputEventScreenDrag:
+        if not _touches.has(event.index):
+            return
+        var previous: Vector2 = _touches[event.index]
         _touches[event.index] = event.position
         if _touches.size() == 1:
-            _move(event.relative)
+            _move(event.position-previous)
         elif _touches.size() == 2:
             var points := _touches.values()
             var a: Vector2 = points[0]
@@ -106,4 +135,7 @@ func _unhandled_input(event: InputEvent) -> void:
             var distance := a.distance_to(b)
             if _pinch_distance > 1.0 and distance > 1.0:
                 _zoom(_pinch_distance / distance)
+            var center := (a+b)*.5
+            _move(center-_pinch_center)
+            _pinch_center = center
             _pinch_distance = distance

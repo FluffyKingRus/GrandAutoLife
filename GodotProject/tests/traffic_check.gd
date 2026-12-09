@@ -11,7 +11,7 @@ func _initialize() -> void:
     await physics_frame
     await physics_frame
     var traffic := scene.get_node("Traffic")
-    traffic.set_physics_process(false)
+    traffic.set_process(false)
     var cars: Array = traffic.get("cars")
     var routes: Array = traffic.get("routes")
     check(cars.size()==12 and routes.size()==2,"Traffic count")
@@ -26,6 +26,16 @@ func _initialize() -> void:
         types[id] = int(types.get(id,0))+1
         var wheels: Array = car.get("wheels")
         check(wheels.size()==4,"Four independent wheel pivots: "+id)
+        for wheel: Node3D in wheels:
+            var old := wheel.rotation.x
+            car.call("roll",0.0)
+            check(absf(angle_difference(old,wheel.rotation.x))<.001,"Wheel stationary: "+id)
+        if wheels.size()==4:
+            var pivot: Node3D = wheels[0]
+            var old_angle := pivot.rotation.x
+            car.call("roll",.25)
+            var step := angle_difference(old_angle,pivot.rotation.x)
+            check(step<0.0 and step>-.63,"Forward wheel step without aliasing: "+id)
     check(types.size()==6,"Six independent types")
     for id in types:
         check(types[id]==2,"Two cars per type: "+str(id))

@@ -26,6 +26,11 @@ func _initialize() -> void:
         check(island.find_child(id,true,false)!=null,"Missing territory part "+id)
     var camera := scene.get_node("MapCamera") as Camera3D
     check(island.global_basis.z.dot(Vector3(camera.basis.z.x,0,camera.basis.z.z).normalized())>.999,"Service facade orientation")
+    var tire_bay := island.find_child("TireBay",true,false) as Node3D
+    if tire_bay:
+        var local_bay := island.to_local(tire_bay.global_position)
+        check(local_bay.x<7.6 and local_bay.z>3.5,"Tire entrance faces the shared yard")
+        check(tire_bay.global_basis.z.dot(-island.global_basis.x)>.999,"Tire sign and entrance rotated")
     print("ISLAND_CHECK ",failures," failures")
     for id in ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]:
         var car := load("res://world/assets/"+id+".glb") as PackedScene
