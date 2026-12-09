@@ -3,12 +3,33 @@ extends CharacterBody3D
 ## Temporary appearance; no skeletal customization or paid assets.
 const WALK_SPEED := 3.2
 const SPAWN_LOCAL := Vector3(4.0,.22,-2.0)
-var age := 18
-var level := 1
-var xp := 0
-var xp_goal := 100
-var rubles := 0
-var vossens := 20
+signal stats_changed
+var destination:=Vector3.ZERO
+var has_destination:=false
+var age := 18:
+    set(value):
+        age=value
+        stats_changed.emit()
+var level := 1:
+    set(value):
+        level=value
+        stats_changed.emit()
+var xp := 0:
+    set(value):
+        xp=value
+        stats_changed.emit()
+var xp_goal := 100:
+    set(value):
+        xp_goal=value
+        stats_changed.emit()
+var rubles := 0:
+    set(value):
+        rubles=value
+        stats_changed.emit()
+var vossens := 20:
+    set(value):
+        vossens=value
+        stats_changed.emit()
 var controls_enabled := true
 var follow_camera := true
 var joystick := Vector2.ZERO
@@ -124,6 +145,13 @@ func _make_model() -> void:
     _part(self,"PlayerMarker",ring,Vector3(0,.065,0),Vector3.ONE,mark)
 func set_joystick(value: Vector2) -> void:
     joystick=value.limit_length(1.0)
+func set_destination(point: Vector3) -> void:
+    if controls_enabled:
+        destination=point
+        has_destination=true
+func cancel_destination() -> void:
+    has_destination=false
+    joystick=Vector2.ZERO
 func _physics_process(delta: float) -> void:
     var raw:=joystick if controls_enabled else Vector2.ZERO
     if controls_enabled and not (get_viewport().gui_get_focus_owner() is LineEdit):
@@ -133,10 +161,21 @@ func _physics_process(delta: float) -> void:
     var right:=Vector3(camera.basis.x.x,0,camera.basis.x.z).normalized()
     var back:=Vector3(camera.basis.z.x,0,camera.basis.z.z).normalized()
     var dir: Vector3=right*raw.x+back*raw.y
+    if raw.length_squared()>.01:
+        has_destination=false
+    elif controls_enabled and has_destination:
+        var offset:=destination-global_position
+        offset.y=0
+        if offset.length()<.22:
+            cancel_destination()
+        else:
+            dir=offset.normalized()
     velocity.x=dir.x*WALK_SPEED
     velocity.z=dir.z*WALK_SPEED
     velocity.y=-.3 if is_on_floor() else maxf(velocity.y-18.0*delta,-20.0)
     move_and_slide()
+    if has_destination and dir.length_squared()>.01 and Vector2(get_real_velocity().x,get_real_velocity().z).length()<.08:
+        cancel_destination()
     if is_on_floor():
         last_safe=global_position
     if global_position.y<-.9 or absf(global_position.x)>110 or absf(global_position.z)>90:

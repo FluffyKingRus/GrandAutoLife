@@ -20,6 +20,10 @@ var _display_focus := Vector2.ZERO
 var _display_distance := INITIAL_DISTANCE
 const CAMERA_RESPONSE := 19.0
 var _pinch_center := Vector2.ZERO
+var _tap_start:=Vector2.ZERO
+var _tap_index:=-1
+var _tap_valid:=false
+var _mouse_tap:=false
 # Unlit blockout palette: reference geometry is evaluated without exposure or fog.
 const BLOCKOUT_COLORS := {
     "extension_asphalt": "#665e5e", "extension_shoulder": "#b6ad91", "extension_mark": "#edc134",
@@ -136,15 +140,30 @@ func _sync_pinch() -> void:
         _pinch_angle = (b-a).angle()
         _pinch_center = (a+b)*.5
 
+func _go_to_screen(point: Vector2) -> void:
+    if bool($GameUI/HUD.get("menu_open")):return
+    var origin:=camera.project_ray_origin(point)
+    var direction:=camera.project_ray_normal(point)
+    var query:=PhysicsRayQueryParameters3D.create(origin,origin+direction*1000.0,1)
+    var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+    if not hit.is_empty() and absf(float(hit.position.y))<.55 and hit.normal.y>.65:
+        $Player.call("set_destination",hit.position)
+
 func _input(event: InputEvent) -> void:
     # Releases over GUI must also clear tracked world gestures.
     if event is InputEventScreenTouch and not event.pressed and _touches.has(event.index):
+        if _tap_valid and _tap_index==event.index and event.position.distance_to(_tap_start)<18.0:
+            _go_to_screen.call_deferred(event.position)
+        _tap_valid=false
         _touches.erase(event.index)
         _sync_pinch()
     elif event is InputEventMouseButton and not event.pressed:
         if event.button_index==MOUSE_BUTTON_RIGHT:
             _rotating=false
         elif event.button_index==MOUSE_BUTTON_LEFT or event.button_index==MOUSE_BUTTON_MIDDLE:
+            if event.button_index==MOUSE_BUTTON_LEFT and _mouse_tap and event.position.distance_to(_tap_start)<18.0:
+                _go_to_screen.call_deferred(event.position)
+            _mouse_tap=false
             _dragging=false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -165,6 +184,9 @@ func _unhandled_input(event: InputEvent) -> void:
             _rotating = event.pressed
         elif event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_MIDDLE:
             _dragging = event.pressed
+            if event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+                _tap_start=event.position
+                _mouse_tap=true
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
             _zoom(0.87)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -173,11 +195,20 @@ func _unhandled_input(event: InputEvent) -> void:
         if _rotating:
             _orbit(-event.relative.x*.006)
         elif _dragging:
-            _move(event.relative)
+            if _mouse_tap and event.position.distance_to(_tap_start)>=18.0:
+                _mouse_tap=false
+            if not _mouse_tap:
+                _move(event.relative)
     elif event is InputEventScreenTouch:
         _dragging = false
         if event.pressed:
             _touches[event.index] = event.position
+            if _touches.size()==1:
+                _tap_start=event.position
+                _tap_index=event.index
+                _tap_valid=true
+            else:
+                _tap_valid=false
         else:
             _touches.erase(event.index)
         _rotating = false
@@ -188,7 +219,10 @@ func _unhandled_input(event: InputEvent) -> void:
         var previous: Vector2 = _touches[event.index]
         _touches[event.index] = event.position
         if _touches.size() == 1:
-            _move(event.position-previous)
+            if _tap_valid and event.position.distance_to(_tap_start)>=18.0:
+                _tap_valid=false
+            if not _tap_valid:
+                _move(event.position-previous)
         elif _touches.size() == 2:
             var points := _touches.values()
             var a: Vector2 = points[0]

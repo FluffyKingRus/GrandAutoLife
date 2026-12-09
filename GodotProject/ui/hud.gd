@@ -1,6 +1,5 @@
 extends Control
 const TouchButton=preload("res://ui/touch_button.gd")
-const Stick=preload("res://ui/joystick.gd")
 const GOLD=Color("#e8b83d")
 const INK=Color("#202223")
 const LIGHT=Color("#f3f0e7")
@@ -22,11 +21,12 @@ const ICONS={
 }
 var world: Node3D
 var player: CharacterBody3D
-var top: HBoxContainer
+var top: VBoxContainer
 var nav: HBoxContainer
 var quest: PanelContainer
 var camera_tools: VBoxContainer
-var stick: Control
+var overlay_scroll: ScrollContainer
+var nav_shell: PanelContainer
 var overlay: PanelContainer
 var overlay_body: VBoxContainer
 var heading: Label
@@ -70,17 +70,17 @@ func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBox
     s.border_color=border
     s.set_border_width_all(thickness)
     s.set_corner_radius_all(radius)
-    s.content_margin_left=15
-    s.content_margin_right=15
-    s.content_margin_top=10
-    s.content_margin_bottom=10
+    s.content_margin_left=8
+    s.content_margin_right=8
+    s.content_margin_top=6
+    s.content_margin_bottom=6
     s.shadow_color=Color(0,0,0,.32)
     s.shadow_size=4
     s.shadow_offset=Vector2(0,3)
     return s
 func _theme() -> Theme:
     var t:=Theme.new()
-    t.default_font_size=29
+    t.default_font_size=24
     t.set_color("font_color","Label",LIGHT)
     t.set_stylebox("panel","PanelContainer",_box(Color(.115,.12,.125,.94),Color("#817b69")))
     t.set_stylebox("normal","Button",_box(Color("#292b2d"),Color("#727067")))
@@ -113,7 +113,7 @@ func _label(text: String,font_size: int=29,c: Color=LIGHT) -> Label:
 func _button(text: String,action: Callable,id: String="",gold: bool=false) -> Button:
     var b:=TouchButton.new() as Button
     b.text=text
-    b.custom_minimum_size=Vector2(76,64)
+    b.custom_minimum_size=Vector2(64,58)
     if id!="":
         b.icon=_icon(id,INK if gold else LIGHT)
         b.expand_icon=true
@@ -142,59 +142,61 @@ func _progress(value: float,total: float) -> ProgressBar:
     p.mouse_filter=Control.MOUSE_FILTER_IGNORE
     return p
 func _make_top() -> void:
-    top=HBoxContainer.new()
+    top=VBoxContainer.new()
     top.name="TopHUD"
     top.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.add_child(top)
-    var logo:=_panel(top,"Logo")
+    var brand:=HBoxContainer.new()
+    brand.alignment=BoxContainer.ALIGNMENT_END
+    brand.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    top.add_child(brand)
     var rich:=RichTextLabel.new()
     rich.bbcode_enabled=true
     rich.text="[b][i]Grand[color=#e8b83d]Auto[/color]Life[/i][/b]"
     rich.fit_content=true
     rich.scroll_active=false
-    rich.custom_minimum_size=Vector2(228,0)
+    rich.custom_minimum_size=Vector2(272,44)
     rich.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    rich.add_theme_font_size_override("normal_font_size",30)
-    rich.add_theme_font_size_override("bold_italics_font_size",30)
-    logo.add_child(rich)
-    var profile:=_panel(top,"Profile")
+    rich.add_theme_font_size_override("bold_italics_font_size",35)
+    brand.add_child(rich)
+    brand.add_child(_button("",func():_toggle_page("Настройки"),"settings"))
+    brand.add_child(_button("",func():_toggle_page("Уведомления"),"bell"))
+    var status:=_panel(top,"PlayerStatus")
+    status.add_theme_stylebox_override("panel",_box(Color(.09,.10,.11,.96),GOLD,2,18))
     var line:=HBoxContainer.new()
-    profile.add_child(line)
-    line.add_child(_button("",func():_open("Профиль"),"person"))
+    status.add_child(line)
+    var profile:=_button("",func():_toggle_page("Профиль"),"person")
+    profile.custom_minimum_size=Vector2(64,70)
+    line.add_child(profile)
     var stats:=VBoxContainer.new()
-    stats.custom_minimum_size.x=208
+    stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    stats.custom_minimum_size.x=96
     line.add_child(stats)
-    stats.add_child(_label("Ур. 1  •  18 лет",28))
+    var name_label:=_label("Ур. "+str(player.get("level"))+" · 18 лет",22)
+    stats.add_child(name_label)
     stats.add_child(_progress(float(player.get("xp")),float(player.get("xp_goal"))))
-    stats.add_child(_label("0 / 100 XP",21,MUTED))
-    var money:=_panel(top,"Rubles")
-    var m:=HBoxContainer.new()
-    money.add_child(m)
-    var mi:=TextureRect.new()
-    mi.texture=_icon("money",Color("#79b46a"))
-    mi.custom_minimum_size=Vector2(44,44)
-    mi.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    mi.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    mi.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    m.add_child(mi)
-    balance_label=_label(str(player.get("rubles"))+" ₽",32)
-    m.add_child(balance_label)
-    m.add_child(_button("+",func():_open("Магазин"),"",true))
-    var premium:=_panel(top,"Vossens")
-    var v:=HBoxContainer.new()
-    premium.add_child(v)
-    var gem:=TextureRect.new()
-    gem.texture=_icon("gem",Color("#42b8e5"))
-    gem.custom_minimum_size=Vector2(44,44)
-    gem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    gem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    gem.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    v.add_child(gem)
-    premium_label=_label(str(player.get("vossens")),32)
-    v.add_child(premium_label)
-    v.add_child(_button("+",func():_open("Магазин"),"",true))
-    top.add_child(_button("",func():_open("Уведомления"),"bell"))
-    top.add_child(_button("",func():_open("Настройки"),"settings"))
+    var xp_label:=_label(str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP",19,MUTED)
+    stats.add_child(xp_label)
+    line.add_child(VSeparator.new())
+    var m:=_button("",func():_toggle_page("Магазин"),"money")
+    m.icon=_icon("money",Color("#79b46a"))
+    m.custom_minimum_size=Vector2(54,58)
+    line.add_child(m)
+    balance_label=_label(str(player.get("rubles"))+" ₽",27)
+    line.add_child(balance_label)
+    line.add_child(VSeparator.new())
+    var v:=_button("",func():_toggle_page("Магазин"),"gem")
+    v.icon=_icon("gem",GOLD)
+    v.custom_minimum_size=Vector2(54,58)
+    line.add_child(v)
+    premium_label=_label(str(player.get("vossens"))+" В",27,GOLD)
+    line.add_child(premium_label)
+    player.connect("stats_changed",func():
+        balance_label.text=str(player.get("rubles"))+" ₽"
+        premium_label.text=str(player.get("vossens"))+" В"
+        name_label.text="Ур. "+str(player.get("level"))+" · "+str(player.get("age"))+" лет"
+        xp_label.text=str(player.get("xp"))+" / "+str(player.get("xp_goal"))+" XP")
+
 func _make_quest() -> void:
     quest=_panel(main_group,"QuestCard")
     var v:=VBoxContainer.new()
@@ -208,12 +210,15 @@ func _make_nav() -> void:
     nav=HBoxContainer.new()
     nav.name="BottomMenu"
     nav.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    main_group.add_child(nav)
+    nav_shell=_panel(main_group,"NavigationBar")
+    nav_shell.add_theme_stylebox_override("panel",_box(Color(.08,.09,.10,.96),Color("#817b69"),2,18))
+    nav_shell.add_child(nav)
     for i in range(NAV.size()):
         var id: String=["map","bag","car","quest","shop","more"][i]
         var b:=_button("",_select.bind(i))
         b.name="Tab"+str(i)
-        b.custom_minimum_size=Vector2(164,112)
+        b.custom_minimum_size=Vector2(90,102)
+        b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         b.toggle_mode=true
         var col:=VBoxContainer.new()
         col.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -225,29 +230,25 @@ func _make_nav() -> void:
         var icon:=TextureRect.new()
         icon.name="Icon"
         icon.texture=_icon(id)
-        icon.custom_minimum_size=Vector2(48,48)
+        icon.custom_minimum_size=Vector2(44,44)
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         col.add_child(icon)
-        var name_label:=_label(NAV[i],25)
+        var name_label:=_label(NAV[i],18)
         name_label.name="Caption"
         name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         col.add_child(name_label)
         nav.add_child(b)
         tabs.append(b)
 func _make_tools() -> void:
-    stick=Stick.new()
-    stick.name="Joystick"
-    main_group.add_child(stick)
-    stick.connect("direction_changed",Callable(player,"set_joystick"))
     camera_tools=VBoxContainer.new()
     camera_tools.name="CameraTools"
     camera_tools.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.add_child(camera_tools)
     var compass:=_button("N 035°",Callable(world,"_reset_yaw"),"compass")
-    compass.add_theme_font_size_override("font_size",26)
-    compass.custom_minimum_size=Vector2(224,64)
+    compass.add_theme_font_size_override("font_size",20)
+    compass.custom_minimum_size=Vector2(124,58)
     compass.name="Compass"
     camera_tools.add_child(compass)
     world.set("_compass",compass)
@@ -260,17 +261,34 @@ func _locate_player() -> void:
 func _make_overlay() -> void:
     modal_shade=ColorRect.new()
     modal_shade.name="ModalShade"
-    modal_shade.color=Color(0,0,0,.46)
+    modal_shade.color=Color(0,0,0,.18)
     modal_shade.mouse_filter=Control.MOUSE_FILTER_STOP
     add_child(modal_shade)
+    move_child(modal_shade,0)
     modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     overlay=_panel(self,"MenuPanel")
+    overlay.add_theme_stylebox_override("panel",_box(Color(.10,.11,.12,.97),GOLD,2,20))
+    overlay_scroll=ScrollContainer.new()
+    overlay_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    overlay.add_child(overlay_scroll)
     overlay_body=VBoxContainer.new()
-    overlay.add_child(overlay_body)
+    overlay_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    overlay_scroll.add_child(overlay_body)
     overlay.hide()
     modal_shade.hide()
 func _select(index: int) -> void:
-    active=clampi(index,0,NAV.size()-1)
+    var next:=clampi(index,0,NAV.size()-1)
+    if next==0 or (menu_open and current_page==NAV[next]):
+        _close()
+    else:
+        _open(NAV[next])
+func _toggle_page(page: String) -> void:
+    if menu_open and current_page==page:
+        _close()
+    else:
+        _open(page)
+func _sync_tabs() -> void:
+    active=NAV.find(current_page) if menu_open else 0
     for i in range(tabs.size()):
         var b:=tabs[i]
         b.set_pressed_no_signal(i==active)
@@ -280,21 +298,19 @@ func _select(index: int) -> void:
         var tint:=INK if i==active else LIGHT
         icon.texture=_icon(["map","bag","car","quest","shop","more"][i],tint)
         caption.add_theme_color_override("font_color",tint)
-    if active==0:
-        _close()
-    else:
-        _open(NAV[active])
+
 func _open(page: String) -> void:
     menu_open=true
     current_page=page
     player.set("controls_enabled",false)
-    stick.call("cancel")
+    player.call("cancel_destination")
+    _sync_tabs()
     for child in overlay_body.get_children():
         overlay_body.remove_child(child)
         child.queue_free()
     var row:=HBoxContainer.new()
     overlay_body.add_child(row)
-    heading=_label(page,39,GOLD)
+    heading=_label(page,34,GOLD)
     heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     row.add_child(heading)
     close_button=_button("×",func():_select(0))
@@ -318,12 +334,13 @@ func _open(page: String) -> void:
             overlay_body.add_child(follow)
             overlay_body.add_child(_button("Исходный ракурс",func():world.call("_reset_yaw"),"compass"))
             overlay_body.add_child(_button("Найти героя",_locate_player,"person"))
-            lines=["ПК: WASD / стрелки — ходьба; Q/E — поворот.","Телефон: джойстик, поворот и зум двумя пальцами."]
+            lines=["ПК: WASD / стрелки — ходьба; Q/E — поворот.","Телефон: касание — идти, перетаскивание — камера, два пальца — зум и поворот."]
     for value in lines:
         var l:=_label(value,27)
         l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         overlay_body.add_child(l)
-    main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
+    camera_tools.hide()
+    quest.hide()
     modal_shade.show()
     overlay.show()
     _layout()
@@ -333,36 +350,34 @@ func _close() -> void:
     current_page=""
     modal_shade.hide()
     overlay.hide()
-    main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_ENABLED
+    camera_tools.show()
+    quest.show()
+    _sync_tabs()
     player.set("controls_enabled",true)
 func _layout() -> void:
     if not is_instance_valid(top):return
     var w:=size.x
     var h:=size.y
     if w<10 or h<10:return
-    var portrait:=w/h<1.0
-    var margin:=32.0 if portrait else 24.0
-    top.position=Vector2(margin,margin)
-    top.size=Vector2.ZERO
-    quest.position=Vector2(margin,top.position.y+top.get_combined_minimum_size().y+16)
+    var portrait:=w<h
+    var margin:=16.0
+    var top_width:=minf(w-2*margin,760.0)
+    top.size=Vector2(top_width,0)
+    top.position=Vector2(w-margin-top_width,margin)
+    quest.position=Vector2(margin,top.position.y+top.get_combined_minimum_size().y+14)
     quest.size=Vector2.ZERO
-    var n:=nav.get_combined_minimum_size()
-    nav.position=Vector2((w-n.x)*.5,h-margin-n.y)
-    nav.size=n
-    var diameter:=244.0 if portrait else 196.0
-    stick.size=Vector2(diameter,diameter)
-    stick.position=Vector2(margin,h-margin-diameter-(n.y+20 if portrait else 0))
+    var nw:=minf(w-2*margin,940.0)
+    nav_shell.size=Vector2(nw,nav_shell.get_combined_minimum_size().y)
+    nav_shell.position=Vector2((w-nav_shell.size.x)*.5,h-margin-nav_shell.size.y)
     var ct:=camera_tools.get_combined_minimum_size()
     camera_tools.size=ct
-    camera_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_KEEP_SIZE)
-    camera_tools.offset_right=-margin
-    camera_tools.offset_left=-margin-ct.x
-    camera_tools.offset_bottom=-margin-(n.y+20 if portrait else 0)
-    camera_tools.offset_top=camera_tools.offset_bottom-ct.y
+    camera_tools.position=Vector2(w-margin-ct.x,nav_shell.position.y-ct.y-14)
     if is_instance_valid(overlay):
-        var ow:=minf(w-2*margin,920)
-        overlay.size=Vector2(ow,maxf(320,overlay.get_combined_minimum_size().y))
-        overlay.position=(size-overlay.size)*.5
+        var ow:=minf(w-2*margin,720.0)
+        var available:=maxf(100.0,nav_shell.position.y-(top.position.y+top.get_combined_minimum_size().y)-24)
+        overlay.size=Vector2(ow,minf(available,clampf(float(overlay_body.get_combined_minimum_size().y)+26.0,190.0,510.0)))
+        overlay.position=Vector2((w-ow)*.5,nav_shell.position.y-overlay.size.y-12)
+
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and menu_open:
         _select(0)
