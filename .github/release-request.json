@@ -1,5 +1,6 @@
 {
-  "build": "020",
-  "reason": "Economy and one-tap assembly from validated 019; first drivable car, mobile controls and v4 save migration",
-  "source_commit": "c91038e000fd99123e9f0abd3803bab3220c7304"
+  "build": "021",
+  "map": "portrait-scrapyard",
+  "reason": "Portrait scrapyard and direct city management playtest",
+  "source_commit": "afb700d07c5a3ceb05d85488fbedcc09198df149"
 }
