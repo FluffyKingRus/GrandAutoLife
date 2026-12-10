@@ -21,6 +21,15 @@ const ICONS={
  "person":"<circle cx='12' cy='7' r='4'/><path d='M4 21v-3a8 8 0 0116 0v3z'/>",
  "money":"<path d='M3 8l13-4 5 4-13 5zM3 8v7l5 4 13-5V8M8 13v6M12 6l5 5'/>",
  "vossen":"<circle cx='12' cy='12' r='10.2' fill='#252728' stroke='#888b90' stroke-width='2.1'/><circle cx='12' cy='12' r='7.3' fill='#333537' stroke-width='1.3'/><circle cx='12' cy='12' r='2.1' fill='#e8b83d'/><path d='M12 9.8L10.8 5.2M14.1 11.3l4.8-1.6M13.3 13.8l2.8 4.1M10.7 13.8l-3 4.1M9.9 11.3L5.2 9.7' stroke-width='2.1'/>",
+ "engine":"<path d='M3 9h3l3-3h6l3 3h3v9h-3l-2 2H7l-4-4zM10 3h5M12 3v3M2 12H1M23 12h-2M9 10v6m4-6v6'/>",
+ "suspension":"<path d='M9 2h6v3H9zM8 5h8l-8 3 8 3-8 3 8 3H8M10 17v5h4v-5'/>",
+ "seat":"<path d='M6 3h5l2 10h6a2 2 0 012 2v3H8L4 7zM8 18v3m10-3v3'/>",
+ "battery":"<rect x='3' y='7' width='18' height='14' rx='2'/><path d='M6 7V4h4v3m4 0V4h4v3M6 13h4m-2-2v4m6-2h4'/>",
+ "metal":"<path d='M3 17l5-8 5 4 4-9 5 13-7 4H5zM8 9l2 8m5-4 3 4'/>",
+ "starter":"<rect x='5' y='6' width='12' height='12' rx='4'/><path d='M2 10h3m12 0h5v4h-5M9 6V3h5v3M9 18v3h5v-3'/>",
+ "radiator":"<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M7 7v10m3-10v10m4-10v10m3-10v10M8 4V2m8 18v2'/>",
+ "doors":"<path d='M3 21V12L8 3h11l2 9v9zM4 12h17M8 6l-3 6m5 3h4'/>",
+ "clock":"<circle cx='12' cy='12' r='9'/><path d='M12 6v6l4 2'/>",
  "compass":"<circle cx='12' cy='12' r='10'/><path d='M15 6l-2 8-7 4 4-8z'/>"
 }
 var world: Node3D
@@ -34,6 +43,14 @@ var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
 var overlay: PanelContainer
 var market_tab:=0
+var bag_selected:=""
+var sheet_finger:=-1
+var sheet_origin:=Vector2.ZERO
+var sheet_scroll_start:=0
+var sheet_drag:=false
+var sheet_dismiss:=false
+var elapsed_panel: PanelContainer
+var elapsed_label: Label
 var overlay_body: VBoxContainer
 var overlay_header: HBoxContainer
 var overlay_footer: VBoxContainer
@@ -65,6 +82,7 @@ func _ready() -> void:
     main_group.mouse_filter=Control.MOUSE_FILTER_IGNORE
     main_group.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _make_top()
+    _make_elapsed()
     _make_quest()
     _make_nav()
     _make_tools()
@@ -194,7 +212,7 @@ func _make_top() -> void:
     stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     stats.add_theme_constant_override("separation",3)
     line.add_child(stats)
-    var name_label:=_label("Ур. "+str(player.get("level"))+" · 18 лет",20)
+    var name_label:=_label("Ур. "+str(player.get("level"))+" · "+str(player.get("age"))+" лет",20)
     stats.add_child(name_label)
     var xp_bar:=_progress(float(player.get("xp")),float(player.get("xp_goal")))
     stats.add_child(xp_bar)
@@ -245,6 +263,21 @@ func _make_top() -> void:
         xp_bar.value=float(player.get("xp"))
         _layout.call_deferred())
 
+func _make_elapsed() -> void:
+    elapsed_panel=_panel(main_group,"ElapsedTime")
+    var bg:=_box(Color(.09,.10,.11,.96),Color("#536067"),1,12)
+    elapsed_panel.add_theme_stylebox_override("panel",bg)
+    var line:=HBoxContainer.new()
+    elapsed_panel.add_child(line)
+    _icon_tile(line,"clock",GOLD)
+    elapsed_label=_label("",19)
+    line.add_child(elapsed_label)
+    story.connect("calendar_changed",_sync_elapsed)
+    _sync_elapsed()
+func _sync_elapsed() -> void:
+    var econ: RefCounted=story.get("economy")
+    elapsed_label.text=str(econ.call("elapsed_text"))
+    _layout.call_deferred()
 func _money_text(value: int) -> String:
     if abs(value)>=1000000000:return "%.1f млрд руб." % (float(value)/1000000000.0)
     if abs(value)>=1000000:return "%.1f млн руб." % (float(value)/1000000.0)
@@ -326,6 +359,12 @@ func _make_overlay() -> void:
     overlay_stack=VBoxContainer.new()
     overlay_stack.add_theme_constant_override("separation",12)
     overlay.add_child(overlay_stack)
+    var handle:=PanelContainer.new()
+    handle.name="SheetGrabHandle"
+    handle.custom_minimum_size=Vector2(70,5)
+    handle.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+    handle.add_theme_stylebox_override("panel",_box(Color("#86959a"),Color("#86959a"),0,3))
+    overlay_stack.add_child(handle)
     overlay_header=HBoxContainer.new()
     overlay_header.name="SheetHeader"
     overlay_stack.add_child(overlay_header)
@@ -333,6 +372,7 @@ func _make_overlay() -> void:
     overlay_scroll=ScrollContainer.new()
     overlay_scroll.name="SheetScroll"
     overlay_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    overlay_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
     overlay_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
     overlay_stack.add_child(overlay_scroll)
     overlay_body=VBoxContainer.new()
@@ -408,6 +448,8 @@ func _sync_tabs() -> void:
         caption.add_theme_color_override("font_color",tint)
 
 func _open(page: String) -> void:
+    sheet_finger=-1
+    sheet_drag=false
     menu_open=true
     current_page=page
     player.set("controls_enabled",false)
@@ -434,31 +476,7 @@ func _open(page: String) -> void:
     var lines: Array[String]=[]
     match page:
         "Инвентарь":
-            var items: Array=story.get("items")
-            var summary:=_surface(overlay_body)
-            _stat(summary,"Предметов",str(items.size()))
-            var hand: Dictionary=story.get("carried")
-            if not hand.is_empty():
-                _copy(summary,"В руках: "+str(hand["name"]),24,GOLD)
-                _action("Убрать в инвентарь",func():
-                    story.call("put_away")
-                    _open("Инвентарь"),false)
-            if items.is_empty():
-                _copy(summary,"Инвентарь пуст",25)
-                _copy(summary,"Обыщи кучи хлама на свалке.",21,MUTED)
-            for item: Dictionary in items:
-                var card:=_surface(overlay_body,"Item")
-                var row_item:=HBoxContainer.new()
-                card.add_child(row_item)
-                _icon_tile(row_item,"bag")
-                var info:=VBoxContainer.new()
-                info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-                row_item.add_child(info)
-                _copy(info,str(item["name"]),24)
-                _copy(info,"Состояние: "+str(item["condition"])+"%",20,MUTED)
-                info.add_child(_progress(float(item["condition"]),100))
-                if bool(story.call("can_install",str(item["id"]))) and hand.is_empty():
-                    row_item.add_child(_button("Взять",_carry_part.bind(str(item["uid"]))))
+            _inventory_form()
 
         "Разговор":
             var script: Script=story.get_script()
@@ -488,40 +506,7 @@ func _open(page: String) -> void:
         "Создание персонажа","Настройка персонажа":
             _profile_form()
         "Авто","Сборка автомобиля":
-            var summary:=_surface(overlay_body,"AssemblySummary")
-            _copy(summary,"Первая машина",27)
-            _stat(summary,"Комплектность",str(story.call("installed_total"))+" / "+str(story.call("total_slots")),GOLD)
-            summary.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
-            _stat(summary,"Состояние деталей",str(story.call("car_condition"))+"%")
-            _copy(summary,"Минимальный комплект собран" if bool(story.call("can_roll")) else "Нужны запчасти для запуска",20,MUTED)
-            var slots: Dictionary=story.get_script().get_script_constant_map()["COMPLETE"]
-            var names: Dictionary=story.get_script().get_script_constant_map()["PARTS"]
-            var parts:=GridContainer.new()
-            parts.columns=2
-            parts.add_theme_constant_override("h_separation",10)
-            parts.add_theme_constant_override("v_separation",10)
-            overlay_body.add_child(parts)
-            for id in slots:
-                var count:=int(story.call("count_installed",id))
-                var complete:=count==int(slots[id])
-                var part:=_surface(parts,"PartSlot")
-                (part.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-                var part_row:=HBoxContainer.new()
-                part.add_child(part_row)
-                _icon_tile(part_row,"vossen" if id=="wheel" else "car",GOLD if complete else MUTED)
-                var label:=_copy(part_row,str(names[id]),21)
-                label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-                _stat(part,"Установлено",str(count)+"/"+str(slots[id]),Color("#a1d6a0") if complete else MUTED)
-                part.add_child(_progress(float(count),float(slots[id])))
-            var hand: Dictionary=story.get("carried")
-            if not hand.is_empty():
-                _copy(_surface(overlay_body),"В руках: "+str(hand["name"]),23,GOLD)
-                if page=="Сборка автомобиля":
-                    _action("Установить деталь",func():
-                        if bool(story.call("install_carried")):_open("Сборка автомобиля"))
-                else:_action("Отнести к кузову",_go_to_chassis)
-            else:_action("Выбрать деталь",func():_open("Инвентарь"))
-            if bool(story.call("can_roll")):_copy(summary,"Езда откроется на следующем этапе.",20,MUTED)
+            _assembly_form()
 
         "Задания":
             var chapter:=_surface(overlay_body,"Chapter")
@@ -609,6 +594,111 @@ func _open(page: String) -> void:
     _layout()
     _layout.call_deferred()
     if close_button.visible:close_button.grab_focus()
+func _part_icon(id: String) -> String:
+    return "vossen" if id=="wheel" else id
+func _grid_cell(grid: GridContainer,caption: String,icon_id: String,detail: String,tag: String,tint: Color,cb: Callable,enabled: bool) -> Button:
+    var b:=_button("",cb)
+    b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    b.custom_minimum_size=Vector2(0,142)
+    b.disabled=not enabled
+    var bg:=_box(Color("#263136"),tint,2,12)
+    bg.set_content_margin_all(7)
+    bg.shadow_size=0
+    b.add_theme_stylebox_override("normal",bg)
+    b.add_theme_stylebox_override("disabled",bg)
+    var stack:=VBoxContainer.new()
+    stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    stack.add_theme_constant_override("separation",3)
+    b.add_child(stack)
+    stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    stack.offset_left=7
+    stack.offset_right=-7
+    stack.offset_top=8
+    stack.offset_bottom=-8
+    stack.alignment=BoxContainer.ALIGNMENT_CENTER
+    var icon:=TextureRect.new()
+    icon.texture=_icon(icon_id,tint)
+    icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    icon.custom_minimum_size=Vector2(0,44)
+    icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    stack.add_child(icon)
+    var name_label:=_copy(stack,caption,18,LIGHT)
+    name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var detail_label:=_copy(stack,detail,17,MUTED)
+    detail_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    if not tag.is_empty():
+        var tag_label:=_copy(stack,tag,16,tint)
+        tag_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    grid.add_child(b)
+    return b
+func _item_grid(columns: int=4) -> GridContainer:
+    var grid:=GridContainer.new()
+    grid.columns=columns
+    grid.add_theme_constant_override("h_separation",8)
+    grid.add_theme_constant_override("v_separation",8)
+    overlay_body.add_child(grid)
+    return grid
+func _inventory_select(uid: String) -> void:
+    bag_selected=uid
+    _open("Инвентарь")
+func _inventory_form() -> void:
+    var items: Array=story.get("items")
+    var summary:=_surface(overlay_body,"BagSummary")
+    _stat(summary,"Рюкзак",str(items.size())+" предм.")
+    _copy(summary,"Нажми на предмет, чтобы посмотреть его состояние.",19,MUTED)
+    var hand: Dictionary=story.get("carried")
+    if not hand.is_empty():
+        _copy(summary,"В руках: "+str(hand["name"]),21,GOLD)
+        summary.add_child(_button("Убрать в рюкзак",func():
+            story.call("put_away")
+            _open("Инвентарь")))
+    var grid:=_item_grid()
+    grid.name="InventoryGrid"
+    var selected: Dictionary={}
+    for item: Dictionary in items:
+        var uid:=str(item["uid"])
+        if uid==bag_selected:selected=item
+        _grid_cell(grid,str(item["name"]),_part_icon(str(item["id"])),str(item["condition"])+"%","",GOLD if uid==bag_selected else Color("#50636b"),_inventory_select.bind(uid),true)
+    var count:=maxi(12,ceili(float(items.size())/4.0)*4)
+    for i in range(items.size(),count):
+        _grid_cell(grid,"","bag","Пусто","",Color("#39464c"),func():pass,false)
+    if not selected.is_empty():
+        var info:=_surface(overlay_body,"SelectedItem")
+        _copy(info,str(selected["name"]),26,GOLD)
+        _stat(info,"Состояние",str(selected["condition"])+"%")
+        _stat(info,"Цена продажи",_money_text(int(story.call("market_sale_price",selected))))
+        info.add_child(_progress(float(selected["condition"]),100))
+    _action("К автомобилю",_go_to_chassis)
+    _action("На рынок",_go_to_market,false)
+func _fit_slot(id: String,slot: int) -> void:
+    story.call("fit_from_inventory",id,slot)
+    _open(current_page)
+func _assembly_form() -> void:
+    var summary:=_surface(overlay_body,"AssemblySummary")
+    _stat(summary,"Первая машина",str(story.call("installed_total"))+" / "+str(story.call("total_slots")),GOLD)
+    summary.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
+    _stat(summary,"Состояние",str(story.call("car_condition"))+"%")
+    var near:=bool(story.call("at_chassis"))
+    _copy(summary,"Нажми на выделенную ячейку, чтобы установить или заменить деталь." if near else "Подойди к кузову, чтобы установить детали.",20,MUTED)
+    var grid:=_item_grid(3)
+    grid.name="AssemblyGrid"
+    var slots: Array=story.call("assembly_slots")
+    for slot: Dictionary in slots:
+        var current: Dictionary=slot["current"]
+        var candidate: Dictionary=slot["candidate"]
+        var enabled:=bool(slot["actionable"])
+        var detail: String="Не установлено" if current.is_empty() else str(current["condition"])+"%"
+        var tag: String=""
+        var tint:=Color("#50636b") if current.is_empty() else Color("#8ab58a")
+        if not candidate.is_empty():
+            tag=("Установить " if current.is_empty() else "Заменить на ")+str(candidate["condition"])+"%"
+            tint=GOLD if current.is_empty() else Color("#77d69b")
+            if not near:tag="В рюкзаке "+str(candidate["condition"])+"%"
+        _grid_cell(grid,str(slot["name"]),_part_icon(str(slot["id"])),detail,tag,tint,_fit_slot.bind(str(slot["id"]),int(slot["slot"])),enabled)
+    if not near:_action("Подойти к автомобилю",_go_to_chassis)
+    else:_action("Продолжить игру",_close,false)
+    if bool(story.call("can_roll")):_copy(summary,"Минимальный комплект готов. Езда — следующий этап.",19,MUTED)
 func _time_speed(value: int) -> void:
     story.call("set_time_speed",value)
     _open("Настройки")
@@ -772,6 +862,8 @@ func _profile_form() -> void:
 
 func _close() -> void:
     if current_page=="Создание персонажа" and str(story.get("profile").get("name","")).is_empty():return
+    sheet_finger=-1
+    sheet_drag=false
     main_group.show()
     main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_INHERITED
     if current_page in ["Создание персонажа","Настройка персонажа"]:
@@ -796,6 +888,10 @@ func _layout() -> void:
     top.position=Vector2(margin,margin)
     quest.position=Vector2(margin,top.position.y+top.size.y+10)
     quest.size=Vector2(64,64)
+    if is_instance_valid(elapsed_panel):
+        elapsed_panel.size=elapsed_panel.get_combined_minimum_size()
+        elapsed_panel.position=Vector2(margin,top.position.y+top.size.y+10)
+        quest.position.x=elapsed_panel.position.x+elapsed_panel.size.x+10
     var nw:=minf(w-2*margin,940.0)
     nav_shell.size=Vector2(nw,nav_shell.get_combined_minimum_size().y)
     nav_shell.position=Vector2((w-nav_shell.size.x)*.5,h-margin-nav_shell.size.y)
@@ -810,11 +906,51 @@ func _layout() -> void:
             if is_instance_valid(profile_preview):profile_preview.custom_minimum_size.y=clampf(h*.32,180,430)
             return
         var ow:=minf(w-2*margin,720.0)
-        var available:=maxf(150.0,nav_shell.position.y-(top.position.y+top.size.y)-24)
+        var available:=maxf(150.0,nav_shell.position.y-(top.position.y+top.size.y)-78)
         var desired:=overlay_body.get_combined_minimum_size().y+overlay_header.get_combined_minimum_size().y+overlay_footer.get_combined_minimum_size().y+82
         overlay.size=Vector2(ow,minf(available,maxf(200.0,desired)))
         overlay.position=Vector2((w-ow)*.5,nav_shell.position.y-overlay.size.y-12)
 
+func _cancel_sheet_buttons() -> void:
+    for node in overlay.find_children("*","Button",true,false):
+        if node.has_method("cancel_touch"):node.call("cancel_touch")
+func _input(event: InputEvent) -> void:
+    if not menu_open or not is_instance_valid(overlay_scroll):return
+    if event is InputEventScreenTouch:
+        if event.pressed and sheet_finger<0:
+            # Leave region wheel and name editor to their own gesture handlers.
+            for id in ["RegionWheel","CharacterName"]:
+                var c:=overlay.find_child(id,true,false) as Control
+                if c and c.get_global_rect().has_point(event.position):return
+            var header_area:=Rect2(overlay.global_position,Vector2(overlay.size.x,overlay_header.get_global_rect().end.y-overlay.global_position.y))
+            var in_header:=header_area.has_point(event.position)
+            if not in_header and not overlay_scroll.get_global_rect().has_point(event.position):return
+            sheet_finger=event.index
+            sheet_origin=event.position
+            sheet_scroll_start=overlay_scroll.scroll_vertical
+            sheet_drag=false
+            sheet_dismiss=in_header
+        elif not event.pressed and event.index==sheet_finger:
+            var delta_y: float=event.position.y-sheet_origin.y
+            var dragged:=sheet_drag
+            var close:=dragged and delta_y>85.0 and sheet_dismiss and current_page!="Создание персонажа"
+            sheet_finger=-1
+            sheet_drag=false
+            if dragged:
+                _cancel_sheet_buttons()
+                if close:_close()
+                get_viewport().set_input_as_handled()
+    elif event is InputEventScreenDrag and event.index==sheet_finger:
+        var delta: Vector2=event.position-sheet_origin
+        if not sheet_drag and absf(delta.y)>12.0 and absf(delta.y)>absf(delta.x):
+            sheet_drag=true
+            _cancel_sheet_buttons()
+            # Downward drag from the top of a list also dismisses the sheet.
+            if sheet_scroll_start<=0 and delta.y>0:sheet_dismiss=true
+        if sheet_drag:
+            if not sheet_dismiss or delta.y<0.0:
+                overlay_scroll.scroll_vertical=maxi(0,roundi(sheet_scroll_start-delta.y))
+            get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and menu_open:
         _select(0)

@@ -17,9 +17,10 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          for test in save_critical economy story assembly profile; do
+          for test in save_critical economy story assembly profile bag_assembly; do
             timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
           done
           grep -F 'ECONOMY_CHECK 0 failures' economy.log
+          grep -F 'BAG_ASSEMBLY_CHECK 0 failures' bag_assembly.log
           grep -F 'SAVE_CRITICAL_CHECK 0 failures' save_critical.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' *.log; then exit 1; fi

@@ -95,7 +95,7 @@ jobs:
           "$GODOT" --headless --path GodotProject --import > diagnostics/import.log 2>&1 || exit 1
           printf '## Alpha diagnostics\n\n| Test | Result |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
           failures=0
-          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux economy; do
+          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux economy bag_assembly; do
             if timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" > "diagnostics/$test.log" 2>&1 && ! grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "diagnostics/$test.log"; then
               echo "| $test | PASS |" >> "$GITHUB_STEP_SUMMARY"
             else

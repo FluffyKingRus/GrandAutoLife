@@ -2,6 +2,7 @@ extends Node3D
 const Saves=preload("res://game/save_store.gd")
 const Regions=preload("res://game/regions.gd")
 const Economy=preload("res://game/economy.gd")
+signal calendar_changed
 var economy:=Economy.new()
 var save_timer:=0.0
 var trade_feedback:=""
@@ -181,6 +182,7 @@ func _process(delta: float) -> void:
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:
+        calendar_changed.emit()
         var years:=floori(float(economy.day()-1)/365.0)-floori(float(before-1)/365.0)
         if years>0:player.set("age",int(player.get("age"))+years)
         _save()
@@ -351,7 +353,7 @@ func quest_text() -> String:
     if stage==1:return "Обыщи одну из трёх куч хлама."
     if installed_total()==total_slots():return "Первая машина полностью собрана. Следующий этап — управление."
     if can_roll():return "Минимальная сборка готова! Продай металлолом на рынке, купи радиатор и двери."
-    if not carried.is_empty():return "Отнеси деталь к кузову и установи её."
+    if not carried.is_empty() or not items.is_empty():return "Подойди к кузову и нажми на доступную деталь, чтобы установить её."
     return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
 func search(id: String) -> String:
     if stage==0 or not remaining.has(id):return "Поиск пока недоступен."
@@ -367,9 +369,9 @@ func search(id: String) -> String:
     items.append(item)
     if stock.is_empty() and not searched.has(id):searched.append(id)
     stage=2
-    player.set("xp",int(player.get("xp"))+10)
+    player.call("add_xp",10)
     _save()
-    return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет добавлен в инвентарь. Осталось находок: "+str(stock.size())+"."
+    return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет в рюкзаке. Осталось находок: "+str(stock.size())+"."
 func count_installed(id: String) -> int:
     var count:=0
     for part: Dictionary in installed:
@@ -394,6 +396,81 @@ func assembly_text() -> String:
     return ("Минимальная сборка готова" if can_roll() else "На ходу пока не будет")+" · "+str(installed_total())+"/"+str(total_slots())+"\nСостояние установленных деталей: "+str(car_condition())+"%"
 func can_install(id: String) -> bool:
     return COMPLETE.has(id) and count_installed(id)<int(COMPLETE[id])
+func at_chassis() -> bool:
+    if stage==0 or not targets.has("BareChassis"):return false
+    var approach: Vector3=targets["BareChassis"]["approach"]
+    return player.global_position.distance_to(garage.to_global(approach))<=1.3
+func _installed_index(id: String,slot: int) -> int:
+    var seen:=0
+    for i in range(installed.size()):
+        if str(installed[i]["id"])!=id:continue
+        if seen==slot:return i
+        seen+=1
+    return -1
+func _best_candidate(id: String) -> Dictionary:
+    var best: Dictionary={}
+    for item: Dictionary in items:
+        if str(item["id"])==id and (best.is_empty() or int(item["condition"])>int(best["condition"])):
+            best=item
+    # Compatibility with older saves in which one part was held in the hands.
+    if not carried.is_empty() and str(carried["id"])==id and (best.is_empty() or int(carried["condition"])>int(best["condition"])):
+        best=carried
+    return best
+func assembly_slots() -> Array:
+    var slots: Array=[]
+    for id in COMPLETE:
+        for slot in range(int(COMPLETE[id])):
+            var index:=_installed_index(id,slot)
+            var current: Dictionary=installed[index] if index>=0 else {}
+            var best:=_best_candidate(id)
+            var available:=not best.is_empty() and (current.is_empty() or int(best["condition"])>int(current["condition"]))
+            var name_value: String=PARTS[id]
+            if id=="wheel":name_value+=" "+str(slot+1)
+            slots.append({"id":id,"slot":slot,"name":name_value,"current":current,"candidate":best if available else {},"actionable":available and at_chassis()})
+    return slots
+func fit_from_inventory(id: String,slot: int) -> bool:
+    if save_blocked or not at_chassis() or not COMPLETE.has(id) or slot<0 or slot>=int(COMPLETE[id]):return false
+    var index:=_installed_index(id,slot)
+    # Wheels occupy consecutive physical slots; prevent phantom holes.
+    if index<0 and slot!=count_installed(id):slot=count_installed(id)
+    var candidate:=_best_candidate(id)
+    if candidate.is_empty():return false
+    if index>=0 and int(candidate["condition"])<=int(installed[index]["condition"]):return false
+    var old_items:=items.duplicate(true)
+    var old_installed:=installed.duplicate(true)
+    var old_carried:=carried.duplicate(true)
+    var old_xp:=int(player.get("xp"))
+    var old_level:=int(player.get("level"))
+    var old_goal:=int(player.get("xp_goal"))
+    var uid:=str(candidate["uid"])
+    var found:=false
+    if not carried.is_empty() and str(carried["uid"])==uid:
+        carried={}
+        found=true
+    else:
+        for i in range(items.size()):
+            if str(items[i]["uid"])==uid:
+                items.remove_at(i)
+                found=true
+                break
+    if not found:return false
+    if index>=0:
+        items.append(installed[index])
+        installed[index]=candidate
+    else:
+        installed.append(candidate)
+        player.call("add_xp",5)
+    if not _save():
+        items=old_items
+        installed=old_installed
+        carried=old_carried
+        player.set("level",old_level)
+        player.set("xp_goal",old_goal)
+        player.set("xp",old_xp)
+        return false
+    _rebuild_car()
+    _refresh_carry()
+    return true
 func pick_up(uid: String) -> bool:
     if stage==0 or not carried.is_empty():return false
     for i in range(items.size()):
@@ -420,7 +497,7 @@ func install_carried() -> bool:
     if not can_install(id):return false
     installed.append(carried)
     carried={}
-    player.set("xp",int(player.get("xp"))+5)
+    player.call("add_xp",5)
     _rebuild_car()
     _refresh_carry()
     _save()
@@ -531,6 +608,7 @@ func reset_progress() -> bool:
     dialogue_index=-1
     next_item_id=1
     economy=Economy.new()
+    calendar_changed.emit()
     save_timer=0.0
     trade_feedback=""
     target=""
@@ -579,4 +657,5 @@ func _restore() -> void:
     var stats: Dictionary=data["stats"]
     for key in ["age","level","xp","xp_goal","rubles","vossens"]:
         if stats.has(key):player.set(key,maxi(0,int(stats[key])))
+    player.call("normalize_xp")
     player.call("apply_appearance",int(profile.get("outfit",0)),int(profile.get("hair",0)))

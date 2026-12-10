@@ -10,6 +10,22 @@ var journal: Array=[]
 var salvage_day: Dictionary={}
 func day() -> int:
     return floori(seconds/DAY_SECONDS)+1
+func elapsed_text() -> String:
+    var days:=floori(seconds/DAY_SECONDS)
+    var years:=days/365
+    var remainder:=days%365
+    var months:=remainder/30
+    var rest:=remainder%30
+    var parts: Array[String]=[]
+    if years>0:parts.append(str(years)+" г.")
+    if months>0:parts.append(str(months)+" мес.")
+    if rest>0 or parts.is_empty():
+        var ending:="дней"
+        if rest%100 not in [11,12,13,14]:
+            if rest%10==1:ending="день"
+            elif rest%10 in [2,3,4]:ending="дня"
+        parts.append(str(rest)+" "+ending)
+    return " ".join(parts)
 func clock_text() -> String:
     var mins:=floori(fposmod(seconds,DAY_SECONDS)*6.0)
     return "День %d · %02d:%02d" % [day(),mins/60,mins%60]

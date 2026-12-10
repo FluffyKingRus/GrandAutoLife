@@ -47,6 +47,16 @@ var last_safe := Vector3.ZERO
 var spawn := Vector3.ZERO
 var camera: Camera3D
 var world: Node3D
+# First threshold 100; each following level costs 50 more XP.
+func normalize_xp() -> void:
+    xp_goal=maxi(100,xp_goal)
+    while xp>=xp_goal:
+        xp-=xp_goal
+        level+=1
+        xp_goal+=50
+func add_xp(amount: int) -> void:
+    xp+=maxi(0,amount)
+    normalize_xp()
 func _ready() -> void:
     world=get_parent() as Node3D
     camera=world.get_node("MapCamera") as Camera3D
