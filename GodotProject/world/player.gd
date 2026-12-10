@@ -36,6 +36,7 @@ var vossens := 20:
         vossens=value
         stats_changed.emit()
 var controls_enabled := true
+var in_car:=false
 var follow_camera := true
 var joystick := Vector2.ZERO
 var visual: Node3D
@@ -221,6 +222,7 @@ func _try_step(motion: Vector3) -> bool:
     return true
 
 func _physics_process(delta: float) -> void:
+    if in_car:return
     if controls_enabled and route_pending:_plan_route()
     var raw:=joystick if controls_enabled else Vector2.ZERO
     if controls_enabled and not (get_viewport().gui_get_focus_owner() is LineEdit):

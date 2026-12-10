@@ -2,6 +2,7 @@ extends Node3D
 const Saves=preload("res://game/save_store.gd")
 const Regions=preload("res://game/regions.gd")
 const Economy=preload("res://game/economy.gd")
+const CarController=preload("res://game/car_controller.gd")
 signal calendar_changed
 var economy:=Economy.new()
 var save_timer:=0.0
@@ -52,6 +53,7 @@ func _ready() -> void:
     print("STORY_READY piles=3 lines=8")
     print("ASSEMBLY_READY slots=8")
     print("ECONOMY_READY market=",market_ready)
+    print("CAR_READY")
 func hud() -> Control:
     return world.get_node("GameUI/HUD") as Control
 func _mat(c: String) -> StandardMaterial3D:
@@ -72,7 +74,7 @@ func _box(parent: Node3D,p: Vector3,size_value: Vector3,c: String,rot: Vector3=V
     mesh.size=size_value
     _piece(parent,mesh,p,c,rot)
 func _anchor(id: String,p: Vector3,caption: String,extent: Vector3,approach: Vector3) -> Node3D:
-    var node:=Node3D.new()
+    var node: Node3D=CarController.new() if id=="BareChassis" else Node3D.new()
     node.name=id
     add_child(node)
     node.global_position=garage.to_global(p)
@@ -141,14 +143,13 @@ func _make_yard() -> void:
         blocker.add_child(shape)
     # First chassis is a visible story prop, not yet an assembled/driveable car.
     chassis=_anchor("BareChassis",Vector3(-5,0,-6),"Первая машина",Vector3(1.95,1.8,4.1),Vector3(-2,0,-6))
-    var collider:=StaticBody3D.new()
-    chassis.add_child(collider)
+    chassis.call("setup",self,player,world)
     var collision:=CollisionShape3D.new()
     var bounds:=BoxShape3D.new()
     bounds.size=Vector3(1.75,1.45,3.8)
     collision.shape=bounds
     collision.position.y=.73
-    collider.add_child(collision)
+    chassis.add_child(collision)
     _box(chassis,Vector3(0,.35,0),Vector3(1.55,.18,3.8),"#925e42")
     for x in [-.73,.73]:
         _box(chassis,Vector3(x,.66,0),Vector3(.12,.48,3.2),"#a37250")
@@ -288,11 +289,27 @@ func _route(from: Vector3,to: Vector3) -> Array[Vector3]:
         out.append(garage.to_global(Vector3(cell.x,.05,cell.y)))
     if not out.is_empty():out.pop_front()
     return out
+func target_position(id: String) -> Vector3:
+    if id=="BareChassis":return chassis.to_global(Vector3(3,0,0))
+    return garage.to_global(targets[id]["approach"])
+func is_driving() -> bool:
+    return is_instance_valid(chassis) and bool(chassis.get("driving"))
+func enter_car() -> bool:
+    return bool(chassis.call("enter"))
+func component_condition(id: String) -> int:
+    var result:=0
+    for part: Dictionary in installed:
+        if str(part["id"])==id:result=maxi(result,int(part["condition"]))
+    return result
+func damage_engine(amount: int) -> void:
+    for part: Dictionary in installed:
+        if str(part["id"])=="engine":part["condition"]=maxi(0,int(part["condition"])-amount)
+func damage_car(amount: int) -> void:
+    for part: Dictionary in installed:
+        part["condition"]=maxi(0,int(part["condition"])-amount)
 func request(id: String) -> bool:
-    if not targets.has(id) or not bool(player.get("controls_enabled")):return false
-    var entry: Dictionary=targets[id]
-    var local: Vector3=entry["approach"]
-    var end:=garage.to_global(local)
+    if is_driving() or not targets.has(id) or not bool(player.get("controls_enabled")):return false
+    var end:=target_position(id)
     target=id
     if player.global_position.distance_to(end)<1.15:
         _arrive()
@@ -306,8 +323,7 @@ func _physics_process(_delta: float) -> void:
     if not bool(player.get("controls_enabled")):
         cancel()
         return
-    var entry: Dictionary=targets[target]
-    var end:=garage.to_global(entry["approach"])
+    var end:=target_position(target)
     if player.global_position.distance_to(end)<.7:_arrive()
     elif not bool(player.get("has_destination")):cancel()
 func _arrive() -> void:
@@ -351,8 +367,8 @@ func _init_loot() -> void:
 func quest_text() -> String:
     if stage==0:return "Поговори с владельцем свалки."
     if stage==1:return "Обыщи одну из трёх куч хлама."
-    if installed_total()==total_slots():return "Первая машина полностью собрана. Следующий этап — управление."
-    if can_roll():return "Минимальная сборка готова! Продай металлолом на рынке, купи радиатор и двери."
+    if installed_total()==total_slots():return "Первая машина полностью собрана. Садись за руль!"
+    if can_roll():return "Можно ехать! Для надёжности купи радиатор и двери на рынке."
     if not carried.is_empty() or not items.is_empty():return "Подойди к кузову и нажми на доступную деталь, чтобы установить её."
     return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
 func search(id: String) -> String:
@@ -398,8 +414,7 @@ func can_install(id: String) -> bool:
     return COMPLETE.has(id) and count_installed(id)<int(COMPLETE[id])
 func at_chassis() -> bool:
     if stage==0 or not targets.has("BareChassis"):return false
-    var approach: Vector3=targets["BareChassis"]["approach"]
-    return player.global_position.distance_to(garage.to_global(approach))<=1.3
+    return not is_driving() and player.global_position.distance_to(target_position("BareChassis"))<=1.3
 func _installed_index(id: String,slot: int) -> int:
     for i in range(installed.size()):
         if str(installed[i]["id"])==id and int(installed[i].get("slot",-1))==slot:return i
@@ -512,8 +527,7 @@ func put_away() -> void:
     _save()
 func install_carried() -> bool:
     if stage==0 or carried.is_empty():return false
-    var approach: Vector3=targets["BareChassis"]["approach"]
-    if player.global_position.distance_to(garage.to_global(approach))>1.3:return false
+    if not at_chassis():return false
     var id:=str(carried["id"])
     if not can_install(id):return false
     var slot:=_next_free_slot(id)
@@ -586,7 +600,16 @@ func _rebuild_car() -> void:
         match id:
             "wheel":
                 var wheel_slot:=int(part.get("slot",-1))
-                if wheel_slot>=0 and wheel_slot<positions.size():_wheel(component_root,positions[wheel_slot])
+                if wheel_slot>=0 and wheel_slot<positions.size():
+                    var pivot:=Node3D.new()
+                    pivot.name="WheelSteer"+str(wheel_slot)
+                    pivot.position=positions[wheel_slot]
+                    pivot.set_meta("slot",wheel_slot)
+                    component_root.add_child(pivot)
+                    var spin:=Node3D.new()
+                    spin.name="Spin"
+                    pivot.add_child(spin)
+                    _wheel(spin,Vector3.ZERO)
             "engine":_part_model(component_root,id,Vector3(0,.67,-1.22))
             "suspension":
                 _part_model(component_root,id,Vector3(0,.23,-1.25))
@@ -639,6 +662,7 @@ func reset_progress() -> bool:
     save_blocked=false
     save_status=""
     _init_loot()
+    chassis.call("reset_car")
     _rebuild_car()
     _refresh_carry()
     player.call("cancel_destination")
@@ -652,7 +676,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"version":Saves.VERSION,"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"version":Saves.VERSION,"car":chassis.call("snapshot"),"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -670,6 +694,7 @@ func _restore() -> void:
     if data.is_empty():return
     profile=data["profile"]
     economy.restore(data.get("economy",{}))
+    chassis.call("restore",data.get("car",{}))
     stage=clampi(int(data.get("stage",0)),0,2)
     items=data["items"]
     searched=data["searched"]

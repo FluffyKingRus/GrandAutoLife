@@ -1,5 +1,5 @@
 {
-  "build": "018",
-  "reason": "Correct JSON round-trip test numeric normalization; preserve all critical checks and independent gameplay diagnostics",
-  "source_commit": "f17109b0e71d262d2f13687f7ba08d0bddf828f3"
+  "build": "020",
+  "reason": "Economy and one-tap assembly from validated 019; first drivable car, mobile controls and v4 save migration",
+  "source_commit": "c91038e000fd99123e9f0abd3803bab3220c7304"
 }

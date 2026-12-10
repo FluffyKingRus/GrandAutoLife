@@ -42,6 +42,17 @@ var camera_tools: VBoxContainer
 var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
 var overlay: PanelContainer
+var drive_group: Control
+var drive_info: PanelContainer
+var drive_speed: Label
+var drive_temp: Label
+var drive_notice: Label
+var drive_exit: Button
+var drive_left: HBoxContainer
+var drive_right: HBoxContainer
+var drive_buttons: Dictionary={}
+var drive_fingers: Dictionary={}
+var drive_refresh:=0.0
 var market_tab:=0
 var bag_selected:=""
 var sheet_finger:=-1
@@ -87,6 +98,7 @@ func _ready() -> void:
     _make_nav()
     _make_tools()
     _make_overlay()
+    _make_drive()
     resized.connect(_layout)
     _layout()
     _select(0)
@@ -343,6 +355,111 @@ func _make_tools() -> void:
 func _locate_player() -> void:
     world.set("_focus",Vector2(player.position.x,player.position.z))
     world.set("_distance",38.0)
+func _make_drive() -> void:
+    drive_group=Control.new()
+    drive_group.name="DrivingHUD"
+    drive_group.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    add_child(drive_group)
+    drive_group.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    drive_info=_panel(drive_group,"DriveStatus")
+    drive_info.add_theme_stylebox_override("panel",_box(Color("#1b2327"),Color("#536067"),1,16))
+    var stack:=VBoxContainer.new()
+    drive_info.add_child(stack)
+    drive_speed=_label("0 км/ч",36,GOLD)
+    stack.add_child(drive_speed)
+    drive_temp=_label("Мотор 25°",20)
+    stack.add_child(drive_temp)
+    drive_notice=_copy(stack,"",18,MUTED)
+    drive_notice.custom_minimum_size.x=240
+    drive_exit=_button("Выйти",func():story.get("chassis").call("request_exit"),"person")
+    drive_group.add_child(drive_exit)
+    drive_left=HBoxContainer.new()
+    drive_left.add_theme_constant_override("separation",10)
+    drive_group.add_child(drive_left)
+    drive_right=HBoxContainer.new()
+    drive_right.add_theme_constant_override("separation",10)
+    drive_group.add_child(drive_right)
+    for spec in [["car_left","←",drive_left],["car_right","→",drive_left],["car_brake","ТОРМОЗ",drive_right],["car_gas","ГАЗ",drive_right]]:
+        var b:=Button.new()
+        b.name=spec[0]
+        b.text=spec[1]
+        b.focus_mode=Control.FOCUS_NONE
+        b.custom_minimum_size=Vector2(94,105)
+        b.add_theme_font_size_override("font_size",22 if spec[0] in ["car_gas","car_brake"] else 36)
+        if spec[0]=="car_gas":b.add_theme_stylebox_override("normal",_box(Color("#3a523b"),Color("#8ab58a"),2,16))
+        elif spec[0]=="car_brake":b.add_theme_stylebox_override("normal",_box(Color("#533830"),Color("#bd8b76"),2,16))
+        var container: HBoxContainer=spec[2]
+        container.add_child(b)
+        drive_buttons[spec[0]]=b
+    drive_group.hide()
+func set_driving(value: bool) -> void:
+    drive_fingers.clear()
+    if value:
+        _close()
+        main_group.hide()
+        drive_group.show()
+        drive_refresh=0.0
+    else:
+        drive_group.hide()
+        main_group.show()
+        _close()
+    _layout()
+func _process(delta: float) -> void:
+    if not is_instance_valid(drive_group) or not drive_group.visible:return
+    drive_refresh+=delta
+    if drive_refresh<.12:return
+    drive_refresh=0.0
+    var car: Node=story.get("chassis")
+    var speed:=float(car.get("speed"))
+    drive_speed.text=str(roundi(absf(speed)*3.6))+" км/ч"+(" · R" if speed<-.1 else "")
+    drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
+    drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
+    drive_notice.text=str(car.get("status_text"))
+func _drive_release(id: int) -> void:
+    if not drive_fingers.has(id):return
+    var action:=str(drive_fingers[id])
+    drive_fingers.erase(id)
+    var held:=action in drive_fingers.values()
+    story.get("chassis").call("set_hold",action,held)
+    (drive_buttons[action] as Button).set_pressed_no_signal(held)
+func _drive_input(event: InputEvent) -> void:
+    var id:=-999
+    var point:=Vector2.ZERO
+    var pressed:=false
+    if event is InputEventScreenTouch:
+        id=event.index
+        point=event.position
+        pressed=event.pressed
+    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        id=-1
+        point=event.position
+        pressed=event.pressed
+    elif event is InputEventScreenDrag and drive_fingers.has(event.index):
+        var b: Button=drive_buttons[drive_fingers[event.index]]
+        if not b.get_global_rect().grow(12).has_point(event.position):_drive_release(event.index)
+        get_viewport().set_input_as_handled()
+        return
+    else:return
+    if not pressed:
+        if drive_fingers.has(id):
+            _drive_release(id)
+            get_viewport().set_input_as_handled()
+        return
+    for action in drive_buttons:
+        var b: Button=drive_buttons[action]
+        if b.get_global_rect().has_point(point):
+            drive_fingers[id]=action
+            story.get("chassis").call("set_hold",action,true)
+            b.set_pressed_no_signal(true)
+            get_viewport().set_input_as_handled()
+            return
+func _notification(what: int) -> void:
+    if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(drive_group):
+        for id in drive_fingers.keys():_drive_release(int(id))
+        if is_instance_valid(story) and bool(story.call("is_driving")):story.get("chassis").call("clear_input")
+func _enter_car() -> void:
+    if bool(story.call("enter_car")):return
+    _refresh_sheet(current_page)
 func _make_overlay() -> void:
     modal_shade=ColorRect.new()
     modal_shade.name="ModalShade"
@@ -702,8 +819,10 @@ func _assembly_form() -> void:
             if not near:tag="В рюкзаке "+str(candidate["condition"])+"%"
         _grid_cell(grid,str(slot["name"]),_part_icon(str(slot["id"])),detail,tag,tint,_fit_slot.bind(str(slot["id"]),int(slot["slot"])),enabled)
     if not near:_action("Подойти к автомобилю",_go_to_chassis)
+    elif bool(story.call("can_roll")) and int(story.call("component_condition","engine"))>0:
+        _action("Сесть за руль",_enter_car)
+        _copy(summary,"Без радиатора мотор перегревается. Без дверей скорость ограничена.",19,MUTED)
     else:_action("Продолжить игру",_close,false)
-    if bool(story.call("can_roll")):_copy(summary,"Минимальный комплект готов. Езда — следующий этап.",19,MUTED)
 func _time_speed(value: int) -> void:
     story.call("set_time_speed",value)
     _open("Настройки")
@@ -888,6 +1007,15 @@ func _layout() -> void:
     var h:=size.y
     if w<10 or h<10:return
     var margin:=16.0
+    if is_instance_valid(drive_group):
+        drive_info.position=Vector2(margin,margin)
+        drive_info.size=Vector2(minf(w*.65,400.0),0)
+        drive_exit.size=drive_exit.get_combined_minimum_size()
+        drive_exit.position=Vector2(w-margin-drive_exit.size.x,margin)
+        drive_left.size=drive_left.get_combined_minimum_size()
+        drive_right.size=drive_right.get_combined_minimum_size()
+        drive_left.position=Vector2(margin,h-margin-drive_left.size.y)
+        drive_right.position=Vector2(w-margin-drive_right.size.x,h-margin-drive_right.size.y)
     var top_width:=w-2*margin
     top.size=Vector2(top_width,0)
     top.position=Vector2(margin,margin)
@@ -920,6 +1048,9 @@ func _cancel_sheet_buttons() -> void:
     for node in overlay.find_children("*","Button",true,false):
         if node.has_method("cancel_touch"):node.call("cancel_touch")
 func _input(event: InputEvent) -> void:
+    if is_instance_valid(drive_group) and drive_group.visible:
+        _drive_input(event)
+        return
     if not menu_open or not is_instance_valid(overlay_scroll):return
     if event is InputEventScreenTouch:
         if event.pressed and sheet_finger<0:

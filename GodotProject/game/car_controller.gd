@@ -1,0 +1,216 @@
+extends CharacterBody3D
+## Arcade controller, fixed-step simulation. Car local forward is -Z.
+const MAX_FORWARD:=13.0
+const MAX_REVERSE:=4.0
+var story: Node
+var driver: CharacterBody3D
+var world: Node3D
+var driving:=false
+var speed:=0.0
+var steering:=0.0
+var temperature:=25.0
+var overheated:=false
+var wear_timer:=0.0
+var impact_timer:=0.0
+var wheel_angle:=0.0
+var touch: Dictionary={}
+var exit_requested:=false
+var status_text:="Готов к поездке"
+var initial_transform:=Transform3D.IDENTITY
+var original_layer:=2
+var original_mask:=9
+func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
+    story=owner_story
+    driver=hero
+    world=root
+    initial_transform=global_transform
+    collision_layer=1
+    collision_mask=1
+    original_layer=driver.collision_layer
+    original_mask=driver.collision_mask
+    var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F]}
+    for id in actions:
+        if not InputMap.has_action(id):
+            InputMap.add_action(id)
+            for key in actions[id]:
+                var event:=InputEventKey.new()
+                event.physical_keycode=key
+                InputMap.action_add_event(id,event)
+func enter() -> bool:
+    if driving or not bool(story.call("at_chassis")) or not bool(story.call("can_roll")):return false
+    if int(story.call("component_condition","engine"))<=0:return false
+    driving=true
+    speed=0.0
+    touch.clear()
+    exit_requested=false
+    status_text="Тормоз удерживай для заднего хода"
+    driver.call("cancel_destination")
+    driver.set("in_car",true)
+    driver.collision_layer=0
+    driver.collision_mask=0
+    driver.velocity=Vector3.ZERO
+    driver.hide()
+    story.call("cancel")
+    story.call("hud").call("set_driving",true)
+    var label:=get_node_or_null("Caption") as Label3D
+    if label:label.hide()
+    return true
+func set_hold(id: String,value: bool) -> void:
+    touch[id]=value
+func clear_input() -> void:
+    touch.clear()
+func request_exit() -> void:
+    if driving:
+        exit_requested=true
+        touch.clear()
+func _held(id: String) -> bool:
+    return bool(touch.get(id,false)) or Input.is_action_pressed(id)
+func _ground(point: Vector3) -> Dictionary:
+    var query:=PhysicsRayQueryParameters3D.create(Vector3(point.x,1.5,point.z),Vector3(point.x,-1.0,point.z),8)
+    return get_world_3d().direct_space_state.intersect_ray(query)
+func _ground_ok(point: Vector3) -> bool:
+    var ground:=_ground(point)
+    return not ground.is_empty() and ground.normal.y>.65
+func _exit_point() -> Dictionary:
+    var capsule:=CapsuleShape3D.new()
+    capsule.radius=.35
+    capsule.height=1.76
+    for local in [Vector3(3,0,0),Vector3(-3,0,0),Vector3(0,0,3.2),Vector3(0,0,-3.2)]:
+        var point: Vector3=to_global(local)
+        var ground:=_ground(point)
+        if ground.is_empty() or ground.normal.y<.65:continue
+        point=ground.position
+        var q:=PhysicsShapeQueryParameters3D.new()
+        q.shape=capsule
+        q.collision_mask=1
+        q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.92,0))
+        if get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
+            return {"point":point}
+    return {}
+func _leave() -> void:
+    var result:=_exit_point()
+    if result.is_empty():
+        exit_requested=false
+        status_text="Нет места для выхода. Переставь машину."
+        return
+    driving=false
+    exit_requested=false
+    speed=0.0
+    steering=0.0
+    clear_input()
+    driver.set("in_car",false)
+    driver.collision_layer=original_layer
+    driver.collision_mask=original_mask
+    driver.global_position=result["point"]+Vector3(0,.03,0)
+    driver.set("last_safe",driver.global_position)
+    driver.show()
+    var label:=get_node_or_null("Caption") as Label3D
+    if label:label.show()
+    var router:=world.get_node_or_null("WalkRouter")
+    if router:router.get("cells").clear()
+    story.call("hud").call("set_driving",false)
+    story.call("_save")
+func _physics_process(delta: float) -> void:
+    if story==null:return
+    var radiator:=int(story.call("component_condition","radiator"))>0
+    if not driving:
+        temperature=move_toward(temperature,25.0,delta*1.6)
+        if temperature<85.0:overheated=false
+        return
+    if Input.is_action_just_pressed("car_exit"):request_exit()
+    var gas:=_held("car_gas") and not exit_requested and not overheated and int(story.call("component_condition","engine"))>0
+    var brake:=_held("car_brake")
+    var direction:=float(_held("car_left"))-float(_held("car_right"))
+    steering=move_toward(steering,direction,delta*4.0)
+    var engine_quality:=float(story.call("component_condition","engine"))/100.0
+    var max_speed:=MAX_FORWARD*(.55+.45*engine_quality)
+    if int(story.call("component_condition","doors"))<=0:max_speed=minf(max_speed,7.0)
+    if exit_requested:
+        speed=move_toward(speed,0.0,delta*9.0)
+    elif brake:
+        if speed>.15:speed=move_toward(speed,0.0,delta*9.0)
+        elif not gas and not overheated and engine_quality>0.0:speed=move_toward(speed,-MAX_REVERSE,delta*3.0)
+    elif gas:
+        speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0))
+    else:speed=move_toward(speed,0.0,delta*2.0)
+    if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
+    if absf(speed)>.12:
+        var old_yaw:=rotation.y
+        rotation.y+=steering*clampf(absf(speed)/2.0,0.0,1.0)*signf(speed)*delta*1.5
+        if test_move(global_transform,Vector3.ZERO):rotation.y=old_yaw
+        var motion: Vector3=-global_basis.z.normalized()*speed*delta
+        motion.y=0.0
+        var next_pos:=global_position+motion
+        var supported:=_ground_ok(next_pos)
+        # Keep the entire footprint on walkable terrain; water and map edges are not roads.
+        for corner in [Vector3(-.72,0,-1.55),Vector3(.72,0,-1.55),Vector3(-.72,0,1.55),Vector3(.72,0,1.55)]:
+            if not _ground_ok(next_pos+global_basis*corner):supported=false
+        impact_timer=maxf(0.0,impact_timer-delta)
+        var collided:=false
+        if supported:
+            var hit:=move_and_collide(motion)
+            collided=hit!=null
+            var ground:=_ground(global_position)
+            if not ground.is_empty():global_position.y=float(ground.position.y)+.015
+        else:collided=true
+        if collided:
+            if absf(speed)>2.0 and impact_timer<=0.0:
+                story.call("damage_car",maxi(1,roundi(absf(speed)*.45)))
+                impact_timer=.75
+                status_text="Удар — состояние деталей ухудшилось"
+            speed=0.0
+        else:
+            wheel_angle=fposmod(wheel_angle+speed*delta/.32,TAU)
+    var components:=story.get("component_root") as Node3D
+    for pivot in components.get_children():
+        if String(pivot.name).begins_with("WheelSteer"):
+            var spin:=pivot.get_node_or_null("Spin") as Node3D
+            if spin:spin.rotation.x=-wheel_angle
+            if int(pivot.get_meta("slot",0))<2:pivot.rotation.y=steering*.38
+    var target_temp:=25.0 if not gas else (84.0 if radiator else 132.0)
+    temperature=move_toward(temperature,target_temp,delta*(2.8 if gas else 1.8))
+    if temperature>=112.0 and not radiator:
+        overheated=true
+        status_text="Перегрев! Остановись и дай мотору остыть."
+    if overheated and temperature<85.0:
+        overheated=false
+        status_text="Мотор остыл. Можно ехать."
+    if temperature>100.0:
+        wear_timer+=delta
+        if wear_timer>=2.0:
+            wear_timer=0.0
+            story.call("damage_engine",1)
+    else:wear_timer=0.0
+    if engine_quality<=0.0:status_text="Двигатель сломан. Нужна замена."
+    driver.global_position=global_position
+    world.set("_focus",Vector2(global_position.x,global_position.z))
+    if exit_requested and absf(speed)<.15:_leave()
+func snapshot() -> Dictionary:
+    return {"position":[global_position.x,global_position.y,global_position.z],"yaw":rotation.y,"temperature":temperature,"overheated":overheated,"was_driving":driving}
+func restore(data: Dictionary) -> void:
+    var pos: Variant=data.get("position",[])
+    if pos is Array and pos.size()==3:
+        var v:=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
+        if v.is_finite() and absf(v.x)<=110 and absf(v.z)<=90 and absf(v.y)<.8:
+            global_position=v
+            rotation.y=wrapf(float(data.get("yaw",rotation.y)),-PI,PI)
+    temperature=clampf(float(data.get("temperature",25)),25.0,132.0)
+    overheated=bool(data.get("overheated",false))
+    if bool(data.get("was_driving",false)):
+        driver.global_position=to_global(Vector3(3,.03,0))
+        driver.set("last_safe",driver.global_position)
+func reset_car() -> void:
+    global_transform=initial_transform
+    speed=0.0
+    steering=0.0
+    temperature=25.0
+    overheated=false
+    driving=false
+    exit_requested=false
+    touch.clear()
+    driver.set("in_car",false)
+    driver.collision_layer=original_layer
+    driver.collision_mask=original_mask
+    driver.show()
+    var label:=get_node_or_null("Caption") as Label3D
+    if label:label.show()

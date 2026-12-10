@@ -158,7 +158,7 @@ func _physics_process(_delta: float) -> void:
     screen_pending=false
     _pick_screen(pending_screen)
 func _pick_screen(point: Vector2) -> void:
-    if bool($GameUI/HUD.get("menu_open")):return
+    if bool($GameUI/HUD.get("menu_open")) or bool($Player.get("in_car")):return
     var origin:=camera.project_ray_origin(point)
     var direction:=camera.project_ray_normal(point)
     var story:=get_node_or_null("Story")
@@ -194,7 +194,7 @@ func _input(event: InputEvent) -> void:
             _dragging=false
 
 func _unhandled_input(event: InputEvent) -> void:
-    if bool($GameUI/HUD.get("menu_open")):
+    if bool($GameUI/HUD.get("menu_open")) or bool($Player.get("in_car")):
         return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_Q:

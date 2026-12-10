@@ -31,7 +31,7 @@ func _initialize() -> void:
     check(int(story.call("count_installed","radiator"))==0,"Market part reserved")
     check(story.get("items").size()==1,"Scrap remains, parts consumed")
     var parts:=story.get("component_root") as Node3D
-    check(parts.get_child_count()>20,"Actual installed meshes")
+    check(parts.find_children("*","MeshInstance3D",true,false).size()>20,"Actual installed meshes")
     var snapshot: Dictionary=story.call("capture")
     var saver=load("res://game/save_store.gd")
     var path: String="user://gal_test_017.json"
