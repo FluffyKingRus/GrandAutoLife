@@ -99,6 +99,7 @@ func _ready() -> void:
     _make_tools()
     _make_overlay()
     _make_drive()
+    overlay.minimum_size_changed.connect(_layout, CONNECT_DEFERRED)
     resized.connect(_layout)
     _layout()
     _select(0)
@@ -107,7 +108,7 @@ func _ready() -> void:
         visible=false
     if "--hud-menu-view" in args:
         _select(3)
-    if "--profile-view" in args or (OS.has_feature("web") and str(story.get("profile").get("name","")).is_empty()):
+    if "--profile-view" in args or (not get_parent().has_node("Locations") and OS.has_feature("web") and str(story.get("profile").get("name","")).is_empty()):
         _open.call_deferred("Создание персонажа")
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
@@ -126,6 +127,7 @@ func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBox
     return s
 func _theme() -> Theme:
     var t:=Theme.new()
+    t.default_font = preload("res://ui/fonts/DejaVuSansCondensed.ttf")
     t.default_font_size=24
     t.set_color("font_color","Label",LIGHT)
     t.set_stylebox("panel","PanelContainer",_box(Color(.115,.12,.125,.94),Color("#817b69")))
@@ -159,12 +161,16 @@ func _theme() -> Theme:
     t.set_stylebox("normal","SheetAction",_box(Color("#303b40"),Color("#526168"),1,12))
     t.set_stylebox("hover","SheetAction",_box(Color("#39474c"),GOLD,1,12))
     return t
+var icon_cache := {}
 func _icon(id: String,c: Color=LIGHT) -> Texture2D:
+    var key := id + c.to_html()
+    if icon_cache.has(key):return icon_cache[key]
     var s: String=ICONS.get(id,ICONS["more"])
     var svg: String="<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='#"+c.to_html(false)+"' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'>"+s+"</svg>"
     var img:=Image.new()
     img.load_svg_from_string(svg)
-    return ImageTexture.create_from_image(img)
+    icon_cache[key] = ImageTexture.create_from_image(img)
+    return icon_cache[key]
 func _label(text: String,font_size: int=29,c: Color=LIGHT) -> Label:
     var l:=Label.new()
     l.text=text
@@ -582,12 +588,13 @@ func _open(page: String) -> void:
     titles.add_theme_constant_override("separation",2)
     overlay_header.add_child(titles)
     _copy(titles,"GRAND AUTO LIFE  /  ГЛАВА 01",16,MUTED)
-    heading=_copy(titles,page,32,LIGHT)
+    var title := "Профиль игрока" if page=="Создание персонажа" and get_parent().has_node("Locations") else page
+    heading=_copy(titles,title,32,LIGHT)
     close_button=_button("×",func():_select(0))
     close_button.custom_minimum_size=Vector2(54,54)
     overlay_header.add_child(close_button)
     close_button.visible=page!="Создание персонажа"
-    main_group.visible=not _is_character_page()
+    main_group.visible=not _is_character_page() and not get_parent().has_node("Locations")
     main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
     modal_shade.color=Color("#101619") if _is_character_page() else Color(.03,.05,.06,.40)
     var lines: Array[String]=[]
@@ -693,13 +700,16 @@ func _open(page: String) -> void:
                 var b:=_button("×"+str(speed),_time_speed.bind(speed),"",int(econ.get("speed"))==speed)
                 b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
                 speeds.add_child(b)
-            var follow:=_button("Камера следует за героем: "+("да" if bool(player.get("follow_camera")) else "нет"),func():
-                player.set("follow_camera",not bool(player.get("follow_camera")))
-                _open("Настройки"))
-            overlay_body.add_child(follow)
-            overlay_body.add_child(_button("Исходный ракурс",func():world.call("_reset_yaw"),"compass"))
-            overlay_body.add_child(_button("Найти героя",_locate_player,"person"))
-            lines=["ПК: WASD / стрелки — ходьба; Q/E — поворот.","Телефон: касание — идти, перетаскивание — камера, два пальца — зум и поворот."]
+            if get_parent().has_node("Locations"):
+                lines=["Касание — открыть участок. Два пальца — поворот и зум карты."]
+            else:
+                var follow:=_button("Камера следует за героем: "+("да" if bool(player.get("follow_camera")) else "нет"),func():
+                    player.set("follow_camera",not bool(player.get("follow_camera")))
+                    _open("Настройки"))
+                overlay_body.add_child(follow)
+                overlay_body.add_child(_button("Исходный ракурс",func():world.call("_reset_yaw"),"compass"))
+                overlay_body.add_child(_button("Найти героя",_locate_player,"person"))
+                lines=["ПК: WASD / стрелки — ходьба; Q/E — поворот.","Телефон: касание — идти, перетаскивание — камера, два пальца — зум и поворот."]
     if not lines.is_empty():
         var card:=_surface(overlay_body)
         for value in lines:_copy(card,value,23,MUTED)
@@ -828,6 +838,9 @@ func _time_speed(value: int) -> void:
     _open("Настройки")
 func _go_to_market() -> void:
     _close()
+    if get_parent().has_node("Locations"):
+        get_parent().get_node("Locations")._market()
+        return
     story.call("request","Market")
 func _market_switch(index: int) -> void:
     market_tab=index
@@ -911,6 +924,9 @@ func _carry_part(uid: String) -> void:
     if bool(story.call("pick_up",uid)):_go_to_chassis()
 func _go_to_chassis() -> void:
     _close()
+    if get_parent().has_node("Locations"):
+        get_parent().get_node("Locations")._open_garage()
+        return
     story.call("request","BareChassis")
 func _is_character_page() -> bool:
     return current_page in ["Создание персонажа","Настройка персонажа"]
@@ -919,32 +935,33 @@ func _profile_form() -> void:
     profile_outfit=int(data.get("outfit",0))
     profile_hair=int(data.get("hair",0))
     _copy(overlay_body,"Твоя история начинается в Заколдобино.",23,MUTED)
-    profile_preview=HeroPreview.new()
-    profile_preview.name="HeroPreview"
-    overlay_body.add_child(profile_preview)
-    profile_preview.call("setup",player.get("visual"))
-    profile_preview.call("apply",profile_outfit,profile_hair)
-    var appearance:=HBoxContainer.new()
-    appearance.add_theme_constant_override("separation",12)
-    overlay_body.add_child(appearance)
-    var outfits:=["Хаки","Синий","Кирпичный","Графит"]
-    var hairs:=["Каштановые","Чёрные","Русые","Рыжие"]
-    var clothing:=_button("Одежда: "+outfits[profile_outfit],func():pass)
-    clothing.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    clothing.add_theme_font_size_override("font_size",22)
-    clothing.pressed.connect(func():
-        profile_outfit=(profile_outfit+1)%4
-        clothing.text="Одежда: "+outfits[profile_outfit]
-        profile_preview.call("apply",profile_outfit,profile_hair))
-    appearance.add_child(clothing)
-    var hair:=_button("Волосы: "+hairs[profile_hair],func():pass)
-    hair.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    hair.add_theme_font_size_override("font_size",22)
-    hair.pressed.connect(func():
-        profile_hair=(profile_hair+1)%4
-        hair.text="Волосы: "+hairs[profile_hair]
-        profile_preview.call("apply",profile_outfit,profile_hair))
-    appearance.add_child(hair)
+    if not get_parent().has_node("Locations"):
+        profile_preview=HeroPreview.new()
+        profile_preview.name="HeroPreview"
+        overlay_body.add_child(profile_preview)
+        profile_preview.call("setup",player.get("visual"))
+        profile_preview.call("apply",profile_outfit,profile_hair)
+        var appearance:=HBoxContainer.new()
+        appearance.add_theme_constant_override("separation",12)
+        overlay_body.add_child(appearance)
+        var outfits:=["Хаки","Синий","Кирпичный","Графит"]
+        var hairs:=["Каштановые","Чёрные","Русые","Рыжие"]
+        var clothing:=_button("Одежда: "+outfits[profile_outfit],func():pass)
+        clothing.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        clothing.add_theme_font_size_override("font_size",22)
+        clothing.pressed.connect(func():
+            profile_outfit=(profile_outfit+1)%4
+            clothing.text="Одежда: "+outfits[profile_outfit]
+            profile_preview.call("apply",profile_outfit,profile_hair))
+        appearance.add_child(clothing)
+        var hair:=_button("Волосы: "+hairs[profile_hair],func():pass)
+        hair.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        hair.add_theme_font_size_override("font_size",22)
+        hair.pressed.connect(func():
+            profile_hair=(profile_hair+1)%4
+            hair.text="Волосы: "+hairs[profile_hair]
+            profile_preview.call("apply",profile_outfit,profile_hair))
+        appearance.add_child(hair)
     var form:=HBoxContainer.new()
     form.name="IdentityRow"
     form.add_theme_constant_override("separation",12)

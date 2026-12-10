@@ -9,13 +9,13 @@ func check(ok: bool,reason: String) -> void:
 func _initialize() -> void:
     for suffix in ["",".tmp",".bak"]:
         if FileAccess.file_exists(PATH+suffix):DirAccess.remove_absolute(PATH+suffix)
-    var state: Dictionary={"version":Store.VERSION,"car":{"position":[-60.0,0.1,-15.0],"yaw":0.5,"temperature":90.0,"overheated":false,"was_driving":false},"economy":{"seconds":260.0,"speed":2,"bought":{"radiator":1},"journal":[{"kind":"buy","amount":-550}],"salvage_day":{"Pile1":2}},"profile":{"name":"CI","region":"124","outfit":1,"hair":2},"items":[{"uid":"1","id":"wheel","condition":42}],"searched":["Pile1"],"stage":2,"installed":[{"uid":"2","id":"engine","condition":55}],"carried":{},"remaining":{"Pile2":["metal"]},"next_item_id":3,"stats":{"rubles":375,"vossens":20,"xp":15}}
+    var state: Dictionary={"version":Store.VERSION,"business":{"level":2,"stock":3,"crew":true},"car":{"position":[-60.0,0.1,-15.0],"yaw":0.5,"temperature":90.0,"overheated":false,"was_driving":false},"economy":{"seconds":260.0,"speed":2,"bought":{"radiator":1},"journal":[{"kind":"buy","amount":-550}],"salvage_day":{"Pile1":2}},"profile":{"name":"CI","region":"124","outfit":1,"hair":2},"items":[{"uid":"1","id":"wheel","condition":42}],"searched":["Pile1"],"stage":2,"installed":[{"uid":"2","id":"engine","condition":55}],"carried":{},"remaining":{"Pile2":["metal"]},"next_item_id":3,"stats":{"rubles":375,"vossens":20,"xp":15}}
     check(Store.write(PATH,state)==OK,"Save writes")
     var read:=Store.read(PATH)
     # Godot JSON decodes numbers as floats. Compare normalized JSON values,
     # including every key and array element, not pre-serialization Variant types.
     var expected: Dictionary=JSON.parse_string(JSON.stringify(state))
-    for key in ["profile","items","installed","stats","searched","stage","carried","remaining","next_item_id","version","economy","car"]:
+    for key in ["profile","items","installed","stats","searched","stage","carried","remaining","next_item_id","version","economy","car","business"]:
         check(read.has(key) and JSON.stringify(read.get(key))==JSON.stringify(expected.get(key)),"Round trip: "+key)
     # Negative control: normalization must not hide a changed amount.
     var altered: Dictionary=expected.duplicate(true)

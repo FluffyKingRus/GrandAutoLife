@@ -1,5 +1,5 @@
 extends RefCounted
-const VERSION:=4
+const VERSION:=5
 static func write(path: String,data: Dictionary) -> Error:
     var tmp:=path+".tmp"
     var f:=FileAccess.open(tmp,FileAccess.WRITE)
@@ -42,5 +42,9 @@ static func read(path: String) -> Dictionary:
             raw["car"]={}
             raw["version"]=4
         if not raw.get("car") is Dictionary:continue
+        if int(raw["version"])==4:
+            raw["business"]={}
+            raw["version"]=5
+        if not raw.get("business") is Dictionary:continue
         return raw
     return {}

@@ -7,6 +7,11 @@ signal calendar_changed
 var economy:=Economy.new()
 var save_timer:=0.0
 var trade_feedback:=""
+const Business = preload("res://locations/scrapyard/business.gd")
+var business := Business.new()
+# Empty in the walking scene. The town scene selects places directly.
+var location := ""
+signal business_changed
 var market_ready:=false
 const SAVE_PATH="user://gal_progress_v1.json"
 const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
@@ -173,13 +178,19 @@ func _make_market() -> void:
     anchor.global_rotation.y=district.global_rotation.y
     market_ready=true
 func at_market() -> bool:
+    if not location.is_empty():return location == "market"
     if not market_ready or not targets.has("Market"):return false
     var point: Vector3=garage.to_global(targets["Market"]["approach"])
     return player.global_position.distance_to(point)<2.0
 func _process(delta: float) -> void:
-    # Time runs during gameplay, not in menus or while creating a character.
+    if location == "title":return
     if str(profile.get("name","")).is_empty():return
-    if not bool(player.get("controls_enabled")):return
+    if location.is_empty() and not bool(player.get("controls_enabled")):return
+    var earnings := business.advance(delta * economy.speed)
+    if earnings > 0:
+        player.set("rubles", int(player.get("rubles")) + earnings)
+        economy.record("sell", {"name":"Запчасти с разборки"}, earnings)
+        business_changed.emit()
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:
@@ -372,9 +383,15 @@ func quest_text() -> String:
     if not carried.is_empty() or not items.is_empty():return "Подойди к кузову и нажми на доступную деталь, чтобы установить её."
     return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
 func search(id: String) -> String:
+    if save_blocked:return save_status
     if stage==0 or not remaining.has(id):return "Поиск пока недоступен."
     if not carried.is_empty():return "Сначала отнеси деталь к кузову или убери её в инвентарь."
     var stock: Array=remaining[id]
+    var prior_stock := stock.duplicate()
+    var prior_day := economy.salvage_day.duplicate()
+    var prior_searched := searched.duplicate()
+    var prior_stage := stage
+    var prior_progress := [player.get("xp"), player.get("level"), player.get("xp_goal")]
     if stock.is_empty():
         if economy.day()<=1 or int(economy.salvage_day.get(id,0))>=economy.day():return "Эта куча уже обыскана. Новые находки появятся завтра."
         economy.salvage_day[id]=economy.day()
@@ -386,7 +403,17 @@ func search(id: String) -> String:
     if stock.is_empty() and not searched.has(id):searched.append(id)
     stage=2
     player.call("add_xp",10)
-    _save()
+    if not _save():
+        remaining[id] = prior_stock
+        economy.salvage_day = prior_day
+        searched = prior_searched
+        stage = prior_stage
+        next_item_id -= 1
+        items.pop_back()
+        player.set("level", prior_progress[1])
+        player.set("xp_goal", prior_progress[2])
+        player.set("xp", prior_progress[0])
+        return save_status
     return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет в рюкзаке. Осталось находок: "+str(stock.size())+"."
 func count_installed(id: String) -> int:
     var count:=0
@@ -413,6 +440,7 @@ func assembly_text() -> String:
 func can_install(id: String) -> bool:
     return COMPLETE.has(id) and count_installed(id)<int(COMPLETE[id])
 func at_chassis() -> bool:
+    if not location.is_empty():return location == "yard" and stage > 0 and not business.needs_shell and not is_driving()
     if stage==0 or not targets.has("BareChassis"):return false
     return not is_driving() and player.global_position.distance_to(target_position("BareChassis"))<=1.3
 func _installed_index(id: String,slot: int) -> int:
@@ -653,6 +681,7 @@ func reset_progress() -> bool:
     stage=0
     dialogue_index=-1
     next_item_id=1
+    business=Business.new()
     economy=Economy.new()
     calendar_changed.emit()
     save_timer=0.0
@@ -676,7 +705,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"version":Saves.VERSION,"car":chassis.call("snapshot"),"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -692,6 +721,7 @@ func _restore() -> void:
         save_status="Сохранение из более новой версии."
         return
     if data.is_empty():return
+    business.restore(data.get("business", {}))
     profile=data["profile"]
     economy.restore(data.get("economy",{}))
     chassis.call("restore",data.get("car",{}))
@@ -708,3 +738,84 @@ func _restore() -> void:
         if stats.has(key):player.set(key,maxi(0,int(stats[key])))
     player.call("normalize_xp")
     player.call("apply_appearance",int(profile.get("outfit",0)),int(profile.get("hair",0)))
+
+func business_action(action: String) -> String:
+    if save_blocked or location != "yard" or stage == 0:
+        return "Сейчас это действие недоступно."
+    var balance := int(player.get("rubles"))
+    var before := business.snapshot()
+    var old_economy := economy.snapshot()
+    var amount := 0
+    var label := ""
+    match action:
+        "shell":
+            if not business.needs_shell or balance < 250:return "Нужно 250 ₽ на следующий кузов."
+            amount = -250
+            business.needs_shell = false
+            label = "Приобретён кузов"
+        "upgrade":
+            if business.level >= 5:return "Свалка полностью оборудована."
+            if not business.first_sale:return "Сначала продай первую машину."
+            amount = -Business.PRICES[business.level]
+            if balance + amount < 0:return "Не хватает рублей."
+            business.level += 1
+            label = "Свалка · ур. %d" % business.level
+        "hire":
+            if business.level < 1 or business.crew:return "Найм недоступен."
+            amount = -Business.CREW_PRICE
+            if balance + amount < 0:return "Не хватает рублей."
+            business.crew = true
+            label = "Нанят механик"
+        "delivery":
+            if business.level < 1:return "Сначала выкупи участок."
+            amount = -Business.DELIVERY_PRICE
+            if balance + amount < 0:return "Не хватает рублей."
+            business.stock += Business.DELIVERY_SIZE
+            label = "Поставка кузовов"
+        "work":
+            if business.crew:return "Пост занят механиком."
+            amount = business.dismantle()
+            if amount == 0:return "Нужна поставка кузовов."
+            label = "Проданы извлечённые запчасти"
+        "scrap":
+            if business.scrap == 0:return "Нет остатков металла."
+            amount = business.scrap * Business.SCRAP_VALUE
+            business.scrap = 0
+            label = "Металл сдан на переработку"
+        _:return "Неизвестное действие."
+    economy.record("sell" if amount > 0 else "buy", {"name":label}, amount)
+    player.set("rubles", balance + amount)
+    if not _save():
+        business.restore(before)
+        economy.restore(old_economy)
+        player.set("rubles", balance)
+        return save_status
+    business_changed.emit()
+    return label
+
+func sell_first_car(return_change: bool) -> bool:
+    if save_blocked or location != "yard" or business.first_sale or not can_roll():return false
+    var parts := installed.duplicate(true)
+    var old_economy := economy.snapshot()
+    var balance := int(player.get("rubles"))
+    var price := 2500 if return_change else 25000
+    var old_car: Dictionary = chassis.snapshot()
+    chassis.reset_car()
+    installed.clear()
+    business.needs_shell = true
+    business.first_sale = true
+    business.sentence_pending = not return_change
+    player.set("rubles", balance + price)
+    economy.record("sell", {"name":"Первая машина"}, price)
+    if not _save():
+        installed = parts
+        chassis.restore(old_car)
+        business.needs_shell = false
+        business.first_sale = false
+        business.sentence_pending = false
+        economy.restore(old_economy)
+        player.set("rubles", balance)
+        return false
+    _rebuild_car()
+    business_changed.emit()
+    return true

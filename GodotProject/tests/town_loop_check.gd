@@ -1,0 +1,90 @@
+extends SceneTree
+const Store = preload("res://game/save_store.gd")
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        failures += 1
+        push_error(label)
+
+func _initialize() -> void:
+    var completed: bool = await run_loop()
+    print("TOWN_LOOP_CHECK ", failures, " failures")
+    quit(0 if completed and failures == 0 else 1)
+
+func run_loop() -> bool:
+    await process_frame
+    var town = load("res://town.tscn").instantiate()
+    root.add_child(town)
+    await process_frame
+    var ui = town.get_node("GameUI/Locations")
+    var story = town.get_node("Story")
+    var player = town.get_node("Player")
+    check(ui.page == "title" and not player.visible,"Start on title without walking avatar")
+    story.set_profile("Руслан","77",0,0)
+    ui._start()
+    var focus: Vector2 = town._focus
+    ui.enter_yard()
+    for line in story.DIALOGUE.size():ui._advance_dialog()
+    check(ui.page == "yard" and story.stage==1,"Mentor opens yard")
+    var size_before: int = story.items.size()
+    ui._search(0)
+    await create_timer(0.5).timeout
+    check(ui.page == "find" and story.items.size() == size_before,"Preview does not consume stock")
+    ui._take()
+    ui._take()
+    check(story.items.size()==size_before+1,"Collect exactly once")
+    for pile in story.remaining:
+        while not story.remaining[pile].is_empty():story.search(pile)
+    ui.go("garage")
+    for part in story.assembly_slots():
+        if part.actionable:ui._fit(part.id,part.slot)
+    check(story.can_roll() and story.count_installed("wheel")==4,"Four independent wheels")
+    ui._market()
+    var metal: Dictionary = story._best_candidate("metal")
+    check(story.sell_part(metal.uid,story.market_sale_price(metal)),"Visit market without walking")
+    town.get_node("GameUI/HUD")._close()
+    check(ui.visible and ui.page=="garage","Return from market to garage")
+    ui.go("town")
+    check(town._focus==focus,"Keep city camera")
+    ui.enter_yard()
+    check(story.count_installed("wheel")==4,"Installed wheels persist on revisit")
+    ui.go("sale")
+    ui._sell(true)
+    check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
+    ui._work("upgrade")
+    ui._work("delivery")
+    ui._work("hire")
+    var balance: int = player.rubles
+    ui._market()
+    story._process(121.0)
+    check(story.business.stock==0 and story.business.scrap==3 and player.rubles==balance+1260,"Production during market, finite stock")
+    story._process(121.0)
+    check(player.rubles==balance+1260,"No second payout")
+    town.get_node("GameUI/HUD")._close()
+    ui.go("business")
+    ui._work("scrap")
+    check(story.business.scrap==0 and player.rubles==balance+1260+255,"Sell residual scrap once")
+    var path := "user://town_loop_test.json"
+    check(Store.write(path,story.capture())==OK,"Persist yard")
+    var restored := Store.read(path)
+    check(restored.business.first_sale and restored.business.crew and int(restored.business.level)==1,"Reload owned yard")
+    var legacy := restored.duplicate(true)
+    legacy.erase("business")
+    legacy.version = 4
+    check(Store.write(path,legacy)==OK,"Save v4 fixture")
+    var migrated := Store.read(path)
+    check(int(migrated.version)==Store.VERSION and migrated.business.is_empty(),"Migrate old yard")
+    check(int(migrated.stats.rubles)==player.rubles,"Preserve old balance")
+    player.rubles = 20000
+    for target_level in range(2,6):
+        ui._work("upgrade")
+        check(int(story.business.level)==target_level,"Reach level %d" % target_level)
+    var at_max: int = player.rubles
+    ui._work("upgrade")
+    check(player.rubles==at_max and story.business.level==5,"Do not charge above max level")
+    for suffix in ["",".bak",".tmp"]:
+        if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
+    town.queue_free()
+    await process_frame
+    return true
