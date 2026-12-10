@@ -639,9 +639,17 @@ func _item_grid(columns: int=4) -> GridContainer:
     grid.add_theme_constant_override("v_separation",8)
     overlay_body.add_child(grid)
     return grid
+func _restore_sheet_scroll(page: String,offset: int) -> void:
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if menu_open and current_page==page:overlay_scroll.scroll_vertical=offset
+func _refresh_sheet(page: String) -> void:
+    var offset:=overlay_scroll.scroll_vertical
+    _open(page)
+    _restore_sheet_scroll(page,offset)
 func _inventory_select(uid: String) -> void:
     bag_selected=uid
-    _open("Инвентарь")
+    _refresh_sheet("Инвентарь")
 func _inventory_form() -> void:
     var items: Array=story.get("items")
     var summary:=_surface(overlay_body,"BagSummary")
@@ -664,16 +672,13 @@ func _inventory_form() -> void:
     for i in range(items.size(),count):
         _grid_cell(grid,"","bag","Пусто","",Color("#39464c"),func():pass,false)
     if not selected.is_empty():
-        var info:=_surface(overlay_body,"SelectedItem")
-        _copy(info,str(selected["name"]),26,GOLD)
-        _stat(info,"Состояние",str(selected["condition"])+"%")
-        _stat(info,"Цена продажи",_money_text(int(story.call("market_sale_price",selected))))
-        info.add_child(_progress(float(selected["condition"]),100))
+        var info:=_surface(overlay_footer,"SelectedItem")
+        _stat(info,str(selected["name"])+" · "+str(selected["condition"])+"%",_money_text(int(story.call("market_sale_price",selected))),GOLD)
     _action("К автомобилю",_go_to_chassis)
     _action("На рынок",_go_to_market,false)
 func _fit_slot(id: String,slot: int) -> void:
     story.call("fit_from_inventory",id,slot)
-    _open(current_page)
+    _refresh_sheet(current_page)
 func _assembly_form() -> void:
     var summary:=_surface(overlay_body,"AssemblySummary")
     _stat(summary,"Первая машина",str(story.call("installed_total"))+" / "+str(story.call("total_slots")),GOLD)

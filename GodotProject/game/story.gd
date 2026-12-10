@@ -401,12 +401,30 @@ func at_chassis() -> bool:
     var approach: Vector3=targets["BareChassis"]["approach"]
     return player.global_position.distance_to(garage.to_global(approach))<=1.3
 func _installed_index(id: String,slot: int) -> int:
-    var seen:=0
     for i in range(installed.size()):
-        if str(installed[i]["id"])!=id:continue
-        if seen==slot:return i
-        seen+=1
+        if str(installed[i]["id"])==id and int(installed[i].get("slot",-1))==slot:return i
     return -1
+func _next_free_slot(id: String) -> int:
+    for i in range(int(COMPLETE.get(id,0))):
+        if _installed_index(id,i)<0:return i
+    return -1
+func _normalize_installed_slots() -> void:
+    # Preserve new saves' exact wheel positions. Older saves used insertion order.
+    var used: Dictionary={}
+    for part: Dictionary in installed:
+        var id:=str(part["id"])
+        var occupied: Array=used.get(id,[])
+        var slot:=int(part.get("slot",-1))
+        if slot<0 or slot>=int(COMPLETE.get(id,0)) or slot in occupied:
+            part.erase("slot")
+            continue
+        occupied.append(slot)
+        used[id]=occupied
+    for part: Dictionary in installed:
+        if part.has("slot"):continue
+        var id:=str(part["id"])
+        var slot:=_next_free_slot(id)
+        if slot>=0:part["slot"]=slot
 func _best_candidate(id: String) -> Dictionary:
     var best: Dictionary={}
     for item: Dictionary in items:
@@ -431,8 +449,7 @@ func assembly_slots() -> Array:
 func fit_from_inventory(id: String,slot: int) -> bool:
     if save_blocked or not at_chassis() or not COMPLETE.has(id) or slot<0 or slot>=int(COMPLETE[id]):return false
     var index:=_installed_index(id,slot)
-    # Wheels occupy consecutive physical slots; prevent phantom holes.
-    if index<0 and slot!=count_installed(id):slot=count_installed(id)
+    # Each wheel retains its exact physical slot, even if fitted out of order.
     var candidate:=_best_candidate(id)
     if candidate.is_empty():return false
     if index>=0 and int(candidate["condition"])<=int(installed[index]["condition"]):return false
@@ -454,11 +471,15 @@ func fit_from_inventory(id: String,slot: int) -> bool:
                 found=true
                 break
     if not found:return false
+    var fitted:=candidate.duplicate(true)
+    fitted["slot"]=slot
     if index>=0:
-        items.append(installed[index])
-        installed[index]=candidate
+        var removed: Dictionary=installed[index].duplicate(true)
+        removed.erase("slot")
+        items.append(removed)
+        installed[index]=fitted
     else:
-        installed.append(candidate)
+        installed.append(fitted)
         player.call("add_xp",5)
     if not _save():
         items=old_items
@@ -495,6 +516,9 @@ func install_carried() -> bool:
     if player.global_position.distance_to(garage.to_global(approach))>1.3:return false
     var id:=str(carried["id"])
     if not can_install(id):return false
+    var slot:=_next_free_slot(id)
+    if slot<0:return false
+    carried["slot"]=slot
     installed.append(carried)
     carried={}
     player.call("add_xp",5)
@@ -556,14 +580,13 @@ func _part_model(parent: Node3D,id: String,p: Vector3) -> void:
         "doors":_box(parent,p,Vector3(.08,.51,.91),"#9e6d4c")
 func _rebuild_car() -> void:
     _clear_parts(component_root)
-    var wheels:=0
     var positions: Array[Vector3]=[Vector3(-.84,.32,-1.25),Vector3(.84,.32,-1.25),Vector3(-.84,.32,1.25),Vector3(.84,.32,1.25)]
     for part: Dictionary in installed:
         var id:=str(part["id"])
         match id:
             "wheel":
-                if wheels<4:_wheel(component_root,positions[wheels])
-                wheels+=1
+                var wheel_slot:=int(part.get("slot",-1))
+                if wheel_slot>=0 and wheel_slot<positions.size():_wheel(component_root,positions[wheel_slot])
             "engine":_part_model(component_root,id,Vector3(0,.67,-1.22))
             "suspension":
                 _part_model(component_root,id,Vector3(0,.23,-1.25))
@@ -652,6 +675,7 @@ func _restore() -> void:
     searched=data["searched"]
     remaining=data.get("remaining",remaining)
     installed=data.get("installed",[])
+    _normalize_installed_slots()
     carried=data.get("carried",{})
     next_item_id=maxi(1,int(data.get("next_item_id",1)))
     var stats: Dictionary=data["stats"]

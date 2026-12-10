@@ -32,10 +32,12 @@ func _initialize() -> void:
     check(bool(story.call("fit_from_inventory","engine",0)),"Upgrade from inventory")
     check(story.get("installed")[0]["uid"]=="new" and story.get("items")[0]["uid"]=="old","Old part returns to bag")
     check(not bool(story.call("fit_from_inventory","engine",0)),"No downgrade or repeated upgrade")
-    for i in range(4):
+    for i in [3,0,2,1]:
         story.get("items").append({"id":"wheel","uid":"w"+str(i),"name":"Колесо","condition":30+i})
         check(bool(story.call("fit_from_inventory","wheel",i)),"Independent wheel "+str(i))
     check(int(story.call("count_installed","wheel"))==4,"Four wheels")
+    for slot in story.call("assembly_slots"):
+        if slot["id"]=="wheel":check(slot["current"]["uid"]=="w"+str(slot["slot"]),"Exact physical wheel slot")
     for i in range(40):
         story.get("items").append({"id":"metal","uid":"s"+str(i),"name":"Металлолом","condition":42})
     h.call("_open","Инвентарь")
