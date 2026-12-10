@@ -1,6 +1,11 @@
 extends Node3D
 const Saves=preload("res://game/save_store.gd")
 const Regions=preload("res://game/regions.gd")
+const Economy=preload("res://game/economy.gd")
+var economy:=Economy.new()
+var save_timer:=0.0
+var trade_feedback:=""
+var market_ready:=false
 const SAVE_PATH="user://gal_progress_v1.json"
 const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
 const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей"}
@@ -36,6 +41,7 @@ func _ready() -> void:
     player=world.get_node("Player") as CharacterBody3D
     garage=world.get_node("GarageBlockout") as Node3D
     _make_yard()
+    _make_market()
     _make_grid()
     _init_loot()
     if not DisplayServer.get_name()=="headless" and OS.get_cmdline_user_args().is_empty():
@@ -44,6 +50,7 @@ func _ready() -> void:
     _refresh_carry()
     print("STORY_READY piles=3 lines=8")
     print("ASSEMBLY_READY slots=8")
+    print("ECONOMY_READY market=",market_ready)
 func hud() -> Control:
     return world.get_node("GameUI/HUD") as Control
 func _mat(c: String) -> StandardMaterial3D:
@@ -153,6 +160,107 @@ func _make_yard() -> void:
     carry_root.name="CarriedPart"
     player.add_child(carry_root)
     carry_root.position=Vector3(0,1.0,-.52)
+func _make_market() -> void:
+    var district:=world.get_node_or_null("Districts/parts_market_lv5") as Node3D
+    if district==null:return
+    var marker:=district.find_child("TraderCounter",true,false) as Node3D
+    if marker==null:return
+    var approach_world:=marker.global_position
+    var local:=garage.to_local(approach_world)
+    var anchor:=_anchor("Market",local,"Рынок запчастей",Vector3(2.4,2.4,2.4),local)
+    anchor.global_rotation.y=district.global_rotation.y
+    market_ready=true
+func at_market() -> bool:
+    if not market_ready or not targets.has("Market"):return false
+    var point: Vector3=garage.to_global(targets["Market"]["approach"])
+    return player.global_position.distance_to(point)<2.0
+func _process(delta: float) -> void:
+    # Time runs during gameplay, not in menus or while creating a character.
+    if str(profile.get("name","")).is_empty():return
+    if not bool(player.get("controls_enabled")):return
+    var before:=economy.day()
+    var changed_day:=economy.advance(delta)
+    if changed_day:
+        var years:=floori(float(economy.day()-1)/365.0)-floori(float(before-1)/365.0)
+        if years>0:player.set("age",int(player.get("age"))+years)
+        _save()
+    save_timer+=delta
+    if save_timer>=30.0:
+        save_timer=0.0
+        _save()
+func set_time_speed(value: int) -> void:
+    if value in [1,2,4]:
+        economy.speed=value
+        _save()
+func market_catalog() -> Array:
+    var rows: Array=[]
+    for id in Economy.CATALOG:
+        rows.append({"id":id,"name":PARTS[id],"price":economy.buy_price(id),"condition":economy.condition(id),"stock":economy.available(id)})
+    return rows
+func market_sale_price(item: Dictionary) -> int:
+    return economy.sell_price(item)
+func _trade_allowed() -> bool:
+    if save_blocked:
+        trade_feedback="Сохранение недоступно."
+        return false
+    if stage==0:
+        trade_feedback="Сначала поговори с владельцем свалки."
+        return false
+    if not at_market():
+        trade_feedback="Подойди к рынку запчастей."
+        return false
+    return true
+func buy_part(id: String,quoted_price: int) -> bool:
+    if not _trade_allowed():return false
+    var price:=economy.buy_price(id)
+    var balance:=int(player.get("rubles"))
+    if price<=0 or price!=quoted_price or economy.available(id)<=0:
+        trade_feedback="Предложение изменилось или товар закончился."
+        return false
+    if balance<price:
+        trade_feedback="Не хватает "+str(price-balance)+" ₽."
+        return false
+    var item: Dictionary={"uid":str(next_item_id),"id":id,"name":PARTS[id],"condition":economy.condition(id),"source":"market"}
+    var old_economy:=economy.snapshot()
+    var old_uid:=next_item_id
+    next_item_id+=1
+    items.append(item)
+    economy.bought[id]=int(economy.bought.get(id,0))+1
+    economy.record("buy",item,-price)
+    player.set("rubles",balance-price)
+    if not _save():
+        items.pop_back()
+        next_item_id=old_uid
+        economy.restore(old_economy)
+        player.set("rubles",balance)
+        trade_feedback="Покупка отменена: не удалось сохранить."
+        return false
+    trade_feedback="Куплено: "+str(item["name"])+" за "+str(price)+" ₽."
+    return true
+func sell_part(uid: String,quoted_price: int) -> bool:
+    if not _trade_allowed():return false
+    for i in range(items.size()):
+        var item: Dictionary=items[i]
+        if str(item.get("uid",""))!=uid:continue
+        var price:=economy.sell_price(item)
+        if price<=0 or quoted_price!=price:
+            trade_feedback="Цена изменилась."
+            return false
+        var old_economy:=economy.snapshot()
+        var balance:=int(player.get("rubles"))
+        items.remove_at(i)
+        economy.record("sell",item,price)
+        player.set("rubles",balance+price)
+        if not _save():
+            items.insert(i,item)
+            economy.restore(old_economy)
+            player.set("rubles",balance)
+            trade_feedback="Продажа отменена: не удалось сохранить."
+            return false
+        trade_feedback="Продано: "+str(item["name"])+" за "+str(price)+" ₽."
+        return true
+    trade_feedback="Предмет уже продан или находится в руках."
+    return false
 func _make_grid() -> void:
     # Meter-based local yard routing, with clearance for the hero capsule.
     grid.region=Rect2i(-12,-20,25,20)
@@ -211,6 +319,9 @@ func _arrive() -> void:
         else:
             message="Покопайся в кучах — там ещё может быть что-нибудь полезное."
             hud().call("_open","Свалка")
+    elif id=="Market":
+        trade_feedback=""
+        hud().call("_open","Рынок запчастей")
     elif id=="BareChassis" and stage>0:
         hud().call("_open","Сборка автомобиля")
     elif stage==0:
@@ -238,14 +349,18 @@ func _init_loot() -> void:
 func quest_text() -> String:
     if stage==0:return "Поговори с владельцем свалки."
     if stage==1:return "Обыщи одну из трёх куч хлама."
-    if can_roll():return "Минимальная сборка готова! Радиатор и двери появятся на рынке."
+    if installed_total()==total_slots():return "Первая машина полностью собрана. Следующий этап — управление."
+    if can_roll():return "Минимальная сборка готова! Продай металлолом на рынке, купи радиатор и двери."
     if not carried.is_empty():return "Отнеси деталь к кузову и установи её."
     return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
 func search(id: String) -> String:
     if stage==0 or not remaining.has(id):return "Поиск пока недоступен."
     if not carried.is_empty():return "Сначала отнеси деталь к кузову или убери её в инвентарь."
     var stock: Array=remaining[id]
-    if stock.is_empty():return "Эта куча уже обыскана."
+    if stock.is_empty():
+        if economy.day()<=1 or int(economy.salvage_day.get(id,0))>=economy.day():return "Эта куча уже обыскана. Новые находки появятся завтра."
+        economy.salvage_day[id]=economy.day()
+        stock.append("metal")
     var part_id: String=stock.pop_back()
     var item: Dictionary={"uid":str(next_item_id),"id":part_id,"name":PARTS[part_id],"condition":randi_range(25,75),"source":id}
     next_item_id+=1
@@ -415,6 +530,9 @@ func reset_progress() -> bool:
     stage=0
     dialogue_index=-1
     next_item_id=1
+    economy=Economy.new()
+    save_timer=0.0
+    trade_feedback=""
     target=""
     message=""
     save_blocked=false
@@ -433,14 +551,15 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"version":2,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
-func _save() -> void:
+    return {"version":Saves.VERSION,"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
-        return
-    if DisplayServer.get_name()=="headless" or not OS.get_cmdline_user_args().is_empty():return
+        return false
+    if DisplayServer.get_name()=="headless" or not OS.get_cmdline_user_args().is_empty():return true
     var err:=Saves.write(SAVE_PATH,capture())
     save_status="Прогресс сохранён" if err==OK else "Не удалось сохранить прогресс."
+    return err==OK
 func _restore() -> void:
     var data:=Saves.read(SAVE_PATH)
     if bool(data.get("unsupported",false)):
@@ -449,6 +568,7 @@ func _restore() -> void:
         return
     if data.is_empty():return
     profile=data["profile"]
+    economy.restore(data.get("economy",{}))
     stage=clampi(int(data.get("stage",0)),0,2)
     items=data["items"]
     searched=data["searched"]

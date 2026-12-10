@@ -12,7 +12,7 @@ func _initialize() -> void:
     var story:=world.get_node("Story")
     var h:=world.get_node("GameUI/HUD")
     var player:=world.get_node("Player") as CharacterBody3D
-    check(story.get("targets").size()==5,"Owner, three piles and chassis")
+    check(story.get("targets").size()==6,"Owner, three piles, chassis and market")
     check(story.get("stage")==0,"Initial quest locked")
     check(story.call("search","Pile1")=="Поиск пока недоступен.","No search before permission")
     var owner: Dictionary=story.get("targets")["Owner"]

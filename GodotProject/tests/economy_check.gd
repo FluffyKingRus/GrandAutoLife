@@ -1,0 +1,52 @@
+extends SceneTree
+const Econ=preload("res://game/economy.gd")
+var failures:=0
+func check(ok: bool,label: String) -> void:
+    if not ok:
+        failures+=1
+        push_error(label)
+func _initialize() -> void:
+    var world: Node3D=(load("res://main.tscn") as PackedScene).instantiate()
+    root.add_child.call_deferred(world)
+    await process_frame
+    await physics_frame
+    var story:=world.get_node("Story")
+    var player:=world.get_node("Player") as CharacterBody3D
+    var yard:=world.get_node("GarageBlockout") as Node3D
+    var econ: RefCounted=story.get("economy")
+    check(bool(story.get("market_ready")),"Market marker exists")
+    story.set("stage",1)
+    var scrap: Dictionary={"uid":"test-scrap","id":"metal","name":"Металлолом","condition":25}
+    story.get("items").append(scrap)
+    var quote:=int(econ.call("sell_price",scrap))
+    check(not bool(story.call("sell_part","test-scrap",quote)),"No remote sale")
+    var market: Dictionary=story.get("targets")["Market"]
+    player.global_position=yard.to_global(market["approach"])
+    check(bool(story.call("at_market")),"Market proximity")
+    check(not bool(story.call("buy_part","radiator",int(econ.call("buy_price","radiator")))),"No negative balance")
+    check(bool(story.call("sell_part","test-scrap",quote)),"Sell scrap")
+    check(not bool(story.call("sell_part","test-scrap",quote)),"No duplicate sale")
+    check(int(player.get("rubles"))==quote,"Sale credits once")
+    var sum:=0
+    for id in ["radiator","doors"]:
+        var price:=int(econ.call("buy_price",id))
+        check(bool(story.call("buy_part",id,price)),"Buy "+id)
+        sum+=price
+    check(int(player.get("rubles"))==quote-sum,"Purchases debit balance")
+    check(story.get("items").size()==2,"Parts received")
+    check(econ.get("journal").size()==3,"Transaction history")
+    var p:=int(econ.call("buy_price","radiator"))
+    econ.call("advance",240.0)
+    check(int(econ.call("day"))==2 and int(econ.call("buy_price","radiator"))!=p,"Daily price changes")
+    check(int(econ.call("available","radiator"))==2,"Daily restock")
+    var save: Dictionary=story.call("capture")
+    var copy:=Econ.new()
+    copy.restore(save["economy"])
+    check(copy.day()==2 and copy.journal.size()==3,"Economy restored")
+    for day in range(1,100):
+        copy.seconds=(day-1)*240.0
+        check(copy.sell_price(scrap)>=copy.buy_price("radiator")+copy.buy_price("doors"),"Starter funds day "+str(day))
+    story.call("reset_progress")
+    check(int(player.get("rubles"))==0 and int(story.get("economy").call("day"))==1,"Economy reset")
+    print("ECONOMY_CHECK ",failures," failures")
+    quit(1 if failures else 0)

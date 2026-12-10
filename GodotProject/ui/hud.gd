@@ -33,6 +33,7 @@ var camera_tools: VBoxContainer
 var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
 var overlay: PanelContainer
+var market_tab:=0
 var overlay_body: VBoxContainer
 var overlay_header: HBoxContainer
 var overlay_footer: VBoxContainer
@@ -532,11 +533,18 @@ func _open(page: String) -> void:
             if int(story.get("stage"))>0:
                 task.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
             _action("Вернуться к игре",_close)
+        "Рынок запчастей":
+            _market_form()
+        "Финансы":
+            _finance_form()
         "Магазин":
             var balance:=_surface(overlay_body,"Balance")
             _stat(balance,"Рубли",_money_text(int(player.get("rubles"))))
             _stat(balance,"Воссены",str(player.get("vossens")),GOLD)
-            _copy(balance,"Покупки и пополнение пока недоступны.",22,MUTED)
+            _copy(balance,"Рынок Заколдобино · запчасти и скупка находок",22,MUTED)
+            _action("Идти на рынок",_go_to_market)
+            _action("История операций",func():_open("Финансы"),false)
+            _copy(balance,"Пополнение Воссенов пока недоступно.",19,MUTED)
         "Уведомления":
             var empty:=_surface(overlay_body)
             _copy(empty,"Всё прочитано",26)
@@ -553,6 +561,7 @@ func _open(page: String) -> void:
             _stat(wallet,"Рубли",_money_text(int(player.get("rubles"))))
             _stat(wallet,"Воссены",str(player.get("vossens")),GOLD)
             _copy(wallet,str(story.get("save_status")),18,MUTED)
+            wallet.add_child(_button("История операций",func():_open("Финансы")))
             overlay_body.add_child(_button("Сбросить прогресс (тест)",func():_open("Сброс прогресса")))
             _action("Настроить персонажа",func():_open("Настройка персонажа"))
 
@@ -573,6 +582,15 @@ func _open(page: String) -> void:
             overlay_body.add_child(_button("Уведомления",func():_open("Уведомления"),"bell"))
             overlay_body.add_child(_button("Настройки",func():_open("Настройки"),"settings"))
         "Настройки":
+            var clock:=_surface(overlay_body,"Clock")
+            var econ: RefCounted=story.get("economy")
+            _copy(clock,str(econ.call("clock_text")),24,GOLD)
+            var speeds:=HBoxContainer.new()
+            clock.add_child(speeds)
+            for speed in [1,2,4]:
+                var b:=_button("×"+str(speed),_time_speed.bind(speed),"",int(econ.get("speed"))==speed)
+                b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+                speeds.add_child(b)
             var follow:=_button("Камера следует за героем: "+("да" if bool(player.get("follow_camera")) else "нет"),func():
                 player.set("follow_camera",not bool(player.get("follow_camera")))
                 _open("Настройки"))
@@ -591,6 +609,90 @@ func _open(page: String) -> void:
     _layout()
     _layout.call_deferred()
     if close_button.visible:close_button.grab_focus()
+func _time_speed(value: int) -> void:
+    story.call("set_time_speed",value)
+    _open("Настройки")
+func _go_to_market() -> void:
+    _close()
+    story.call("request","Market")
+func _market_switch(index: int) -> void:
+    market_tab=index
+    _open("Рынок запчастей")
+func _market_buy(id: String,price: int) -> void:
+    story.call("buy_part",id,price)
+    _open("Рынок запчастей")
+func _market_sell(uid: String,price: int) -> void:
+    story.call("sell_part",uid,price)
+    _open("Рынок запчастей")
+func _market_form() -> void:
+    var econ: RefCounted=story.get("economy")
+    var balance:=_surface(overlay_body,"MarketBalance")
+    _copy(balance,str(econ.call("clock_text"))+"  /  Рынок",20,MUTED)
+    _stat(balance,"На руках",_money_text(int(player.get("rubles"))),GOLD)
+    _copy(balance,"Цены и ассортимент обновляются каждый игровой день.",20,MUTED)
+    if not str(story.get("trade_feedback")).is_empty():
+        _copy(balance,str(story.get("trade_feedback")),21)
+    if not bool(story.call("at_market")):
+        _copy(balance,"Для сделки нужно находиться у прилавка.",22,MUTED)
+        _action("Идти на рынок",_go_to_market)
+        return
+    if int(story.get("stage"))==0:
+        _copy(balance,"Сначала познакомься с владельцем свалки.",22,MUTED)
+        return
+    var tabs_row:=HBoxContainer.new()
+    overlay_body.add_child(tabs_row)
+    for i in range(2):
+        var tab:=_button(["Купить","Продать"][i],_market_switch.bind(i),"",i==market_tab)
+        tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        tabs_row.add_child(tab)
+    if market_tab==0:
+        var rows: Array=story.call("market_catalog")
+        for item: Dictionary in rows:
+            var card:=_surface(overlay_body,"MarketOffer")
+            var line:=HBoxContainer.new()
+            card.add_child(line)
+            _icon_tile(line,"vossen" if item["id"]=="wheel" else "car")
+            var info:=VBoxContainer.new()
+            info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+            line.add_child(info)
+            _copy(info,str(item["name"]),24)
+            _copy(info,"Состояние "+str(item["condition"])+"% · в наличии "+str(item["stock"]),19,MUTED)
+            var price:=int(item["price"])
+            var button:=_button(_money_text(price),_market_buy.bind(str(item["id"]),price),"",true)
+            button.disabled=int(item["stock"])<=0 or int(player.get("rubles"))<price
+            line.add_child(button)
+    else:
+        var items: Array=story.get("items")
+        if items.is_empty():_copy(_surface(overlay_body),"Нет предметов для продажи. Обыщи свалку.",23,MUTED)
+        for item: Dictionary in items:
+            var price:=int(story.call("market_sale_price",item))
+            if price<=0:continue
+            var card:=_surface(overlay_body,"SaleOffer")
+            var line:=HBoxContainer.new()
+            card.add_child(line)
+            _icon_tile(line,"bag")
+            var info:=VBoxContainer.new()
+            info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+            line.add_child(info)
+            _copy(info,str(item["name"]),24)
+            _copy(info,"Состояние "+str(item["condition"])+"%",19,MUTED)
+            if str(item["id"])!="metal" and bool(story.call("can_install",str(item["id"]))):
+                _copy(info,"Подходит для сборки",18,Color("#edc982"))
+            line.add_child(_button("+"+_money_text(price),_market_sell.bind(str(item["uid"]),price),"",true))
+    _action("История операций",func():_open("Финансы"),false)
+func _finance_form() -> void:
+    var econ: RefCounted=story.get("economy")
+    var summary:=_surface(overlay_body,"FinanceSummary")
+    _stat(summary,"Баланс",_money_text(int(player.get("rubles"))),GOLD)
+    _copy(summary,str(econ.call("clock_text")),20,MUTED)
+    var journal: Array=econ.get("journal")
+    if journal.is_empty():_copy(summary,"Пока нет операций.",22,MUTED)
+    for entry: Dictionary in journal:
+        var row:=_surface(overlay_body,"Transaction")
+        var amount:=int(entry["amount"])
+        _stat(row,str(entry["name"]),("+" if amount>0 else "−")+_money_text(absi(amount)),Color("#a1d6a0") if amount>0 else Color("#efad95"))
+        _copy(row,("Продажа" if amount>0 else "Покупка")+" · "+str(entry["time"]),19,MUTED)
+    _action("Назад",func():_open("Магазин"),false)
 func _carry_part(uid: String) -> void:
     if bool(story.call("pick_up",uid)):_go_to_chassis()
 func _go_to_chassis() -> void:
