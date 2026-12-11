@@ -5,4 +5,5 @@
 [resource]
 cull_mode = 2
 albedo_texture = ExtResource("1")
+metallic_specular = 0.18
 roughness = 0.79

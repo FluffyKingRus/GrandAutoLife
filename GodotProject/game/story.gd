@@ -666,7 +666,7 @@ func _rebuild_car() -> void:
                     wheel.mesh = wheel_template.mesh
                     wheel.material_override = SedanPaint
                     spin.add_child(wheel)
-            "engine":_part_model(component_root,id,Vector3(0,.67,-1.22))
+            "engine":_part_model(component_root,id,Vector3(0,.49,-1.22))
             "suspension":
                 _part_model(component_root,id,Vector3(0,.23,-1.25))
                 _part_model(component_root,id,Vector3(0,.23,1.25))
