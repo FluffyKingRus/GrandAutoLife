@@ -1,6 +1,6 @@
 {
-  "build": "024",
+  "build": "025",
   "map": "portrait-scrapyard",
-  "reason": "Roof signs, tap-to-enter buildings and textured city surfaces",
-  "source_commit": "fca5063e5b91c7baef3d29416f56c4904ca0486c"
+  "reason": "Driving camera, traffic collisions, map boarding and business visits",
+  "source_commit": "3f8702edd9ea4d623f0eb6a7cc568ba1212c3233"
 }
