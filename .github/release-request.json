@@ -1,6 +1,6 @@
 {
-  "build": "023",
+  "build": "024",
   "map": "portrait-scrapyard",
-  "reason": "Drive the assembled scrapyard sedan with its fitted wheels and door kit",
-  "source_commit": "29c8f13ad08d730311e9d35319915b7bd9196c02"
+  "reason": "Roof signs, tap-to-enter buildings and textured city surfaces",
+  "source_commit": "fca5063e5b91c7baef3d29416f56c4904ca0486c"
 }
