@@ -1,6 +1,6 @@
 {
-  "build": "022",
+  "build": "023",
   "map": "portrait-scrapyard",
-  "reason": "Six daily salvage piles, lower scrap prices, dismantling hangar and matched sedan parts",
-  "source_commit": "47d9131bd24cd4722d720dcc999c2311d6510ab7"
+  "reason": "Drive the assembled scrapyard sedan with its fitted wheels and door kit",
+  "source_commit": "3dc0acb473f220d43f00aa358c3933b0a3906801"
 }
