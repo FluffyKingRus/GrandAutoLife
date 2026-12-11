@@ -1,6 +1,6 @@
 {
-  "build": "021",
+  "build": "022",
   "map": "portrait-scrapyard",
-  "reason": "Portrait scrapyard and direct city management playtest",
-  "source_commit": "afb700d07c5a3ceb05d85488fbedcc09198df149"
+  "reason": "Six daily salvage piles, lower scrap prices, dismantling hangar and matched sedan parts",
+  "source_commit": "47d9131bd24cd4722d720dcc999c2311d6510ab7"
 }
