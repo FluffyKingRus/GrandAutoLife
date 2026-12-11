@@ -3,6 +3,8 @@ const Saves=preload("res://game/save_store.gd")
 const Regions=preload("res://game/regions.gd")
 const Economy=preload("res://game/economy.gd")
 const CarController=preload("res://game/car_controller.gd")
+const SedanScene = preload("res://locations/scrapyard/salvage_sedan.glb")
+const SedanPaint = preload("res://locations/scrapyard/sedan_paint.tres")
 signal calendar_changed
 var economy:=Economy.new()
 var save_timer:=0.0
@@ -37,6 +39,8 @@ var installed: Array=[]
 var carried: Dictionary={}
 var next_item_id:=1
 var chassis: Node3D
+var door_panels: MeshInstance3D
+var wheel_template: MeshInstance3D
 var component_root: Node3D
 var carry_root: Node3D
 var stage:=0
@@ -162,11 +166,14 @@ func _make_yard() -> void:
     collision.shape=bounds
     collision.position.y=.73
     chassis.add_child(collision)
-    _box(chassis,Vector3(0,.35,0),Vector3(1.55,.18,3.8),"#925e42")
-    for x in [-.73,.73]:
-        _box(chassis,Vector3(x,.66,0),Vector3(.12,.48,3.2),"#a37250")
-        for z in [-.92,.9]:_box(chassis,Vector3(x,1.05,z),Vector3(.10,.82,.10),"#925e42",Vector3(.18,0,0))
-    _box(chassis,Vector3(0,1.46,0),Vector3(1.35,.10,1.9),"#925e42")
+    var sedan := SedanScene.instantiate() as Node3D
+    sedan.name = "SalvageSedan"
+    chassis.add_child(sedan)
+    for panel: MeshInstance3D in sedan.find_children("*","MeshInstance3D",true,false):
+        panel.material_override = SedanPaint
+    door_panels = sedan.get_node("Doors")
+    wheel_template = sedan.get_node("WheelTemplate")
+    wheel_template.hide()
     component_root=Node3D.new()
     component_root.name="InstalledParts"
     chassis.add_child(component_root)
@@ -636,8 +643,11 @@ func _part_model(parent: Node3D,id: String,p: Vector3) -> void:
             for i in range(9):_box(parent,p+Vector3(0,-.18+i*.045,-.06),Vector3(.60,.016,.025),"#949b9c")
         "doors":_box(parent,p,Vector3(.08,.51,.91),"#9e6d4c")
 func _rebuild_car() -> void:
+    chassis.visible = not business.needs_shell
+    chassis.set_collision_layer_value(1, chassis.visible)
+    door_panels.visible = count_installed("doors") > 0
     _clear_parts(component_root)
-    var positions: Array[Vector3]=[Vector3(-.84,.32,-1.25),Vector3(.84,.32,-1.25),Vector3(-.84,.32,1.25),Vector3(.84,.32,1.25)]
+    var positions: Array[Vector3]=[Vector3(-.74,.32,-1.25),Vector3(.74,.32,-1.25),Vector3(-.74,.32,1.25),Vector3(.74,.32,1.25)]
     for part: Dictionary in installed:
         var id:=str(part["id"])
         match id:
@@ -652,7 +662,10 @@ func _rebuild_car() -> void:
                     var spin:=Node3D.new()
                     spin.name="Spin"
                     pivot.add_child(spin)
-                    _wheel(spin,Vector3.ZERO)
+                    var wheel := MeshInstance3D.new()
+                    wheel.mesh = wheel_template.mesh
+                    wheel.material_override = SedanPaint
+                    spin.add_child(wheel)
             "engine":_part_model(component_root,id,Vector3(0,.67,-1.22))
             "suspension":
                 _part_model(component_root,id,Vector3(0,.23,-1.25))
@@ -661,8 +674,6 @@ func _rebuild_car() -> void:
             "battery":_part_model(component_root,id,Vector3(.49,.65,-1.05))
             "starter":_part_model(component_root,id,Vector3(.29,.50,-.88))
             "radiator":_part_model(component_root,id,Vector3(0,.65,-1.65))
-            "doors":
-                for x in [-.77,.77]:_part_model(component_root,id,Vector3(x,.80,.04))
 func _refresh_carry() -> void:
     _clear_parts(carry_root)
     if not carried.is_empty():
@@ -805,6 +816,7 @@ func business_action(action: String) -> String:
         economy.restore(old_economy)
         player.set("rubles", balance)
         return save_status
+    if action == "shell":_rebuild_car()
     business_changed.emit()
     return label
 

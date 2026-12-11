@@ -68,6 +68,7 @@ func run_loop() -> bool:
     ui.go("sale")
     ui._sell(true)
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
+    check(not story.chassis.visible,"Sold sedan leaves the map")
     ui._work("upgrade")
     ui._work("delivery")
     ui._work("hire")
@@ -96,6 +97,8 @@ func run_loop() -> bool:
     for target_level in range(2,6):
         ui._work("upgrade")
         check(int(story.business.level)==target_level,"Reach level %d" % target_level)
+    ui._work("shell")
+    check(story.chassis.visible and not story.door_panels.visible and not story.can_roll(),"Replacement shell starts empty")
     var at_max: int = player.rubles
     ui._work("upgrade")
     check(player.rubles==at_max and story.business.level==5,"Do not charge above max level")

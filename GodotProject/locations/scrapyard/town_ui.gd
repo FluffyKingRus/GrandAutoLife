@@ -19,6 +19,8 @@ var sheet: ScrollContainer
 var list: VBoxContainer
 var money: Label
 var car_preview: Control
+var overview_distance := 85.0
+var overview_yaw := 0.0
 var marker: Button
 var market_marker: Button
 var scrap_button: Button
@@ -491,6 +493,10 @@ func _overlay_changed() -> void:
 
 func _drive() -> void:
     if not story.enter_car():return
+    overview_distance = world._distance
+    overview_yaw = world._yaw
+    world._yaw = story.chassis.global_rotation.y - 2.15
+    world._distance = world.MIN_DISTANCE
     page = "drive"
     story.location = page
     world.show()
@@ -501,6 +507,8 @@ func _drive() -> void:
 
 func _drive_changed() -> void:
     if page == "drive" and not hud.drive_group.visible:
+        world._distance = overview_distance
+        world._yaw = overview_yaw
         player.hide()
         player.collision_layer=0
         player.collision_mask=0

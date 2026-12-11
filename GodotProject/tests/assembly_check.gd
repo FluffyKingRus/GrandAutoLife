@@ -31,13 +31,19 @@ func _initialize() -> void:
     check(int(story.call("count_installed","radiator"))==0,"Market part reserved")
     check(story.get("items").size()==1,"Scrap remains, parts consumed")
     var parts:=story.get("component_root") as Node3D
-    check(parts.find_children("*","MeshInstance3D",true,false).size()>20,"Actual installed meshes")
+    var shell := story.chassis.get_node("SalvageSedan/Shell") as MeshInstance3D
+    check(shell.visible and not story.door_panels.visible,"Painted shell with open door apertures")
+    for slot in 4:
+        var spin := parts.get_node("WheelSteer%d/Spin" % slot)
+        check(spin.get_child(0).mesh == story.wheel_template.mesh,"Fitted wheel uses the sedan hub")
+    story.items.append({"id":"doors","uid":"test-doors","name":"Двери","condition":80})
+    check(story.fit_from_inventory("doors",0) and story.door_panels.visible,"Door kit closes the same shell")
     var snapshot: Dictionary=story.call("capture")
     var saver=load("res://game/save_store.gd")
     var path: String="user://gal_test_017.json"
     check(saver.write(path,snapshot)==OK,"Save assembly")
     var loaded: Dictionary=saver.read(path)
-    check(loaded.get("installed",[]).size()==9,"Installed parts restored from data")
+    check(loaded.get("installed",[]).size()==10,"Installed parts restored from data")
     check(loaded.get("remaining",{}).size()==3,"Pile stock persisted")
     DirAccess.remove_absolute(path)
     print("ASSEMBLY_CHECK ",failures," failures")
