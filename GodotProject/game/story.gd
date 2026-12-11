@@ -19,6 +19,13 @@ const PARTS={"engine":"Двигатель","suspension":"Подвеска","whee
 # Each pile has finite stock. Essential prototype parts are guaranteed across the three piles,
 # but search order, condition and bonus scrap are randomized. Radiator and doors are market stock.
 const LOOT=[["engine","wheel","metal"],["suspension","wheel","wheel","battery"],["seat","wheel","starter"]]
+# Three or four finds per pile and game day in the location view. Market-only
+# components stay on the market. Surplus usable parts provide the early income.
+const YARD_LOOT = [
+    ["wheel","wheel","wheel","metal"], ["seat","suspension","metal"],
+    ["engine","wheel","metal"], ["metal","suspension","metal"],
+    ["engine","suspension","metal"], ["starter","battery","battery","metal"]]
+var pile_day := 1
 const REQUIRED={"engine":1,"suspension":1,"wheel":4,"seat":1}
 const COMPLETE={"engine":1,"suspension":1,"wheel":4,"seat":1,"battery":1,"starter":1,"radiator":1,"doors":1}
 const PILES=[Vector3(3,0,-8),Vector3(8,0,-13),Vector3(8,0,-18)]
@@ -55,7 +62,7 @@ func _ready() -> void:
         _restore()
     _rebuild_car()
     _refresh_carry()
-    print("STORY_READY piles=3 lines=8")
+    print("STORY_READY piles=",remaining.size()," lines=8")
     print("ASSEMBLY_READY slots=8")
     print("ECONOMY_READY market=",market_ready)
     print("CAR_READY")
@@ -194,6 +201,7 @@ func _process(delta: float) -> void:
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:
+        _init_loot()
         calendar_changed.emit()
         var years:=floori(float(economy.day()-1)/365.0)-floori(float(before-1)/365.0)
         if years>0:player.set("age",int(player.get("age"))+years)
@@ -370,14 +378,26 @@ func advance_dialogue() -> void:
         hud().call("_close")
     else:hud().call("_open","Разговор")
 func _init_loot() -> void:
-    remaining={}
-    for i in range(LOOT.size()):
-        var stock: Array=LOOT[i].duplicate()
+    var loot: Array = YARD_LOOT if world.has_node("GameUI/Locations") else LOOT
+    pile_day = economy.day()
+    remaining = {}
+    for i in loot.size():
+        var stock: Array = loot[i].duplicate()
         stock.shuffle()
-        remaining["Pile"+str(i+1)]=stock
+        remaining["Pile%d" % (i+1)] = stock
+
+func _restore_loot(data: Dictionary) -> void:
+    _init_loot()
+    # Pre-022 saves store only the three original piles. Preserve those remaining
+    # finds and generate the new piles, without replenishing an exhausted pile.
+    if int(data.get("pile_day",pile_day)) != pile_day:return
+    var saved: Dictionary = data.get("remaining",{})
+    for id in remaining:
+        if saved.get(id) is Array:remaining[id] = saved[id].duplicate()
+
 func quest_text() -> String:
     if stage==0:return "Поговори с владельцем свалки."
-    if stage==1:return "Обыщи одну из трёх куч хлама."
+    if stage==1:return "Обыщи одну из куч хлама."
     if installed_total()==total_slots():return "Первая машина полностью собрана. Садись за руль!"
     if can_roll():return "Можно ехать! Для надёжности купи радиатор и двери на рынке."
     if not carried.is_empty() or not items.is_empty():return "Подойди к кузову и нажми на доступную деталь, чтобы установить её."
@@ -387,15 +407,11 @@ func search(id: String) -> String:
     if stage==0 or not remaining.has(id):return "Поиск пока недоступен."
     if not carried.is_empty():return "Сначала отнеси деталь к кузову или убери её в инвентарь."
     var stock: Array=remaining[id]
+    if stock.is_empty():return "На сегодня здесь всё. Новые находки появятся завтра."
     var prior_stock := stock.duplicate()
-    var prior_day := economy.salvage_day.duplicate()
     var prior_searched := searched.duplicate()
     var prior_stage := stage
     var prior_progress := [player.get("xp"), player.get("level"), player.get("xp_goal")]
-    if stock.is_empty():
-        if economy.day()<=1 or int(economy.salvage_day.get(id,0))>=economy.day():return "Эта куча уже обыскана. Новые находки появятся завтра."
-        economy.salvage_day[id]=economy.day()
-        stock.append("metal")
     var part_id: String=stock.pop_back()
     var item: Dictionary={"uid":str(next_item_id),"id":part_id,"name":PARTS[part_id],"condition":randi_range(25,75),"source":id}
     next_item_id+=1
@@ -405,7 +421,6 @@ func search(id: String) -> String:
     player.call("add_xp",10)
     if not _save():
         remaining[id] = prior_stock
-        economy.salvage_day = prior_day
         searched = prior_searched
         stage = prior_stage
         next_item_id -= 1
@@ -705,7 +720,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -728,7 +743,7 @@ func _restore() -> void:
     stage=clampi(int(data.get("stage",0)),0,2)
     items=data["items"]
     searched=data["searched"]
-    remaining=data.get("remaining",remaining)
+    _restore_loot(data)
     installed=data.get("installed",[])
     _normalize_installed_slots()
     carried=data.get("carried",{})

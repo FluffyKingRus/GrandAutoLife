@@ -3,7 +3,7 @@ extends Control
 const ART := "res://locations/scrapyard/art/"
 const TEXTURES := {
     "yard":preload(ART+"yard.webp"), "owner":preload(ART+"owner.webp"),
-    "chassis":preload(ART+"chassis.webp"), "wheel":preload(ART+"wheel.webp"),
+    "sedan":preload(ART+"sedan_full.webp"), "seat_installed":preload(ART+"seat_installed.webp"), "wheel":preload(ART+"wheel.webp"),
     "bench":preload(ART+"bench.webp"), "canopy":preload(ART+"canopy.webp"),
     "engine":preload(ART+"engine.webp"),
     "seat":preload(ART+"seat.webp"),
@@ -12,8 +12,11 @@ const TEXTURES := {
     "battery":preload(ART+"battery.webp"),
     "radiator":preload(ART+"radiator.webp"),
     "forklift":preload(ART+"forklift.webp")}
-const PILES := [Rect2(18,225,147,104), Rect2(18,337,147,100), Rect2(18,455,161,99)]
-const NAMES := ["Шины", "Кузова", "Агрегаты"]
+const PILES := [
+    Rect2(18,192,209,102), Rect2(18,300,209,117), Rect2(18,432,209,112),
+    Rect2(405,208,218,87), Rect2(405,300,218,117), Rect2(405,432,218,112)]
+const SEDAN_SHADER := preload("res://locations/scrapyard/sedan.gdshader")
+const NAMES := ["Шины", "Кузова", "Агрегаты", "Выхлоп", "Коробки", "Электрика"]
 
 static func sprite(parent: Control, id: String, rect: Rect2) -> TextureRect:
     var node := TextureRect.new()
@@ -26,7 +29,7 @@ static func sprite(parent: Control, id: String, rect: Rect2) -> TextureRect:
     node.size = rect.size
     return node
 
-# Preserve the silhouettes of all three piles. Extra portrait height is allocated to
+# Preserve the silhouettes of all six piles. Extra portrait height is allocated to
 # the unoccupied foreground, where the assembled car is composited separately.
 static func backdrop(parent: Control) -> void:
     for band in [Rect2(0,0,640,568),Rect2(0,568,640,392)]:
@@ -52,25 +55,24 @@ static func car(parent: Control, story: Node, rect: Rect2) -> Control:
     shadow.color = Color(0.13,0.12,0.09,0.25)
     shadow.rotation = -0.07
     parts.add_child(shadow)
-    # Far wheels sit behind the body. Near wheels use the two visible arch centres.
-    var wheels := [Rect2(167,157,70,83), Rect2(451,144,61,75),
-        Rect2(80,145,57,76), Rect2(397,130,54,67)]
-    for slot in [2,3]:
-        if story._installed_index("wheel",slot) >= 0:
-            sprite(parts,"wheel",wheels[slot])
-    sprite(parts,"chassis",Rect2(0,0,560,239))
-    for slot in [0,1]:
-        if story._installed_index("wheel",slot) >= 0:
-            sprite(parts,"wheel",wheels[slot])
-    if story.count_installed("seat") > 0:
-        sprite(parts,"seat",Rect2(281,82,72,97))
-    if story.count_installed("doors") > 0:
-        sprite(parts,"doors",Rect2(267,24,174,181))
-
+    var material := ShaderMaterial.new()
+    material.shader = SEDAN_SHADER
+    material.set_shader_parameter("shell",preload(ART+"sedan_shell.webp"))
+    material.set_shader_parameter("regions",preload(ART+"sedan_regions.png"))
+    var wheels := Vector4.ZERO
+    for slot in 4:
+        if story._installed_index("wheel",slot) >= 0:wheels[slot] = 1.0
+    var doors_fitted: bool = story.count_installed("doors") > 0
+    material.set_shader_parameter("wheels",wheels)
+    material.set_shader_parameter("doors",doors_fitted)
+    var body := sprite(parts,"sedan",Rect2(0,0,560,257))
+    body.material = material
+    if not doors_fitted and story.count_installed("seat") > 0:
+        sprite(parts,"seat_installed",Rect2(238.1,28.8,109.4,144.1))
     return parts
 
 static func equipment(parent: Control, level: int) -> void:
-    if level >= 3:sprite(parent,"canopy",Rect2(295,298,305,244))
-    if level >= 2:sprite(parent,"bench",Rect2(385,425,131,119))
-    if level >= 4:sprite(parent,"forklift",Rect2(270,460,119,108))
-    if level >= 5:sprite(parent,"canopy",Rect2(201,320,113,102))
+    if level >= 3:sprite(parent,"canopy",Rect2(235,222,163,142))
+    if level >= 2:sprite(parent,"bench",Rect2(277,323,96,81))
+    if level >= 4:sprite(parent,"forklift",Rect2(232,403,91,78))
+    if level >= 5:sprite(parent,"canopy",Rect2(317,390,84,78))

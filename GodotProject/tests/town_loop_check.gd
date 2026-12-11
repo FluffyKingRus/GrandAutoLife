@@ -34,8 +34,24 @@ func run_loop() -> bool:
     ui._take()
     ui._take()
     check(story.items.size()==size_before+1,"Collect exactly once")
+    check(story.remaining.size()==6,"Six interactive piles")
+    var partial: Dictionary = story.capture()
+    story._restore_loot(partial)
+    check(story.remaining==partial.remaining,"Reopening preserves partial stock")
     for pile in story.remaining:
         while not story.remaining[pile].is_empty():story.search(pile)
+        var exhausted_count: int = story.items.size()
+        story.search(pile)
+        check(story.items.size()==exhausted_count,"Exhausted pile blocks additional collection")
+    var depleted: Dictionary = story.capture()
+    story._restore_loot(depleted)
+    check(story.remaining==depleted.remaining,"Same-day depletion survives reload")
+    story._process(240)
+    for pile in story.remaining:
+        check(story.remaining[pile].size() in [3,4],"New day restores three to four searches")
+    var old_stock := {"remaining":{"Pile1":[],"Pile2":["wheel"]}}
+    story._restore_loot(old_stock)
+    check(story.remaining.Pile1.is_empty() and story.remaining.Pile2==["wheel"] and story.remaining.Pile6.size()==4,"Upgrade legacy yard without resetting finds")
     ui.go("garage")
     for part in story.assembly_slots():
         if part.actionable:ui._fit(part.id,part.slot)

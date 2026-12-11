@@ -45,6 +45,7 @@ func _ready() -> void:
     hud.overlay.visibility_changed.connect(_overlay_changed)
     hud.drive_group.visibility_changed.connect(_drive_changed)
     player.stats_changed.connect(_wallet)
+    story.calendar_changed.connect(_refresh_daily_stock)
     story.business_changed.connect(_business_changed)
     resized.connect(_layout)
     # Frame the business district once, then retain the player's camera on every visit.
@@ -274,20 +275,26 @@ func _open_garage() -> void:
     if story.stage == 0:enter_yard()
     else:go("garage")
 
+func _refresh_daily_stock() -> void:
+    if visible and not busy and page in ["yard","find"]:
+        _render()
+
 func _yard() -> void:
     _head("‹ В город","town")
     for i in Yard.PILES.size():
         var rect: Rect2 = Yard.PILES[i]
-        var target := _at(Yard.NAMES[i],rect,_search.bind(i))
+        var left := int(story.remaining["Pile%d" % (i+1)].size())
+        var target := _at("%s\nОсталось: %d" % [Yard.NAMES[i],left],rect,_search.bind(i))
+        target.disabled = left == 0
         target.flat = true
         target.add_theme_color_override("font_outline_color",Color("#232521"))
         target.add_theme_constant_override("outline_size",7)
 
-    if story.business.stock > 0:Yard.sprite(frame,"delivery",Rect2(216,216,166,110))
-    _at("Участок",Rect2(413,487,185,63),go.bind("business"))
+    if story.business.stock > 0:Yard.sprite(frame,"delivery",Rect2(239,217,150,96))
+    _at("Участок",Rect2(237,485,159,63),go.bind("business"))
     _at("К машине",Rect2(207,769,215,64),go.bind("garage"),true)
     _card(Rect2(16,853,608,98),"Свалка  ·  "+("участок наставника" if story.business.level==0 else "ур. %d" % story.business.level))
-    _text(list,"Обыщи кучи и установи детали на кузов.",19)
+    _text(list,"День %d · Кучи пополняются завтра." % story.economy.day(),19)
 
 func _dialog() -> void:
     _head("‹ В город","town")
@@ -342,7 +349,6 @@ func _find() -> void:
     if result.is_empty():
         var stock: Array = story.remaining.get(pile_id,[])
         var item := str(stock.back()) if not stock.is_empty() else ""
-        if item.is_empty() and story.economy.day()>1 and int(story.economy.salvage_day.get(pile_id,0)) < story.economy.day():item="metal"
         if item.is_empty():
             _text(list,"Здесь всё осмотрено. Загляни завтра.")
         else:
@@ -453,7 +459,7 @@ func _tasks() -> void:
     _head("‹ В город","town")
     _card(Rect2(16,125,608,724),"Дела в Заколдобино")
     var objective := "Поговори с владельцем свалки."
-    if story.stage > 0:objective = "Обыщи три кучи и собери машину."
+    if story.stage > 0:objective = "Обыщи кучи во дворе и собери машину."
     if story.can_roll():objective = "Испытай машину или встреть первую покупательницу."
     if story.business.first_sale:objective = "Развивай участок и поставляй кузова на разборку."
     _text(list,objective)

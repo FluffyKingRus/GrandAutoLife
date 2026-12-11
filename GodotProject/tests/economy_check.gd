@@ -27,12 +27,14 @@ func _initialize() -> void:
     check(bool(story.call("sell_part","test-scrap",quote)),"Sell scrap")
     check(not bool(story.call("sell_part","test-scrap",quote)),"No duplicate sale")
     check(int(player.get("rubles"))==quote,"Sale credits once")
+    check(quote<int(econ.call("buy_price","radiator")),"One small scrap lot cannot finance a radiator")
+    player.set("rubles",quote+1500)
     var sum:=0
     for id in ["radiator","doors"]:
         var price:=int(econ.call("buy_price",id))
         check(bool(story.call("buy_part",id,price)),"Buy "+id)
         sum+=price
-    check(int(player.get("rubles"))==quote-sum,"Purchases debit balance")
+    check(int(player.get("rubles"))==quote+1500-sum,"Purchases debit balance")
     check(story.get("items").size()==2,"Parts received")
     check(econ.get("journal").size()==3,"Transaction history")
     var p:=int(econ.call("buy_price","radiator"))
@@ -45,7 +47,10 @@ func _initialize() -> void:
     check(copy.day()==2 and copy.journal.size()==3,"Economy restored")
     for day in range(1,100):
         copy.seconds=(day-1)*240.0
-        check(copy.sell_price(scrap)>=copy.buy_price("radiator")+copy.buy_price("doors"),"Starter funds day "+str(day))
+        for quality in [0,25,75,100]:
+            scrap.condition=quality
+            var value:=copy.sell_price(scrap)
+            check(value>=30 and value<=80 and value<copy.buy_price("radiator"),"Scrap price bounds")
     story.call("reset_progress")
     check(int(player.get("rubles"))==0 and int(story.get("economy").call("day"))==1,"Economy reset")
     print("ECONOMY_CHECK ",failures," failures")

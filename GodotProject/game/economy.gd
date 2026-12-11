@@ -50,9 +50,8 @@ func sell_price(item: Dictionary) -> int:
     var id:=str(item.get("id",""))
     var quality:=clampi(int(item.get("condition",0)),0,100)
     if id=="metal":
-        # The initial scrap bundle alone finances the two market-only components,
-        # even at the least favorable daily quote / condition.
-        return roundi((1550.0+quality*3.0)*factor(id))
+        # One loose heap find is a small scrap lot, sold by material quality.
+        return roundi((35.0+quality*.35)*factor(id))
     if not CATALOG.has(id):return 0
     # Bounded by 55% of purchase price, including across day changes.
     return maxi(1,roundi(float(buy_price(id))*(.20+.35*quality/100.0)))
