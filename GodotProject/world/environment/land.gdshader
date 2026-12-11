@@ -5,6 +5,7 @@ uniform vec4 pasture : source_color = vec4(0.20,0.32,0.13,1.0);
 uniform vec4 upland : source_color = vec4(0.15,0.25,0.19,1.0);
 uniform vec4 stone : source_color = vec4(0.35,0.36,0.32,1.0);
 uniform vec4 snow : source_color = vec4(0.64,0.69,0.67,1.0);
+uniform sampler2D meadow_tile : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 world_p;
 varying vec3 world_n;
 float hash2(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -22,6 +23,10 @@ void fragment() {
     float slope=1.0-abs(normalize(world_n).y);
     float field=noise2(p*0.055)*0.72+noise2(p*0.23)*0.20+noise2(p*0.95)*0.08;
     vec3 col=mix(meadow.rgb,pasture.rgb,smoothstep(0.13,0.88,field)*0.65);
+    vec3 blades = texture(meadow_tile,p/5.6).rgb;
+    vec3 patches = texture(meadow_tile,vec2(-p.y,p.x)/20.5).rgb;
+    vec3 grass = mix(blades,patches,.52) * mix(vec3(.74,.73,.76),vec3(1.05,.96,.99),field);
+    col = mix(col,grass,0.78);
     col=mix(col,upland.rgb,smoothstep(17.0,95.0,height)*0.80);
     col=mix(col,stone.rgb,smoothstep(0.18,0.58,slope)*smoothstep(8.0,65.0,height));
     col=mix(col,snow.rgb,smoothstep(126.0,164.0,height)*(1.0-smoothstep(0.42,0.8,slope)));

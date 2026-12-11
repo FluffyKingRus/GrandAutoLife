@@ -21,6 +21,10 @@ var money: Label
 var car_preview: Control
 var overview_distance := 85.0
 var overview_yaw := 0.0
+@onready var yard_site: Node3D = world.get_node("GarageBlockout")
+@onready var market_site: Node3D = world.get_node("Districts/parts_market_lv5")
+var yard_roof := PackedVector3Array()
+var market_roof := PackedVector3Array()
 var marker: Button
 var market_marker: Button
 var scrap_button: Button
@@ -29,6 +33,8 @@ var external := false
 var market_return := "town"
 
 func _ready() -> void:
+    yard_roof = _roof_corners(yard_site,["Roof_Left","Roof_Right","Chimney"])
+    market_roof = _roof_corners(market_site,["MarketStalls","MarketRoofDetails"])
     theme = hud.theme
     background.color = Color("#182322")
     background.mouse_filter = MOUSE_FILTER_STOP
@@ -55,8 +61,10 @@ func _ready() -> void:
     go("title")
 
 func _initial_view() -> void:
-    var yard: Vector3 = story.target_position("BareChassis")
-    world.set("_focus",Vector2(yard.x,yard.z))
+    var yard := yard_site.find_child("Garage_Floor",true,false) as MeshInstance3D
+    var market := market_site.find_child("MarketStalls",true,false) as MeshInstance3D
+    var center := (yard.to_global(yard.get_aabb().get_center()) + market.to_global(market.get_aabb().get_center())) * 0.5
+    world.set("_focus",Vector2(center.x,center.z))
     world.set("_distance",85.0)
     world.call("_apply_camera")
 
@@ -205,8 +213,8 @@ func _start() -> void:
 
 func _town() -> void:
     _head("Меню","title")
-    marker = _at("Свалка",Rect2(0,0,145,62),enter_yard,true)
-    market_marker = _at("Рынок",Rect2(0,0,120,60),_market)
+    marker = _map_sign("Свалка",enter_yard)
+    market_marker = _map_sign("Рынок",_market)
     _at("Север ↑",Rect2(450,810,170,60),world.call.bind("_reset_yaw"))
     _at("Район",Rect2(17,885,193,62),_initial_view)
     _at("Гараж",Rect2(220,885,193,62),_open_garage)
@@ -240,31 +248,63 @@ func _show_city_equipment() -> void:
         piece.global_position = origin + Vector3(module[2])
 
 
-func _place_markers() -> void:
-    if not is_instance_valid(marker):return
-    _project(marker,story.target_position("BareChassis"))
-    _project(market_marker,story.target_position("Market"))
+func _map_sign(caption: String, action: Callable) -> Button:
+    var button := _button(frame,caption,action)
+    button.custom_minimum_size = Vector2(104,44)
+    button.add_theme_font_size_override("font_size",22)
+    button.theme_type_variation = "MapSign"
+    if not theme.has_stylebox("normal","MapSign"):
+        theme.set_type_variation("MapSign","Button")
+        theme.set_stylebox("normal","MapSign",hud._box(Color("#26342e"),Color("#d6bb78"),2,12))
+    button.size = button.get_combined_minimum_size()
+    var tip := Polygon2D.new()
+    tip.polygon = PackedVector2Array([Vector2(-5,0),Vector2(5,0),Vector2(0,6)])
+    tip.color = Color("#d6bb78")
+    tip.position = Vector2(button.size.x*0.5,button.size.y)
+    button.add_child(tip)
+    return button
 
-func _project(pin: Button, point: Vector3) -> void:
+func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
+    var corners := PackedVector3Array()
+    for mesh_name: String in mesh_names:
+        var roof := site.find_child(mesh_name,true,false) as MeshInstance3D
+        var bounds := roof.get_aabb()
+        for i in 8:corners.append(roof.to_global(bounds.get_endpoint(i)))
+    return corners
+
+func _place_markers() -> void:
+    if not is_instance_valid(marker) or frame.scale.x <= 0:return
+    _project(marker,yard_roof)
+    _project(market_marker,market_roof)
+    if marker.visible and market_marker.visible and marker.get_rect().intersects(market_marker.get_rect()):
+        var upper := marker if marker.position.y < market_marker.position.y else market_marker
+        var lower := market_marker if upper == marker else marker
+        upper.position.y = lower.position.y - upper.size.y - 4.0
+        upper.visible = upper.position.y >= 0
+
+func _project(pin: Button, corners: PackedVector3Array) -> void:
     var camera: Camera3D = world.get_node("MapCamera")
-    if camera.is_position_behind(point):
-        pin.hide()
-        return
-    var pos := camera.unproject_position(point)
-    pin.position = (pos-frame.position)/frame.scale - Vector2(pin.size.x/2,pin.size.y)
-    pin.visible = get_viewport_rect().has_point(pos)
-    if pin.visible:
-        var left := (0.0-frame.position.x)/frame.scale.x
-        var right := (size.x-frame.position.x)/frame.scale.x-pin.size.x
-        pin.position.x = clampf(pin.position.x,left+4.0,right-4.0)
+    var bounds := Rect2()
+    for i in corners.size():
+        if camera.is_position_behind(corners[i]):
+            pin.hide()
+            return
+        var point := camera.unproject_position(corners[i])
+        bounds = Rect2(point,Vector2.ZERO) if i == 0 else bounds.expand(point)
+    var anchor := Vector2(bounds.get_center().x,bounds.position.y)
+    pin.position = frame.get_global_transform().affine_inverse()*anchor - Vector2(pin.size.x*0.5,pin.size.y+6.0)
+    pin.visible = get_viewport_rect().intersects(pin.get_global_rect())
 
 func pick_place(point: Vector2) -> void:
     if page != "town" or external:return
     var camera: Camera3D = world.get_node("MapCamera")
-    var hit: Variant = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(point),camera.project_ray_normal(point))
-    if hit == null:return
-    if hit.distance_to(story.target_position("BareChassis")) < 12.0:enter_yard()
-    elif hit.distance_to(story.target_position("Market")) < 9.0:_market()
+    var origin := camera.project_ray_origin(point)
+    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,9)
+    var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
+    if hit.is_empty():return
+    var collider := hit.collider as Node
+    if yard_site.is_ancestor_of(collider):enter_yard()
+    elif market_site.is_ancestor_of(collider):_market()
 
 func enter_yard() -> void:
     result = ""

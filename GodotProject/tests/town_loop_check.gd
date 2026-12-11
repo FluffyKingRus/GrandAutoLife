@@ -24,7 +24,32 @@ func run_loop() -> bool:
     story.set_profile("Руслан","77",0,0)
     ui._start()
     var focus: Vector2 = town._focus
-    ui.enter_yard()
+    var initial_yaw: float = town._yaw
+    await physics_frame
+    for angle in [initial_yaw,initial_yaw+1.4]:
+        town._yaw = angle
+        town._apply_camera()
+        ui._place_markers()
+        for site in ["yard","market"]:
+            var pin: Button = ui.marker if site == "yard" else ui.market_marker
+            var corners: PackedVector3Array = ui.yard_roof if site == "yard" else ui.market_roof
+            for corner in corners:
+                check(pin.get_global_rect().end.y <= town.camera.unproject_position(corner).y,"Sign clears the roof")
+            var path := "GarageBlockout/Roof_Left" if site == "yard" else "Districts/parts_market_lv5/MarketStalls"
+            var roof := town.get_node(path) as MeshInstance3D
+            var top := roof.get_aabb().get_center()
+            top.y = roof.get_aabb().end.y
+            ui.pick_place(town.camera.unproject_position(roof.to_global(top)))
+            check(story.location == site,"Tap on building opens "+site)
+            if ui.external:town.get_node("GameUI/HUD")._close()
+            ui.go("town")
+    town._yaw = initial_yaw
+    town._apply_camera()
+    ui.market_marker.pressed.emit()
+    check(story.location == "market","Market sign opens the shop")
+    town.get_node("GameUI/HUD")._close()
+    ui.marker.pressed.emit()
+    check(ui.page == "dialog","Yard sign opens the mentor")
     for line in story.DIALOGUE.size():ui._advance_dialog()
     check(ui.page == "yard" and story.stage==1,"Mentor opens yard")
     var size_before: int = story.items.size()

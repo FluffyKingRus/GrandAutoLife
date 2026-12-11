@@ -37,6 +37,7 @@ const GROUND_MESHES := ["grass","asphalt","sidewalk","extension_asphalt"]
 const WalkRouter=preload("res://world/walk_router.gd")
 var pending_screen:=Vector2.ZERO
 var screen_pending:=false
+const Surfaces = preload("res://world/environment/town_surfaces.gd")
 const LAND_SHADER = preload("res://world/environment/land.gdshader")
 const SEA_SHADER = preload("res://world/environment/sea.gdshader")
 
@@ -77,18 +78,30 @@ func _ready() -> void:
         if key in ["grass","water","tunnel_hills"]:
             var material := ShaderMaterial.new()
             material.shader = SEA_SHADER if key == "water" else LAND_SHADER
+            if key == "water":
+                material.set_shader_parameter("wavelets",Surfaces.WAVELETS)
+            else:
+                material.set_shader_parameter("meadow_tile",Surfaces.MEADOW)
             instance.material_override = material
         elif BLOCKOUT_COLORS.has(key):
             var mat := StandardMaterial3D.new()
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
             mat.albedo_color = Color.html(BLOCKOUT_COLORS[key])
             mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+            if key in ["asphalt","extension_asphalt"]:
+                mat.albedo_color = Color("#c2c2c3")
+                Surfaces.map_tile(mat,Surfaces.ASPHALT,6.0)
+            elif key in ["sidewalk","curb","extension_shoulder"]:
+                Surfaces.map_tile(mat,Surfaces.CONCRETE,3.2)
             instance.material_override = mat
         if key in COLLIDABLE and instance.mesh != null:
             instance.create_trimesh_collision()
             if key in GROUND_MESHES:
                 for body in instance.find_children("*","StaticBody3D",false,false):
                     body.collision_layer=8
+    var material_cache := {}
+    for branch in [$GarageBlockout,$Districts,$ReferenceLayer,$Traffic,$Railway]:
+        Surfaces.apply_imported(branch,material_cache)
     var router:=WalkRouter.new()
     router.name="WalkRouter"
     add_child(router)
