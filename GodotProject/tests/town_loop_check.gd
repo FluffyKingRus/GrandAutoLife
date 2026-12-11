@@ -88,6 +88,18 @@ func run_loop() -> bool:
     check(ui.visible and ui.page=="garage","Return from market to garage")
     ui.go("town")
     check(town._focus==focus,"Keep city camera")
+    var parked: Vector3 = story.chassis.global_position
+    ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
+    check(ui.page=="drive" and story.is_driving(),"Board parked assembled sedan from the map")
+    var distance: float = town._distance
+    var scroll := InputEventMouseButton.new()
+    scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
+    scroll.pressed = true
+    town._unhandled_input(scroll)
+    check(town._distance>distance,"Zoom out while driving")
+    story.chassis.request_exit()
+    for tick in 5:await physics_frame
+    check(ui.page=="town" and parked.distance_to(story.chassis.global_position)<.1,"Leave car at the parked location")
     ui.enter_yard()
     check(story.count_installed("wheel")==4,"Installed wheels persist on revisit")
     ui.go("sale")

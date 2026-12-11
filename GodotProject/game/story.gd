@@ -162,9 +162,9 @@ func _make_yard() -> void:
     chassis.call("setup",self,player,world)
     var collision:=CollisionShape3D.new()
     var bounds:=BoxShape3D.new()
-    bounds.size=Vector3(1.75,1.45,3.8)
+    bounds.size=Vector3(1.75,1.23,3.8)
     collision.shape=bounds
-    collision.position.y=.73
+    collision.position.y=.845
     chassis.add_child(collision)
     var sedan := SedanScene.instantiate() as Node3D
     sedan.name = "SalvageSedan"

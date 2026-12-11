@@ -55,11 +55,11 @@ current = true
 [node name="ReferenceLayer" type="Node3D" parent="."]
 script = ExtResource("5")
 
-[node name="Traffic" type="Node3D" parent="."]
-script = ExtResource("6")
-
 [node name="Districts" type="Node3D" parent="."]
 script = ExtResource("7")
+
+[node name="Traffic" type="Node3D" parent="."]
+script = ExtResource("6")
 
 [node name="Railway" type="Node3D" parent="."]
 script = ExtResource("8")

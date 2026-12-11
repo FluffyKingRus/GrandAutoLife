@@ -30,6 +30,32 @@ func _initialize() -> void:
     car.call("set_hold","car_gas",true)
     for i in range(25):await physics_frame
     check(float(car.get("temperature"))>25.0,"Motor heats under gas")
+    # Put a city vehicle across the driver's path, using its shipped collision shape.
+    var traffic = world.get_node("Traffic")
+    traffic.set_physics_process(false)
+    var other = traffic.cars[0]
+    other.global_transform = car.global_transform
+    other.global_position -= car.global_basis.z * 5.0
+    other.constant_linear_velocity = Vector3.ZERO
+    var before: int = story.car_condition()
+    car.speed = 7.0
+    for tick in 35:await physics_frame
+    check(story.car_condition()<before,"Impact damages fitted parts")
+    check(car.global_position.distance_to(other.global_position)>3.6,"Traffic body stops the sedan")
+    var damaged: int = story.car_condition()
+    for tick in 20:await physics_frame
+    check(story.car_condition()==damaged,"Resting contact does not repeatedly damage the sedan")
+
+    var wash = world.get_node("Districts/car_wash_lv5")
+    var middle: Vector3 = wash.find_child("WashBay2",true,false).global_position
+    var across: Vector3 = (wash.find_child("WashBay3",true,false).global_position-middle).normalized()
+    var along := across.cross(Vector3.UP)
+    car.global_basis = Basis.looking_at(along)
+    car.global_position = middle-along*6.5+Vector3.UP*.08
+    car.speed = 7.0
+    for tick in 130:await physics_frame
+    check((car.global_position-middle).dot(along)>5.5,"Drive completely through an open wash bay")
+    check(story.car_condition()==damaged,"Clear wash lane has no invisible obstacle")
     var snapshot: Dictionary=story.call("capture")
     check(snapshot.has("car") and snapshot["car"]["was_driving"],"Vehicle saved")
     car.call("set_hold","car_gas",false)

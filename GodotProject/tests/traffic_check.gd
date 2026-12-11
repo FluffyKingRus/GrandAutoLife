@@ -11,7 +11,7 @@ func _initialize() -> void:
     await physics_frame
     await physics_frame
     var traffic := scene.get_node("Traffic")
-    traffic.set_process(false)
+    traffic.set_physics_process(false)
     var cars: Array = traffic.get("cars")
     var routes: Array = traffic.get("routes")
     check(cars.size()==12 and routes.size()==6,"Traffic count")
@@ -64,6 +64,23 @@ func _initialize() -> void:
                         if absf(hit_pos.y-.06)>.015:
                             misses += 1
     check(misses==0,"Road footprint misses: "+str(misses)+"/"+str(samples))
+    var traffic_box := BoxShape3D.new()
+    traffic_box.size = Vector3(1.76,1.23,3.85)
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = traffic_box
+    query.collision_mask = 1
+    var destinations := {}
+    for state: Dictionary in traffic.states:
+        var journey: Dictionary = state.journey
+        if not journey.has("destination"):continue
+        destinations[journey.destination] = false
+        var distance: float = journey.visit_start
+        while distance <= journey.visit_end:
+            var pose: Dictionary = traffic._pose(journey,distance)
+            query.transform = Transform3D(Basis.looking_at(pose.forward),pose.p+Vector3.UP*.82)
+            check(space.intersect_shape(query,1).is_empty(),"Vehicle clearance at "+str(journey.destination))
+            distance += .35
+    check(destinations.size()==4,"Four business destinations connected to traffic lanes")
     var initial: Array[Vector3] = []
     for car: Node3D in cars:
         initial.append(car.position)
@@ -76,12 +93,16 @@ func _initialize() -> void:
             before.append(car.position)
             was_visible.append(car.visible)
         traffic.call("advance",1.0/30.0)
+        for state: Dictionary in traffic.states:
+            if state.wait > 6.0:
+                destinations[state.journey.destination] = true
         for i in range(cars.size()):
             var a: Node3D = cars[i]
             if a.visible and was_visible[i]:max_step = maxf(max_step,a.position.distance_to(before[i]))
             for j in range(i+1,cars.size()):
                 var b: Node3D = cars[j]
                 if a.visible and b.visible:min_gap = minf(min_gap,a.position.distance_to(b.position))
+    check(not destinations.values().has(false),"Traffic stops at every business")
     check(max_step>.1 and max_step<.4,"Movement/wrap jump "+str(max_step))
     check(min_gap>1.8,"Car spacing "+str(min_gap))
     check(routes.filter(func(r):return bool(r["open"])).size()==2,"Two tunnel directions")

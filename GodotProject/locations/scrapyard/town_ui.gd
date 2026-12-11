@@ -123,7 +123,7 @@ func _render() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
     world.visible = page == "town"
-    world.get_node("Traffic").set_process(world.visible)
+    world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
     match page:
@@ -299,11 +299,17 @@ func pick_place(point: Vector2) -> void:
     if page != "town" or external:return
     var camera: Camera3D = world.get_node("MapCamera")
     var origin := camera.project_ray_origin(point)
-    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,9)
+    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,25)
     var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
     if hit.is_empty():return
     var collider := hit.collider as Node
-    if yard_site.is_ancestor_of(collider):enter_yard()
+    if collider == story.chassis:
+        if story.can_roll() and story.component_condition("engine") > 0:
+            _drive()
+        else:
+            result = "Для поездки нужны четыре колеса, подвеска, сиденье и рабочий двигатель."
+            go("town")
+    elif yard_site.is_ancestor_of(collider):enter_yard()
     elif market_site.is_ancestor_of(collider):_market()
 
 func enter_yard() -> void:
@@ -540,7 +546,7 @@ func _drive() -> void:
     page = "drive"
     story.location = page
     world.show()
-    world.get_node("Traffic").set_process(true)
+    world.get_node("Traffic").set_physics_process(true)
     world.get_node("Railway").set_process(true)
     hide()
     hud.show()

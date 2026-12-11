@@ -210,8 +210,9 @@ func _input(event: InputEvent) -> void:
             _dragging=false
 
 func _unhandled_input(event: InputEvent) -> void:
-    if has_node("GameUI/Locations") and $Story.location != "town":return
-    if bool($GameUI/HUD.get("menu_open")) or bool($Player.get("in_car")):
+    var driving := bool($Player.get("in_car"))
+    if has_node("GameUI/Locations") and $Story.location != "town" and not driving:return
+    if bool($GameUI/HUD.get("menu_open")):
         return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode==KEY_Q:
@@ -230,7 +231,7 @@ func _unhandled_input(event: InputEvent) -> void:
             _dragging = event.pressed
             if event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
                 _tap_start=event.position
-                _mouse_tap=true
+                _mouse_tap=not driving
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
             _zoom(0.87)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -242,7 +243,8 @@ func _unhandled_input(event: InputEvent) -> void:
             if _mouse_tap and event.position.distance_to(_tap_start)>=18.0:
                 _mouse_tap=false
             if not _mouse_tap:
-                _move(event.relative)
+                if driving:_orbit(-event.relative.x*.006)
+                else:_move(event.relative)
     elif event is InputEventScreenTouch:
         _dragging = false
         if event.pressed:
@@ -250,7 +252,7 @@ func _unhandled_input(event: InputEvent) -> void:
             if _touches.size()==1:
                 _tap_start=event.position
                 _tap_index=event.index
-                _tap_valid=true
+                _tap_valid=not driving
             else:
                 _tap_valid=false
         else:
@@ -266,7 +268,8 @@ func _unhandled_input(event: InputEvent) -> void:
             if _tap_valid and event.position.distance_to(_tap_start)>=18.0:
                 _tap_valid=false
             if not _tap_valid:
-                _move(event.position-previous)
+                if driving:_orbit(-(event.position.x-previous.x)*.006)
+                else:_move(event.position-previous)
         elif _touches.size() == 2:
             var points := _touches.values()
             var a: Vector2 = points[0]
@@ -279,6 +282,6 @@ func _unhandled_input(event: InputEvent) -> void:
                 _orbit(wrapf(angle-_pinch_angle,-PI,PI))
             _pinch_angle=angle
             var center := (a+b)*.5
-            _move(center-_pinch_center)
+            if not driving:_move(center-_pinch_center)
             _pinch_center = center
             _pinch_distance = distance

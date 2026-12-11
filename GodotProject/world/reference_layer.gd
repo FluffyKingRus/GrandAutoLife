@@ -14,7 +14,12 @@ func _ready() -> void:
     island.position = Vector3(-45,0,-7)
     island.rotation_degrees.y = 35.0
     add_child(island)
-    _collision("ServiceBuilding",Vector3(0,1.85,-2.7),Vector3(12.5,3.7,5.49))
+    _collision("ServiceBuilding",Vector3(0,1.85,-5.33),Vector3(12.5,3.7,.24))
+    for x in [-6.13,6.13]:
+        _collision("ServiceBuilding",Vector3(x,1.85,-2.7),Vector3(.24,3.7,5.49))
+    for x in [-5.92,-2.32,-1.8,1.8,2.32,5.92]:
+        _collision("ServiceBuilding",Vector3(x,1.85,-.11),Vector3(.34,3.7,.30))
+    _collision("ServiceBuilding",Vector3(0,3.84,-2.7),Vector3(12.88,.28,5.92))
     _collision("TireShop",Vector3(9.6,1.5,3.5),Vector3(4.03,3.0,4.68))
     _sign("ServiceSign","АВТОСЕРВИС",.019)
     _sign("TireSign","ШИНОМОНТАЖ",.009)
@@ -27,15 +32,20 @@ func _collision(id: String, at: Vector3, dimensions: Vector3) -> void:
     if target == null:
         push_error("Missing island building "+id)
         return
-    var body := StaticBody3D.new()
+    var body := target.get_node_or_null("Walls") as StaticBody3D
+    if not body:
+        body = StaticBody3D.new()
+        body.name = "Walls"
+        target.add_child(body)
+        body.global_transform = island.global_transform
+        building_count += 1
     var shape := CollisionShape3D.new()
     var bounds := BoxShape3D.new()
     bounds.size = dimensions
     shape.shape = bounds
     body.add_child(shape)
-    target.add_child(body)
-    body.global_transform = island.global_transform * Transform3D(Basis.IDENTITY,at)
-    building_count += 1
+    shape.position = at
+
 func _sign(id: String, value: String, pixel: float) -> void:
     var anchor := island.find_child(id,true,false) as Node3D
     if anchor == null:

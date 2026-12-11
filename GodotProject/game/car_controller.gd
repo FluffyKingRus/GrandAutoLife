@@ -25,7 +25,7 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
     world=root
     initial_transform=global_transform
     collision_layer=1
-    collision_mask=1
+    collision_mask=17
     original_layer=driver.collision_layer
     original_mask=driver.collision_mask
     var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F]}
@@ -37,13 +37,14 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
                 event.physical_keycode=key
                 InputMap.action_add_event(id,event)
 func enter() -> bool:
-    if driving or not bool(story.call("at_chassis")) or not bool(story.call("can_roll")):return false
+    var map_entry: bool = story.get("location") == "town" and visible and int(story.get("stage")) > 0
+    if driving or not (map_entry or bool(story.call("at_chassis"))) or not bool(story.call("can_roll")):return false
     if int(story.call("component_condition","engine"))<=0:return false
     driving=true
     speed=0.0
     touch.clear()
     exit_requested=false
-    status_text="Тормоз удерживай для заднего хода"
+    status_text="Обзор — свайп · масштаб — двумя пальцами"
     driver.call("cancel_destination")
     driver.set("in_car",true)
     driver.collision_layer=0
@@ -82,7 +83,7 @@ func _exit_point() -> Dictionary:
         point=ground.position
         var q:=PhysicsShapeQueryParameters3D.new()
         q.shape=capsule
-        q.collision_mask=1
+        q.collision_mask=17
         q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.92,0))
         if get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
             return {"point":point}
@@ -134,6 +135,7 @@ func _physics_process(delta: float) -> void:
         speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0))
     else:speed=move_toward(speed,0.0,delta*2.0)
     if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
+    impact_timer=maxf(0.0,impact_timer-delta)
     if absf(speed)>.12:
         var old_yaw:=rotation.y
         rotation.y+=steering*clampf(absf(speed)/2.0,0.0,1.0)*signf(speed)*delta*1.5
@@ -145,17 +147,24 @@ func _physics_process(delta: float) -> void:
         # Keep the entire footprint on walkable terrain; water and map edges are not roads.
         for corner in [Vector3(-.72,0,-1.55),Vector3(.72,0,-1.55),Vector3(-.72,0,1.55),Vector3(.72,0,1.55)]:
             if not _ground_ok(next_pos+global_basis*corner):supported=false
-        impact_timer=maxf(0.0,impact_timer-delta)
+        var impact_speed := 0.0
         var collided:=false
         if supported:
             var hit:=move_and_collide(motion)
             collided=hit!=null
+            if hit:
+                var relative_velocity := -global_basis.z * speed
+                var obstacle := hit.get_collider()
+                if obstacle and obstacle.has_method("road_velocity"):
+                    relative_velocity -= Vector3(obstacle.call("road_velocity"))
+                impact_speed = maxf(0.0,-relative_velocity.dot(hit.get_normal()))
             var ground:=_ground(global_position)
             if not ground.is_empty():global_position.y=float(ground.position.y)+.015
         else:collided=true
         if collided:
-            if absf(speed)>2.0 and impact_timer<=0.0:
-                story.call("damage_car",maxi(1,roundi(absf(speed)*.45)))
+            if impact_speed>2.0 and impact_timer<=0.0:
+                story.call("damage_car",maxi(1,roundi(impact_speed*.55)))
+                story.call("_save")
                 impact_timer=.75
                 status_text="Удар — состояние деталей ухудшилось"
             speed=0.0

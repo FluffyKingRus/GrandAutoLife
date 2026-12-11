@@ -23,7 +23,9 @@ func _ready() -> void:
         # Site paving uses original terrain collider; open bays remain open.
         for key in spec["solids"]:
             var m := item.find_child(key,true,false) as MeshInstance3D
-            if m:
+            if key == "WashCanopy":
+                _wash_partitions(item,m)
+            elif m:
                 m.create_trimesh_collision()
             else:
                 push_error("District solid missing "+str(key))
@@ -49,6 +51,28 @@ func _ready() -> void:
         if "--view-"+id in OS.get_cmdline_user_args():
             _preview.call_deferred(item.position)
     print("DISTRICTS_READY count=",loaded_count)
+func _wash_partitions(site: Node3D, canopy: MeshInstance3D) -> void:
+    var middle := site.find_child("WashBay2",true,false) as Node3D
+    var right := site.find_child("WashBay3",true,false) as Node3D
+    var across := (right.position-middle.position).normalized()
+    var along := across.cross(Vector3.UP)
+    var frame := StaticBody3D.new()
+    canopy.add_child(frame)
+    frame.global_transform = site.global_transform * Transform3D(Basis(across,Vector3.UP,along),middle.position)
+    for x in [-4.75,-1.58,1.58,4.75]:
+        _wash_box(frame,Vector3(x,.60,0),Vector3(.075,1.15,4.8))
+        for z in [-2.98,2.98]:
+            _wash_box(frame,Vector3(x,1.62,z),Vector3(.15,3.2,.15))
+    _wash_box(frame,Vector3(0,3.3,0),Vector3(9.78,.17,6.35))
+
+func _wash_box(body: StaticBody3D, center: Vector3, dimensions: Vector3) -> void:
+    var collider := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = dimensions
+    collider.shape = shape
+    collider.position = center
+    body.add_child(collider)
+
 func _preview(pos: Vector3) -> void:
     var world := get_parent()
     world.set("_focus",Vector2(pos.x,pos.z))
