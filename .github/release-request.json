@@ -1,6 +1,6 @@
 {
-  "build": "025",
+  "build": "026",
   "map": "portrait-scrapyard",
-  "reason": "Driving camera, traffic collisions, map boarding and business visits",
-  "source_commit": "3f8702edd9ea4d623f0eb6a7cc568ba1212c3233"
+  "reason": "Chase camera with delayed recentering and brake-to-reverse",
+  "source_commit": "dd535aac888cbf9a04e9b40beb8c11d5cb8755dc"
 }
