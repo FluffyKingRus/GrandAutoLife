@@ -1,6 +1,6 @@
 {
-  "build": "029",
+  "build": "030",
   "map": "portrait-scrapyard",
-  "reason": "Interactive yard with mixed salvage, mobile navigation, storage and two quests",
-  "source_commit": "922b3bba8a046695bc34e213536b968f62791c3a"
+  "reason": "City sounds and horn, close driving zoom, delayed reverse view and building signs",
+  "source_commit": "c711235f526f0c76426e5c0d3495d8e34dab5b5d"
 }
