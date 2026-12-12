@@ -25,6 +25,22 @@ func _initialize() -> void:
     check(hud.find_child("DrivingHUD",true,false).visible,"Drive controls visible")
     # Open part of the yard: position away from the chassis and obstacle props.
     var yard:=world.get_node("GarageBlockout") as Node3D
+    car.global_position=yard.to_global(Vector3(-5,.08,-6))
+    car.global_rotation.y=yard.global_rotation.y
+    var parked := car.global_position
+    car.set_hold("car_brake",true)
+    for tick in 25:await physics_frame
+    check(car.speed<-.6 and (car.global_position-parked).dot(car.global_basis.z)>.1,"Held brake reverses from rest")
+    car.set_hold("car_brake",false)
+    car.speed = 2.0
+    car.set_hold("car_brake",true)
+    var stopped := false
+    for tick in 40:
+        await physics_frame
+        if is_zero_approx(car.speed):stopped = true
+    check(stopped and car.speed<-.6,"One held pedal brakes to zero, then reverses")
+    car.set_hold("car_brake",false)
+    car.speed = 0.0
     car.global_position=yard.to_global(Vector3(-5,.08,-3))
     car.global_rotation.y=yard.global_rotation.y
     car.call("set_hold","car_gas",true)

@@ -19,6 +19,10 @@ var _distance := INITIAL_DISTANCE
 var _display_focus := Vector2.ZERO
 var _display_distance := INITIAL_DISTANCE
 const CAMERA_RESPONSE := 19.0
+const MANUAL_ORBIT_HOLD := 2.0
+const CHASE_TURN_RESPONSE := 3.8
+var _manual_orbit_left := 0.0
+var _looking_back := false
 var _pinch_center := Vector2.ZERO
 var _tap_start:=Vector2.ZERO
 var _tap_index:=-1
@@ -123,7 +127,28 @@ func _draw_camera() -> void:
     camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
 
 func _process(delta: float) -> void:
+    if $Player.in_car:
+        _follow_car(delta)
+    else:
+        _manual_orbit_left = 0.0
+        _looking_back = false
     _smooth_camera(delta)
+
+func _follow_car(delta: float) -> void:
+    var car := $Story.chassis as CharacterBody3D
+    var speed := float(car.get("speed"))
+    var ahead := car.global_position - car.global_basis.z * clampf(speed * 0.55,-2.5,4.0)
+    _focus = Vector2(ahead.x,ahead.z)
+    # Keep the last travel direction at a standstill and through small speed fluctuations.
+    if absf(speed) > 0.55:
+        _looking_back = speed < 0.0
+    var follow_time := delta
+    if _manual_orbit_left > 0.0:
+        if _rotating or _dragging or not _touches.is_empty():return
+        follow_time = maxf(0.0,delta-_manual_orbit_left)
+        _manual_orbit_left = maxf(0.0,_manual_orbit_left-delta)
+    var heading := car.global_rotation.y + (PI if _looking_back else 0.0)
+    _yaw = lerp_angle(_yaw,heading,1.0-exp(-CHASE_TURN_RESPONSE*follow_time))
 
 func _smooth_camera(delta: float) -> void:
     var weight := 1.0 - exp(-CAMERA_RESPONSE * maxf(delta,0.0))
@@ -147,9 +172,14 @@ func _zoom(factor: float) -> void:
 
 func _orbit(delta: float) -> void:
     _yaw = wrapf(_yaw+delta,-PI,PI)
+    if $Player.in_car and not is_zero_approx(delta):
+        _manual_orbit_left = MANUAL_ORBIT_HOLD
 
 func _reset_yaw() -> void:
-    _yaw = INITIAL_YAW
+    if $Player.in_car:
+        _manual_orbit_left = 0.0
+    else:
+        _yaw = INITIAL_YAW
     _dragging = false
     _rotating = false
 

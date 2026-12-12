@@ -541,7 +541,7 @@ func _drive() -> void:
     if not story.enter_car():return
     overview_distance = world._distance
     overview_yaw = world._yaw
-    world._yaw = story.chassis.global_rotation.y - 2.15
+    world._yaw = story.chassis.global_rotation.y
     world._distance = world.MIN_DISTANCE
     page = "drive"
     story.location = page

@@ -119,8 +119,9 @@ func _physics_process(delta: float) -> void:
         if temperature<85.0:overheated=false
         return
     if Input.is_action_just_pressed("car_exit"):request_exit()
-    var gas:=_held("car_gas") and not exit_requested and not overheated and int(story.call("component_condition","engine"))>0
-    var brake:=_held("car_brake")
+    var brake := _held("car_brake")
+    var powered := not exit_requested and not overheated and int(story.call("component_condition","engine")) > 0
+    var gas := _held("car_gas") and powered and not brake
     var direction:=float(_held("car_left"))-float(_held("car_right"))
     steering=move_toward(steering,direction,delta*4.0)
     var engine_quality:=float(story.call("component_condition","engine"))/100.0
@@ -129,8 +130,10 @@ func _physics_process(delta: float) -> void:
     if exit_requested:
         speed=move_toward(speed,0.0,delta*9.0)
     elif brake:
-        if speed>.15:speed=move_toward(speed,0.0,delta*9.0)
-        elif not gas and not overheated and engine_quality>0.0:speed=move_toward(speed,-MAX_REVERSE,delta*3.0)
+        if speed > 0.0:
+            speed = move_toward(speed,0.0,delta*9.0)
+        elif powered:
+            speed = move_toward(speed,-MAX_REVERSE,delta*3.0)
     elif gas:
         speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0))
     else:speed=move_toward(speed,0.0,delta*2.0)
@@ -192,7 +195,6 @@ func _physics_process(delta: float) -> void:
     else:wear_timer=0.0
     if engine_quality<=0.0:status_text="Двигатель сломан. Нужна замена."
     driver.global_position=global_position
-    world.set("_focus",Vector2(global_position.x,global_position.z))
     if exit_requested and absf(speed)<.15:_leave()
 func snapshot() -> Dictionary:
     return {"position":[global_position.x,global_position.y,global_position.z],"yaw":rotation.y,"temperature":temperature,"overheated":overheated,"was_driving":driving}
