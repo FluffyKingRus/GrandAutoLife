@@ -34,6 +34,15 @@ var overview_yaw := 0.0
 @onready var market_site: Node3D = world.get_node("Districts/parts_market_lv5")
 var yard_roof := PackedVector3Array()
 var market_roof := PackedVector3Array()
+const PLACE_SIGNS := [
+    ["Автомойка","Districts/car_wash_lv5","WashCanopy"],
+    ["Автосервис","ReferenceLayer/island_lv5","ServiceBuilding"],
+    ["Шиномонтаж","ReferenceLayer/island_lv5","TireShop"],
+    ["Гаражи","Districts/garage_coop_lv5","GarageRows"],
+    ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"]
+]
+var places: Array[Dictionary] = []
+var pins: Array[Button] = []
 var marker: Button
 var market_marker: Button
 var scrap_button: Button
@@ -44,6 +53,13 @@ var market_return := "town"
 func _ready() -> void:
     yard_roof = _roof_corners(yard_site,["Roof_Left","Roof_Right","Chimney"])
     market_roof = _roof_corners(market_site,["MarketStalls","MarketRoofDetails"])
+    for spec in PLACE_SIGNS:
+        var site := world.get_node(spec[1]) as Node3D
+        var roof := site.find_child(spec[2],true,false) as MeshInstance3D
+        var center := roof.to_global(roof.get_aabb().get_center())
+        # Service and tyre shop share one lot, but have distinct entrances.
+        var target := roof if site==world.get_node("ReferenceLayer/island_lv5") else site
+        places.append({"caption":spec[0],"target":target,"corners":_roof_corners(site,[spec[2]]),"center":center})
     theme = hud.theme.duplicate()
     theme.set_stylebox("normal","Button",hud._box(Color("#173645"),Color("#486674"),2,18))
     theme.set_stylebox("hover","Button",hud._box(Color("#244959"),Color("#f9c453"),2,18))
@@ -114,6 +130,7 @@ func _clear() -> void:
     scrap_button = null
     job_info = null
     sheet = null
+    pins.clear()
     marker = null
     market_marker = null
     for node in frame.get_children():
@@ -273,6 +290,8 @@ func _town() -> void:
     _head("Меню","title")
     marker = _map_sign("Свалка",enter_yard)
     market_marker = _map_sign("Рынок",_market)
+    for place in places:
+        pins.append(_map_sign(place.caption,_focus_place.bind(place)))
     var compass := _at("",Rect2(550,759,72,72),world.call.bind("_reset_yaw"))
     compass.set_meta("anchor",1.0)
     _icon_button(compass,"compass","На север")
@@ -347,15 +366,39 @@ func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
         for i in 8:corners.append(roof.to_global(bounds.get_endpoint(i)))
     return corners
 
+func _focus_place(place: Dictionary) -> void:
+    world._focus = Vector2(place.center.x,place.center.z)
+    # Leave space for the sign and top bar even above the tallest roof.
+    var camera: Camera3D = world.get_node("MapCamera")
+    var focus := Vector3(place.center.x,0,place.center.z)
+    var distance := 44.0
+    var upper_slope := tan(deg_to_rad(camera.fov)*.5)*.44
+    for point in place.corners:
+        var offset: Vector3 = point-focus
+        distance = maxf(distance,offset.dot(camera.global_basis.z)+offset.dot(camera.global_basis.y)/upper_slope)
+    world._distance = distance
+    _notice(place.caption+" · Вход пока закрыт")
+
 func _place_markers() -> void:
     if not is_instance_valid(marker) or frame.scale.x <= 0:return
     _project(marker,yard_roof)
     _project(market_marker,market_roof)
-    if marker.visible and market_marker.visible and marker.get_rect().intersects(market_marker.get_rect()):
-        var upper := marker if marker.position.y < market_marker.position.y else market_marker
-        var lower := market_marker if upper == marker else marker
-        upper.position.y = lower.position.y - upper.size.y - 4.0
-        upper.visible = upper.position.y >= 0
+    var ordered: Array[Button] = [marker,market_marker]
+    for i in pins.size():
+        _project(pins[i],places[i].corners)
+        ordered.append(pins[i])
+    # Stack from the lowest roof up. Each adjustment clears one more sign.
+    ordered.sort_custom(func(a,b):return a.position.y>b.position.y)
+    var occupied: Array[Rect2] = []
+    for pin in ordered:
+        if not pin.visible:continue
+        for rect in occupied:
+            if pin.get_rect().intersects(rect):
+                pin.position.y = rect.position.y-pin.size.y-9
+        if pin.position.y < (86 if collapsed else 160):
+            pin.hide()
+        else:
+            occupied.append(pin.get_rect())
 
 func _project(pin: Button, corners: PackedVector3Array) -> void:
     var camera: Camera3D = world.get_node("MapCamera")
@@ -369,6 +412,8 @@ func _project(pin: Button, corners: PackedVector3Array) -> void:
     var anchor := Vector2(bounds.get_center().x,bounds.position.y)
     pin.position = frame.get_global_transform().affine_inverse()*anchor - Vector2(pin.size.x*0.5,pin.size.y+6.0)
     pin.visible = get_viewport_rect().intersects(pin.get_global_rect())
+    if pin.visible:
+        pin.position.x = clampf(pin.position.x,4.0,frame.size.x-pin.size.x-4.0)
 
 func pick_place(point: Vector2) -> void:
     if page != "town" or external:return
@@ -383,6 +428,11 @@ func pick_place(point: Vector2) -> void:
         else:_drive()
     elif yard_site.is_ancestor_of(collider):enter_yard()
     elif market_site.is_ancestor_of(collider):_market()
+    else:
+        for place in places:
+            if place.target.is_ancestor_of(collider):
+                _focus_place(place)
+                return
 
 func enter_yard() -> void:
     result = ""
@@ -886,7 +936,7 @@ func _drive() -> void:
     overview_distance = world._distance
     overview_yaw = world._yaw
     world._yaw = story.chassis.global_rotation.y
-    world._distance = world.MIN_DISTANCE
+    world._distance = world.drive_distance
     page = "drive"
     story.location = page
     world.show()

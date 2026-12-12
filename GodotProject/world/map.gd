@@ -14,6 +14,13 @@ var _pinch_distance := 0.0
 const PITCH := deg_to_rad(35.0)
 const INITIAL_DISTANCE := 280.0
 const MIN_DISTANCE := 28.0
+const DRIVE_MIN_DISTANCE := 11.0
+const DRIVE_DEFAULT_DISTANCE := 17.0
+const REVERSE_DELAY := 4.0
+const TURN_RATE := 2.3
+var drive_distance := DRIVE_DEFAULT_DISTANCE
+var _reverse_time := 0.0
+var _reverse_angle := 0.0
 const MAX_DISTANCE := 320.0
 var _distance := INITIAL_DISTANCE
 var _display_focus := Vector2.ZERO
@@ -132,22 +139,31 @@ func _process(delta: float) -> void:
     else:
         _manual_orbit_left = 0.0
         _looking_back = false
+        _reverse_time = 0.0
+        _reverse_angle = 0.0
     _smooth_camera(delta)
 
 func _follow_car(delta: float) -> void:
     var car := $Story.chassis as CharacterBody3D
     var speed := float(car.get("speed"))
-    var ahead := car.global_position - car.global_basis.z * clampf(speed * 0.55,-2.5,4.0)
+    var lead := clampf(speed * .55,-2.5,minf(4.0,_distance*.22))
+    var ahead := car.global_position - car.global_basis.z * lead
     _focus = Vector2(ahead.x,ahead.z)
-    # Keep the last travel direction at a standstill and through small speed fluctuations.
-    if absf(speed) > 0.55:
-        _looking_back = speed < 0.0
+    # A parking manoeuvre can end before the camera needs to turn around.
+    if speed < -.55:
+        _reverse_time += delta
+        if _reverse_time >= REVERSE_DELAY:_looking_back = true
+    else:
+        _reverse_time = 0.0
+        if speed > .55:_looking_back = false
     var follow_time := delta
     if _manual_orbit_left > 0.0:
         if _rotating or _dragging or not _touches.is_empty():return
         follow_time = maxf(0.0,delta-_manual_orbit_left)
         _manual_orbit_left = maxf(0.0,_manual_orbit_left-delta)
-    var heading := car.global_rotation.y + (PI if _looking_back else 0.0)
+    if speed < 0 and not _looking_back:return
+    _reverse_angle = move_toward(_reverse_angle,PI if _looking_back else 0.0,TURN_RATE*follow_time)
+    var heading := car.global_rotation.y + _reverse_angle
     _yaw = lerp_angle(_yaw,heading,1.0-exp(-CHASE_TURN_RESPONSE*follow_time))
 
 func _smooth_camera(delta: float) -> void:
@@ -168,7 +184,11 @@ func _move(delta: Vector2) -> void:
 
 func _zoom(factor: float) -> void:
     # Dolly zoom with fixed FOV and camera orientation; focus remains fixed.
-    _distance = clampf(_distance * factor, MIN_DISTANCE, MAX_DISTANCE)
+    if $Player.in_car:
+        drive_distance = clampf(_distance * factor, DRIVE_MIN_DISTANCE, MAX_DISTANCE)
+        _distance = drive_distance
+    else:
+        _distance = clampf(_distance * factor, MIN_DISTANCE, MAX_DISTANCE)
 
 func _orbit(delta: float) -> void:
     _yaw = wrapf(_yaw+delta,-PI,PI)

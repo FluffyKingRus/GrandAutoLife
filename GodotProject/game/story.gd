@@ -6,6 +6,8 @@ const CarController=preload("res://game/car_controller.gd")
 const SedanScene = preload("res://locations/scrapyard/salvage_sedan.glb")
 const SedanPaint = preload("res://locations/scrapyard/sedan_paint.tres")
 signal calendar_changed
+signal sound_requested(cue: String)
+var sound_enabled := true
 var economy:=Economy.new()
 var save_timer:=0.0
 var trade_feedback:=""
@@ -268,6 +270,7 @@ func buy_part(id: String,quoted_price: int) -> bool:
         player.set("rubles",balance)
         trade_feedback="Покупка отменена: не удалось сохранить."
         return false
+    sound_requested.emit("buy")
     trade_feedback="Куплено: "+str(item["name"])+" за "+str(price)+" ₽."
     return true
 func sell_part(uid: String,quoted_price: int) -> bool:
@@ -290,6 +293,7 @@ func sell_part(uid: String,quoted_price: int) -> bool:
             player.set("rubles",balance)
             trade_feedback="Продажа отменена: не удалось сохранить."
             return false
+        sound_requested.emit("sell")
         trade_feedback="Продано: "+str(item["name"])+" за "+str(price)+" ₽."
         return true
     trade_feedback="Предмет уже продан или находится в руках."
@@ -446,7 +450,9 @@ func sell_selection(quotes: Dictionary) -> bool:
         items.erase(part)
         economy.record("sell",part,quotes[part.uid])
     player.rubles += total
-    if _save():return true
+    if _save():
+        sound_requested.emit("sell")
+        return true
     items = original
     economy.restore(old_economy)
     player.rubles = balance
@@ -495,6 +501,7 @@ func search(id: String) -> String:
         player.set("xp_goal", prior_progress[2])
         player.set("xp", prior_progress[0])
         return save_status
+    sound_requested.emit("search")
     return "Найдено: "+str(item["name"])+" · состояние "+str(item["condition"])+"%.\nПредмет в рюкзаке. Осталось находок: "+str(stock.size())+"."
 func count_installed(id: String) -> int:
     var count:=0
@@ -632,6 +639,7 @@ func fit_from_inventory(id: String,slot: int,chosen_uid := "") -> bool:
         return false
     _rebuild_car()
     _refresh_carry()
+    sound_requested.emit("fit")
     return true
 func pick_up(uid: String) -> bool:
     if stage==0 or not carried.is_empty():return false
@@ -809,7 +817,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -825,6 +833,8 @@ func _restore() -> void:
         save_status="Сохранение из более новой версии."
         return
     if data.is_empty():return
+    sound_enabled = bool(data.get("sound_enabled",true))
+    world.drive_distance = clampf(float(data.get("drive_distance",world.DRIVE_DEFAULT_DISTANCE)),world.DRIVE_MIN_DISTANCE,world.MAX_DISTANCE)
     trial_meters = clampf(float(data.get("trial_meters",0)),0,TRIAL_METERS)
     claimed = data.get("claimed",{}) if data.get("claimed") is Dictionary else {}
     business.restore(data.get("business", {}))
@@ -896,6 +906,7 @@ func business_action(action: String) -> String:
         economy.restore(old_economy)
         player.set("rubles", balance)
         return save_status
+    sound_requested.emit("sell" if amount>0 else "buy")
     if action == "shell":_rebuild_car()
     business_changed.emit()
     return label
@@ -924,5 +935,6 @@ func sell_first_car(return_change: bool) -> bool:
         player.set("rubles", balance)
         return false
     _rebuild_car()
+    sound_requested.emit("sell")
     business_changed.emit()
     return true

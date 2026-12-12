@@ -41,6 +41,28 @@ func _initialize() -> void:
     car.global_rotation.y=yard.global_rotation.y
     await process_frame
     var pedals: Dictionary = hud.drive_buttons
+    var audio = world.get_node("GameAudio")
+    audio.set_process(true)
+    for cue in audio.voices:
+        check(audio.voices[cue].stream.loop==(cue in ["city","engine","traffic","horn"]),"Loop mode for "+cue)
+    var cues: Array[String] = []
+    story.sound_requested.connect(func(cue):cues.append(cue))
+    check(pedals.car_horn.get_global_rect().end.y+60<pedals.car_gas.get_global_rect().position.y,"Separate horn above gas")
+    var press := InputEventScreenTouch.new()
+    press.pressed=true
+    press.position=pedals.car_horn.get_global_rect().get_center()
+    root.push_input(press,true)
+    await process_frame
+    check(audio.voices.horn.playing and not car._held("car_gas"),"Touch horn independently from gas")
+    press.pressed=false
+    root.push_input(press,true)
+    await create_timer(.3).timeout
+    check(not audio.voices.horn.playing,"Horn releases")
+    car.temperature=112.2
+    for tick in 5:await physics_frame
+    check(cues.count("steam")==1,"Steam plays once on overheating")
+    car.temperature=25.0
+    car.overheated=false
     check(pedals.car_gas.get_global_rect().end.y <= pedals.car_brake.get_global_rect().position.y,"Gas above brake")
     # Integrate one steering step on a clear patch. In a gripping turn the rear axle rolls along its tangent.
     var basis_before := car.global_basis
@@ -93,6 +115,7 @@ func _initialize() -> void:
     car.speed = 7.0
     for tick in 35:await physics_frame
     check(story.car_condition()<before,"Impact damages fitted parts")
+    check(cues.count("impact")==1,"One sound for initial impact")
     check((other.global_position-traffic_start).dot(-car.global_basis.z)>.15,"Slower vehicle is pushed forward")
     check(car.global_position.distance_to(other.global_position)>3.6,"Cars separate after impact")
     var damaged: int = story.car_condition()
@@ -133,5 +156,8 @@ func _initialize() -> void:
         if not bool(car.get("driving")):break
     check(not bool(hero.get("in_car")) and hero.visible,"Safe exit restores hero")
     check(not hud.find_child("DrivingHUD",true,false).visible,"Drive controls hidden")
+    audio.set_process(false)
+    audio.silence()
+    await create_timer(.2).timeout
     print("DRIVING_CHECK ",failures," failures")
     quit(1 if failures else 0)

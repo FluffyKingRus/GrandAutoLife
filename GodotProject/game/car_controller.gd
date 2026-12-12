@@ -37,7 +37,7 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
     collision_mask=17
     original_layer=driver.collision_layer
     original_mask=driver.collision_mask
-    var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F]}
+    var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F],"car_horn":[KEY_H]}
     for id in actions:
         if not InputMap.has_action(id):
             InputMap.add_action(id)
@@ -73,6 +73,7 @@ func enter() -> bool:
     if label:label.hide()
     return true
 func set_hold(id: String,value: bool) -> void:
+    if id=="car_horn" and driving and value:story.sound_requested.emit("horn")
     touch[id]=value
 func clear_input() -> void:
     touch.clear()
@@ -150,6 +151,7 @@ func _impact_wear(closing: float) -> void:
     if closing <= 2.0 or impact_timer > 0:return
     story.call("damage_car",maxi(1,roundi(closing*.55)))
     story.call("_save")
+    story.sound_requested.emit("impact")
     impact_timer = .75
     status_text = "Удар — состояние деталей ухудшилось"
 
@@ -240,7 +242,8 @@ func _physics_process(delta: float) -> void:
             if int(pivot.get_meta("slot",0))<2:pivot.rotation.y=wheel_steer
     var target_temp:=25.0 if not gas else (84.0 if radiator else 132.0)
     temperature=move_toward(temperature,target_temp,delta*(2.8 if gas else 1.8))
-    if temperature>=112.0 and not radiator:
+    if temperature>=112.0 and not radiator and not overheated:
+        story.sound_requested.emit("steam")
         overheated=true
         status_text="Перегрев! Остановись и дай мотору остыть."
     if overheated and temperature<85.0:

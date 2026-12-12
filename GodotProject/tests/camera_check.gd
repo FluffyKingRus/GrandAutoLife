@@ -68,11 +68,26 @@ func _initialize() -> void:
     for tick in 120:world._process(1.0/120)
     check(absf(angle_difference(camera.rotation.y,car.global_rotation.y))<.03,"Resume tracking the current heading")
     car.speed = -3.0
-    for tick in 120:world._process(1.0/60)
+    var initial_yaw: float = world._yaw
+    car.global_rotation.y += .3
+    for tick in 230:world._process(1.0/60)
+    check(absf(angle_difference(world._yaw,initial_yaw))<.001,"A short reverse leaves the angle alone")
+    car.speed = 2.0
+    for tick in 60:world._process(1.0/60)
+    check(absf(angle_difference(world._yaw,car.global_rotation.y))<.02,"Cancel delayed flip after parking")
+    car.speed = -3.0
+    for tick in 252:world._process(1.0/60)
+    var reversal := absf(angle_difference(world._yaw,car.global_rotation.y))
+    check(reversal>.05 and reversal<.4,"Begin a gradual reversal after four seconds")
+    for tick in 180:world._process(1.0/60)
     check(absf(angle_difference(camera.rotation.y,car.global_rotation.y+PI))<.02,"Look down the reversing path")
     car.speed = 0.0
     world._process(1.0)
     check(absf(angle_difference(camera.rotation.y,car.global_rotation.y+PI))<.02,"Stopping does not flip the view")
     check(is_equal_approx(world._distance,distance),"Automatic follow preserves zoom")
+    world._zoom(.01)
+    check(world._distance==world.DRIVE_MIN_DISTANCE and world._distance<world.MIN_DISTANCE,"Closer driving zoom")
+    world._process(.5)
+    check(world._distance==world.drive_distance,"Vehicle follow preserves chosen distance")
     print("CAMERA_CHECK ",failures," failures")
     quit(1 if failures else 0)

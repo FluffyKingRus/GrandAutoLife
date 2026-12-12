@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://world/map.gd" id="1"]
 [ext_resource type="PackedScene" path="res://world/map.glb" id="2"]
@@ -16,6 +16,8 @@
 [ext_resource type="Script" path="res://world/player.gd" id="9"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="10"]
 [ext_resource type="Script" path="res://game/story.gd" id="11"]
+
+[ext_resource type="Script" path="res://audio/game_audio.gd" id="12"]
 
 [sub_resource type="Environment" id="Environment_map"]
 background_mode = 1
@@ -69,6 +71,9 @@ script = ExtResource("9")
 
 [node name="Story" type="Node3D" parent="."]
 script = ExtResource("11")
+
+[node name="GameAudio" type="Node" parent="."]
+script = ExtResource("12")
 
 [node name="GameUI" type="CanvasLayer" parent="."]
 layer = 10

@@ -20,6 +20,8 @@ func run_loop() -> bool:
     var ui = town.get_node("GameUI/Locations")
     var story = town.get_node("Story")
     var player = town.get_node("Player")
+    var cues: Array[String] = []
+    story.sound_requested.connect(func(cue):cues.append(cue))
     check(ui.page == "title" and not player.visible,"Start on title without walking avatar")
     story.set_profile("Руслан","77",0,0)
     ui._start()
@@ -45,6 +47,24 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
+    check(ui.pins.size()==5,"Each additional building has a sign")
+    for i in ui.places.size():
+        var place: Dictionary = ui.places[i]
+        ui.pins[i].pressed.emit()
+        town._apply_camera()
+        ui._place_markers()
+        check(ui.pins[i].visible and ui.page=="town","Focus "+place.caption+" from its sign")
+        for point in place.corners:
+            check(ui.pins[i].get_global_rect().end.y<=town.camera.unproject_position(point).y,"Sign above "+place.caption)
+        var roof_point: Vector3 = place.center
+        if place.caption=="Гаражи":
+            # The center lies between the two rows. Tap the first garage roof.
+            var garage := place.target.find_child("Garage_1_1",true,false) as Node3D
+            roof_point = garage.global_position+place.target.global_basis*Vector3(0,2.7,-2.5)
+        town._focus = Vector2.ZERO
+        ui.pick_place(town.camera.unproject_position(roof_point))
+        check(town._focus.is_equal_approx(Vector2(place.center.x,place.center.z)),"Tap "+place.caption+" directly")
+    ui._initial_view()
     ui.market_marker.pressed.emit()
     check(story.location == "market","Market sign opens the shop")
     town.get_node("GameUI/HUD")._close()
@@ -59,6 +79,7 @@ func run_loop() -> bool:
     await create_timer(0.5).timeout
     check(ui.page=="yard" and not ui.busy,"Search stays in the yard")
     check(story.items.size()==size_before+1,"Collect exactly once")
+    check(cues.count("search")==1,"One search cue per find")
     check(story.remaining.size()==6,"Six interactive piles")
     var partial: Dictionary = story.capture()
     story._restore_loot(partial)
@@ -82,6 +103,7 @@ func run_loop() -> bool:
     check(available_engines.size()==2,"Daily shuffle preserves engine supply")
     var engine_id: String = available_engines.back().uid
     ui._fit("engine",0,engine_id)
+    check(cues.count("fit")==1,"Chosen part installed audibly")
     check(story.installed[story._installed_index("engine",0)].uid==engine_id,"Fit chosen engine by UID")
     for part in story.assembly_slots():
         if part.actionable:ui._fit(part.id,part.slot)
@@ -96,6 +118,14 @@ func run_loop() -> bool:
     var parked: Vector3 = story.chassis.global_position
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
     check(ui.page=="drive" and story.is_driving(),"Board parked assembled sedan from the map")
+    var distance: float = town._distance
+    var scroll := InputEventMouseButton.new()
+    scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
+    scroll.pressed = true
+    town._unhandled_input(scroll)
+    check(town._distance>distance,"Zoom out while driving")
+    var zoomed: float = town._distance
+    check(is_equal_approx(story.capture().drive_distance,zoomed),"Save driving zoom")
     story.record_trip(51)
     check(story.claim_quest("trial") and not story.claim_quest("trial"),"Claim test drive reward once")
     story.chassis.request_exit()
@@ -104,6 +134,7 @@ func run_loop() -> bool:
     var condition: int = engine.condition
     engine.condition = 0
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
+    check(is_equal_approx(town._distance,zoomed),"Restore zoom on re-entry")
     check(story.is_driving() and "сломан" in story.chassis.status_text,"Board a parked car with a failed engine")
     story.chassis.set_hold("car_gas",true)
     for tick in 6:await physics_frame
@@ -132,12 +163,6 @@ func run_loop() -> bool:
     ok_button.pressed.emit()
     check(ui.result.is_empty(),"Dismiss the town message")
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
-    var distance: float = town._distance
-    var scroll := InputEventMouseButton.new()
-    scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
-    scroll.pressed = true
-    town._unhandled_input(scroll)
-    check(town._distance>distance,"Zoom out while driving")
     story.chassis.request_exit()
     for tick in 5:await physics_frame
     check(ui.page=="town" and parked.distance_to(story.chassis.global_position)<.1,"Leave car at the parked location")
@@ -156,12 +181,14 @@ func run_loop() -> bool:
     stale[stale.keys()[0]]+=1
     var old_money: int = player.rubles
     check(not story.sell_selection(stale) and story.items.size()==stock_before and old_money==player.rubles,"Reject the whole stale quote")
+    check(cues.count("sell")==2,"Only successful sales make a sound")
     ui._sell_stock()
     check(story.items.size()==stock_before-2,"Sell two selected items in one transaction")
     ui.go("business")
     ui._work("upgrade")
     ui._work("delivery")
     ui._work("hire")
+    check("buy" in cues,"Purchased upgrades make a sound")
     var balance: int = player.rubles
     ui._market()
     story._process(121.0)

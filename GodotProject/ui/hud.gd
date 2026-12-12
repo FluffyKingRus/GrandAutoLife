@@ -10,6 +10,7 @@ const LIGHT=Color("#f3f0e7")
 const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
+ "horn":"<path d='M3 9h4l9-5v16l-9-5H3zM7 9v6M19 9q3 3 0 6M21 6q5 6 0 12'/>",
  "search":"<circle cx='10' cy='10' r='7'/><path d='M15 15l6 6'/>",
  "map":"<path d='M4 5l5-2 6 3 5-2v15l-5 2-6-3-5 2zM9 3v15M15 6v15'/>",
  "bag":"<rect x='5' y='7' width='14' height='14' rx='2'/><path d='M9 7V5a3 3 0 016 0v2M5 12h14M10 15h4'/>",
@@ -398,6 +399,17 @@ func _make_drive() -> void:
         var container: BoxContainer=spec[2]
         container.add_child(b)
         drive_buttons[spec[0]]=b
+    var horn := Button.new()
+    horn.name = "car_horn"
+    horn.icon = _icon("horn",GOLD)
+    horn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    horn.focus_mode = Control.FOCUS_NONE
+    horn.tooltip_text = "Клаксон · H"
+    horn.accessibility_name = "Клаксон"
+    horn.size = Vector2(94,90)
+    horn.add_theme_stylebox_override("normal",_box(Color("#233847"),GOLD,2,28))
+    drive_group.add_child(horn)
+    drive_buttons.car_horn = horn
     drive_group.hide()
 func set_driving(value: bool) -> void:
     drive_fingers.clear()
@@ -715,6 +727,7 @@ func _open(page: String) -> void:
                 var b:=_button("×"+str(speed),_time_speed.bind(speed),"",int(econ.get("speed"))==speed)
                 b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
                 speeds.add_child(b)
+            overlay_body.add_child(_button("Звук включён" if story.sound_enabled else "Звук выключен",_toggle_sound))
             if get_parent().has_node("Locations"):
                 lines=["Касание — открыть участок. Два пальца — поворот и зум карты."]
             else:
@@ -847,6 +860,12 @@ func _assembly_form() -> void:
     else:
         _action("Сесть за руль",_enter_car)
         _copy(summary,"Без радиатора мотор перегревается. Без дверей скорость ограничена.",19,MUTED)
+func _toggle_sound() -> void:
+    story.sound_enabled = not story.sound_enabled
+    if not story.sound_enabled:world.get_node("GameAudio").silence()
+    story._save()
+    _open("Настройки")
+
 func _time_speed(value: int) -> void:
     story.call("set_time_speed",value)
     _open("Настройки")
@@ -1047,6 +1066,8 @@ func _layout() -> void:
         drive_right.size=drive_right.get_combined_minimum_size()
         drive_left.position=Vector2(margin,h-margin-drive_left.size.y)
         drive_right.position=Vector2(w-margin-drive_right.size.x,h-margin-drive_right.size.y)
+        var horn: Button = drive_buttons.car_horn
+        horn.position = drive_right.position + Vector2((drive_right.size.x-horn.size.x)*.5,-horn.size.y-74)
     var top_width:=w-2*margin
     top.size=Vector2(top_width,0)
     top.position=Vector2(margin,margin)
