@@ -1,6 +1,6 @@
 {
-  "build": "026",
+  "build": "027",
   "map": "portrait-scrapyard",
-  "reason": "Chase camera with delayed recentering and brake-to-reverse",
-  "source_commit": "dd535aac888cbf9a04e9b40beb8c11d5cb8755dc"
+  "reason": "Board parked project cars and scroll long messages on touchscreens",
+  "source_commit": "5c53dd379a8d3f9a2c9f2f71c8896a0dd5ee0fec"
 }
