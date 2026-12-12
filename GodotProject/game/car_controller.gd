@@ -212,7 +212,10 @@ func _physics_process(delta: float) -> void:
         for corner in [Vector3(-.72,0,-1.55),Vector3(.72,0,-1.55),Vector3(-.72,0,1.55),Vector3(.72,0,1.55)]:
             if not _ground_ok(next_pos+global_basis*corner):supported=false
         if supported:
+            var prior := global_position
             var hit := move_and_collide(motion)
+            if assembly_ready and engine_quality>0.0:
+                story.record_trip(minf(prior.distance_to(global_position),absf(speed)*delta))
             if hit:
                 var normal := hit.get_normal()
                 var obstacle := hit.get_collider()

@@ -10,6 +10,7 @@ const LIGHT=Color("#f3f0e7")
 const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
+ "search":"<circle cx='10' cy='10' r='7'/><path d='M15 15l6 6'/>",
  "map":"<path d='M4 5l5-2 6 3 5-2v15l-5 2-6-3-5 2zM9 3v15M15 6v15'/>",
  "bag":"<rect x='5' y='7' width='14' height='14' rx='2'/><path d='M9 7V5a3 3 0 016 0v2M5 12h14M10 15h4'/>",
  "car":"<path d='M4 12l2-6h12l2 6v7H4zM4 13h16M7 16h2M15 16h2M5 19v2M19 19v2'/>",
@@ -422,6 +423,8 @@ func _process(delta: float) -> void:
     drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
     drive_notice.text=str(car.get("status_text"))
+    if story.location=="drive" and car.assembly_ready and not story.claimed.has("trial"):
+        drive_notice.text += "\nОбкатка · %d / 50 м" % story.trial_meters
 func _drive_press(id: int, action: String) -> void:
     drive_fingers[id]=action
     story.get("chassis").call("set_hold",action,true)

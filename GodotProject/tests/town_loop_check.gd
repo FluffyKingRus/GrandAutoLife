@@ -53,11 +53,11 @@ func run_loop() -> bool:
     for line in story.DIALOGUE.size():ui._advance_dialog()
     check(ui.page == "yard" and story.stage==1,"Mentor opens yard")
     var size_before: int = story.items.size()
+    check(not story.claim_quest("trial") and not story.claim_quest("deal"),"No early rewards")
+    ui._search(0)
     ui._search(0)
     await create_timer(0.5).timeout
-    check(ui.page == "find" and story.items.size() == size_before,"Preview does not consume stock")
-    ui._take()
-    ui._take()
+    check(ui.page=="yard" and not ui.busy,"Search stays in the yard")
     check(story.items.size()==size_before+1,"Collect exactly once")
     check(story.remaining.size()==6,"Six interactive piles")
     var partial: Dictionary = story.capture()
@@ -78,6 +78,11 @@ func run_loop() -> bool:
     story._restore_loot(old_stock)
     check(story.remaining.Pile1.is_empty() and story.remaining.Pile2==["wheel"] and story.remaining.Pile6.size()==4,"Upgrade legacy yard without resetting finds")
     ui.go("garage")
+    var available_engines: Array = story.items.filter(func(part):return part.id=="engine")
+    check(available_engines.size()==2,"Daily shuffle preserves engine supply")
+    var engine_id: String = available_engines.back().uid
+    ui._fit("engine",0,engine_id)
+    check(story.installed[story._installed_index("engine",0)].uid==engine_id,"Fit chosen engine by UID")
     for part in story.assembly_slots():
         if part.actionable:ui._fit(part.id,part.slot)
     check(story.can_roll() and story.count_installed("wheel")==4,"Four independent wheels")
@@ -91,6 +96,8 @@ func run_loop() -> bool:
     var parked: Vector3 = story.chassis.global_position
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
     check(ui.page=="drive" and story.is_driving(),"Board parked assembled sedan from the map")
+    story.record_trip(51)
+    check(story.claim_quest("trial") and not story.claim_quest("trial"),"Claim test drive reward once")
     story.chassis.request_exit()
     for tick in 5:await physics_frame
     var engine: Dictionary = story.installed[story._installed_index("engine",0)]
@@ -140,6 +147,18 @@ func run_loop() -> bool:
     ui._sell(true)
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")
+    ui.go("tasks")
+    check(story.claim_quest("deal") and not story.claim_quest("deal"),"Claim sale reward once")
+    ui.go("storage")
+    var stock_before: int = story.items.size()
+    for part in story.items.slice(0,2):ui._toggle_part(part.uid,story.market_sale_price(part))
+    var stale: Dictionary = ui.selected_items.duplicate()
+    stale[stale.keys()[0]]+=1
+    var old_money: int = player.rubles
+    check(not story.sell_selection(stale) and story.items.size()==stock_before and old_money==player.rubles,"Reject the whole stale quote")
+    ui._sell_stock()
+    check(story.items.size()==stock_before-2,"Sell two selected items in one transaction")
+    ui.go("business")
     ui._work("upgrade")
     ui._work("delivery")
     ui._work("hire")
@@ -157,6 +176,7 @@ func run_loop() -> bool:
     check(Store.write(path,story.capture())==OK,"Persist yard")
     var restored := Store.read(path)
     check(restored.business.first_sale and restored.business.crew and int(restored.business.level)==1,"Reload owned yard")
+    check(restored.claimed.size()==2 and restored.trial_meters==50,"Save both quest rewards")
     var legacy := restored.duplicate(true)
     legacy.erase("business")
     legacy.version = 4

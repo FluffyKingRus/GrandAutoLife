@@ -2,6 +2,7 @@ extends Control
 ## Artwork and hit targets share a 640 × 960 canvas and scale together.
 const ART := "res://locations/scrapyard/art/"
 const TEXTURES := {
+    "heaps":preload(ART+"heaps.webp"),
     "yard":preload(ART+"yard.webp"), "owner":preload(ART+"owner.webp"),
     "sedan":preload(ART+"sedan_full.webp"), "seat_installed":preload(ART+"seat_installed.webp"), "wheel":preload(ART+"wheel.webp"),
     "bench":preload(ART+"bench.webp"), "canopy":preload(ART+"canopy.webp"),
@@ -13,10 +14,22 @@ const TEXTURES := {
     "radiator":preload(ART+"radiator.webp"),
     "forklift":preload(ART+"forklift.webp")}
 const PILES := [
-    Rect2(18,192,209,102), Rect2(18,300,209,117), Rect2(18,432,209,112),
-    Rect2(405,208,218,87), Rect2(405,300,218,117), Rect2(405,432,218,112)]
+    Rect2(6,197,225,129), Rect2(6,334,225,129), Rect2(6,471,225,129),
+    Rect2(409,197,225,129), Rect2(409,334,225,129), Rect2(409,471,225,129)]
 const SEDAN_SHADER := preload("res://locations/scrapyard/sedan.gdshader")
-const NAMES := ["Шины", "Кузова", "Агрегаты", "Выхлоп", "Коробки", "Электрика"]
+static func heap(parent: Control, index: int, remaining: int, capacity: int) -> TextureRect:
+    var rect: Rect2 = PILES[index]
+    var heap_sprite := sprite(parent,"heaps",rect)
+    var tile := AtlasTexture.new()
+    tile.atlas = TEXTURES.heaps
+    var top: int = [110,78,50][index/2]
+    tile.region = Rect2((index%2)*512,(index/2)*512+top,512,358)
+    tile.filter_clip = true
+    heap_sprite.texture = tile
+    heap_sprite.pivot_offset = Vector2(rect.size.x*.5,rect.size.y)
+    heap_sprite.scale = Vector2.ONE * lerpf(.58,1.0,clampf(float(remaining)/capacity,0,1))
+    if remaining==0:heap_sprite.modulate = Color(.7,.67,.62,.7)
+    return heap_sprite
 
 static func sprite(parent: Control, id: String, rect: Rect2) -> TextureRect:
     var node := TextureRect.new()
@@ -29,8 +42,7 @@ static func sprite(parent: Control, id: String, rect: Rect2) -> TextureRect:
     node.size = rect.size
     return node
 
-# Preserve the silhouettes of all six piles. Extra portrait height is allocated to
-# the unoccupied foreground, where the assembled car is composited separately.
+# Only stretch the ground below the hangar on tall displays.
 static func backdrop(parent: Control) -> void:
     for band in [Rect2(0,0,640,568),Rect2(0,568,640,392)]:
         var patch := sprite(parent,"yard",band)

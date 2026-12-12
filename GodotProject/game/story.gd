@@ -28,6 +28,10 @@ const YARD_LOOT = [
     ["engine","wheel","metal"], ["metal","suspension","metal"],
     ["engine","suspension","metal"], ["starter","battery","battery","metal"]]
 var pile_day := 1
+const TRIAL_METERS := 50.0
+const QUEST_REWARDS := {"trial":150, "deal":250}
+var trial_meters := 0.0
+var claimed: Dictionary = {}
 const REQUIRED={"engine":1,"suspension":1,"wheel":4,"seat":1}
 const COMPLETE={"engine":1,"suspension":1,"wheel":4,"seat":1,"battery":1,"starter":1,"radiator":1,"doors":1}
 const PILES=[Vector3(3,0,-8),Vector3(8,0,-13),Vector3(8,0,-18)]
@@ -388,10 +392,65 @@ func _init_loot() -> void:
     var loot: Array = YARD_LOOT if world.has_node("GameUI/Locations") else LOOT
     pile_day = economy.day()
     remaining = {}
+    var pool: Array = []
+    if world.has_node("GameUI/Locations"):
+        for batch in loot:pool.append_array(batch)
+        pool.shuffle()
     for i in loot.size():
-        var stock: Array = loot[i].duplicate()
-        stock.shuffle()
+        var stock: Array = []
+        if pool.is_empty():
+            stock = loot[i].duplicate()
+            stock.shuffle()
+        else:
+            for n in loot[i].size():stock.append(pool.pop_back())
         remaining["Pile%d" % (i+1)] = stock
+
+func record_trip(distance: float) -> void:
+    if trial_meters >= TRIAL_METERS or not is_driving() or not can_roll():return
+    trial_meters = clampf(trial_meters + distance,0,TRIAL_METERS)
+    if trial_meters >= TRIAL_METERS:_save()
+
+func quest_done(id: String) -> bool:
+    if id=="trial":return trial_meters >= TRIAL_METERS
+    return id=="deal" and business.first_sale
+
+func claim_quest(id: String) -> bool:
+    if save_blocked or claimed.has(id) or not quest_done(id):return false
+    var old_economy := economy.snapshot()
+    var balance := int(player.rubles)
+    var reward: int = QUEST_REWARDS[id]
+    claimed[id] = true
+    player.rubles += reward
+    economy.record("reward",{"name":"Обкатка" if id=="trial" else "Первая сделка"},reward)
+    if _save():return true
+    player.rubles = balance
+    claimed.erase(id)
+    economy.restore(old_economy)
+    return false
+
+func sell_selection(quotes: Dictionary) -> bool:
+    if save_blocked or location!="storage" or stage==0 or quotes.is_empty():return false
+    var batch: Array = []
+    var total := 0
+    for part in items:
+        if not quotes.has(part.uid):continue
+        var price := market_sale_price(part)
+        if price <= 0 or price != quotes[part.uid]:return false
+        total += price
+        batch.append(part)
+    if batch.size()!=quotes.size():return false
+    var original := items.duplicate()
+    var old_economy := economy.snapshot()
+    var balance := int(player.rubles)
+    for part in batch:
+        items.erase(part)
+        economy.record("sell",part,quotes[part.uid])
+    player.rubles += total
+    if _save():return true
+    items = original
+    economy.restore(old_economy)
+    player.rubles = balance
+    return false
 
 func _restore_loot(data: Dictionary) -> void:
     _init_loot()
@@ -522,11 +581,17 @@ func assembly_slots() -> Array:
             if id=="wheel":name_value+=" "+str(slot+1)
             slots.append({"id":id,"slot":slot,"name":name_value,"current":current,"candidate":best if available else {},"actionable":available and at_chassis()})
     return slots
-func fit_from_inventory(id: String,slot: int) -> bool:
+func fit_from_inventory(id: String,slot: int,chosen_uid := "") -> bool:
     if save_blocked or not at_chassis() or not COMPLETE.has(id) or slot<0 or slot>=int(COMPLETE[id]):return false
     var index:=_installed_index(id,slot)
     # Each wheel retains its exact physical slot, even if fitted out of order.
     var candidate:=_best_candidate(id)
+    if chosen_uid != "":
+        candidate = {}
+        for part in items + [carried]:
+            if part.get("id","")==id and str(part.get("uid",""))==chosen_uid:
+                candidate = part
+                break
     if candidate.is_empty():return false
     if index>=0 and int(candidate["condition"])<=int(installed[index]["condition"]):return false
     var old_items:=items.duplicate(true)
@@ -718,6 +783,8 @@ func reset_progress() -> bool:
     stage=0
     dialogue_index=-1
     next_item_id=1
+    trial_meters = 0.0
+    claimed.clear()
     business=Business.new()
     economy=Economy.new()
     calendar_changed.emit()
@@ -742,7 +809,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -758,6 +825,8 @@ func _restore() -> void:
         save_status="Сохранение из более новой версии."
         return
     if data.is_empty():return
+    trial_meters = clampf(float(data.get("trial_meters",0)),0,TRIAL_METERS)
+    claimed = data.get("claimed",{}) if data.get("claimed") is Dictionary else {}
     business.restore(data.get("business", {}))
     profile=data["profile"]
     economy.restore(data.get("economy",{}))

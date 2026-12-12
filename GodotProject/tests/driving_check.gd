@@ -65,6 +65,7 @@ func _initialize() -> void:
     car.set_hold("car_brake",true)
     for tick in 25:await physics_frame
     check(car.speed<-.6 and (car.global_position-parked).dot(car.global_basis.z)>.1,"Held brake reverses from rest")
+    check(story.trial_meters>0.1 and story.trial_meters<1.0,"Quest counts actual travel, excluding teleports")
     car.set_hold("car_brake",false)
     car.speed = 2.0
     car.set_hold("car_brake",true)
