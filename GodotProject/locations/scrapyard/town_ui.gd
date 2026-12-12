@@ -1,4 +1,5 @@
 extends Control
+const TouchScroll = preload("res://ui/touch_scroll.gd")
 const Yard = preload("res://locations/scrapyard/yard_view.gd")
 const Business = preload("res://locations/scrapyard/business.gd")
 const FRAME := Vector2(640,960)
@@ -183,7 +184,7 @@ func _panel(rect: Rect2) -> PanelContainer:
 
 func _card(rect: Rect2, title: String) -> void:
     var panel := _panel(rect)
-    sheet = ScrollContainer.new()
+    sheet = TouchScroll.new()
     panel.add_child(sheet)
     sheet.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     list = VBoxContainer.new()
@@ -220,8 +221,16 @@ func _town() -> void:
     _at("Гараж",Rect2(220,885,193,62),_open_garage)
     _at("Дела",Rect2(423,885,200,62),go.bind("tasks"))
     if not result.is_empty():
-        _card(Rect2(20,88,600,165),result)
-        _button(list,"Понятно",func():result="";go("town"))
+        var panel := _panel(Rect2(20,88,600,252))
+        var stack := VBoxContainer.new()
+        panel.add_child(stack)
+        sheet = TouchScroll.new()
+        sheet.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        sheet.size_flags_vertical = SIZE_EXPAND_FILL
+        stack.add_child(sheet)
+        var message := _text(sheet,result,27)
+        message.size_flags_horizontal = SIZE_EXPAND_FILL
+        _button(stack,"Понятно",func():result="";go("town"))
 
 func _process(_delta: float) -> void:
     if page == "town" and visible:
@@ -304,11 +313,8 @@ func pick_place(point: Vector2) -> void:
     if hit.is_empty():return
     var collider := hit.collider as Node
     if collider == story.chassis:
-        if story.can_roll() and story.component_condition("engine") > 0:
-            _drive()
-        else:
-            result = "Для поездки нужны четыре колеса, подвеска, сиденье и рабочий двигатель."
-            go("town")
+        if story.stage == 0:enter_yard()
+        else:_drive()
     elif yard_site.is_ancestor_of(collider):enter_yard()
     elif market_site.is_ancestor_of(collider):_market()
 
@@ -436,9 +442,8 @@ func _garage() -> void:
         if slot.actionable:
             _button(list,"Установить: %s · %d%%" % [slot.name,slot.candidate.condition],_fit.bind(slot.id,slot.slot),true)
     if not story.carried.is_empty():_button(list,"Убрать деталь в рюкзак",func():story.put_away();_render())
-    if story.can_roll():
-        _button(list,"За руль",_drive)
-        if not story.business.first_sale:_button(list,"Встретить покупательницу",go.bind("sale"))
+    _button(list,"За руль",_drive)
+    if story.can_roll() and not story.business.first_sale:_button(list,"Встретить покупательницу",go.bind("sale"))
     _button(list,"Рынок запчастей",_market)
     _button(list,"Инвентарь",_open_external.bind("Инвентарь","inventory","garage"))
     _button(list,"Вернуться во двор",go.bind("yard"))
@@ -539,6 +544,7 @@ func _overlay_changed() -> void:
 
 func _drive() -> void:
     if not story.enter_car():return
+    result = ""
     overview_distance = world._distance
     overview_yaw = world._yaw
     world._yaw = story.chassis.global_rotation.y

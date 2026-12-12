@@ -452,13 +452,24 @@ func can_roll() -> bool:
     for id in REQUIRED:
         if count_installed(id)<int(REQUIRED[id]):return false
     return true
+func drive_issue() -> String:
+    var missing: PackedStringArray = []
+    for id in REQUIRED:
+        var count := count_installed(id)
+        if count < int(REQUIRED[id]):
+            missing.append("колёса (%d/4)" % count if id == "wheel" else str(PARTS[id]).to_lower())
+    var issues: PackedStringArray = []
+    if not missing.is_empty():issues.append("Не установлено: " + ", ".join(missing) + ".")
+    if count_installed("engine") > 0 and component_condition("engine") <= 0:issues.append("Двигатель сломан.")
+    return " ".join(issues)
 func car_condition() -> int:
     if installed.is_empty():return 0
     var sum:=0
     for part: Dictionary in installed:sum+=int(part["condition"])
     return roundi(float(sum)/installed.size())
 func assembly_text() -> String:
-    return ("Минимальная сборка готова" if can_roll() else "На ходу пока не будет")+" · "+str(installed_total())+"/"+str(total_slots())+"\nСостояние установленных деталей: "+str(car_condition())+"%"
+    var issue := drive_issue()
+    return ("Можно ехать" if issue.is_empty() else issue)+" · "+str(installed_total())+"/"+str(total_slots())+"\nСостояние установленных деталей: "+str(car_condition())+"%"
 func can_install(id: String) -> bool:
     return COMPLETE.has(id) and count_installed(id)<int(COMPLETE[id])
 func at_chassis() -> bool:

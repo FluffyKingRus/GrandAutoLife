@@ -830,10 +830,9 @@ func _assembly_form() -> void:
             if not near:tag="В рюкзаке "+str(candidate["condition"])+"%"
         _grid_cell(grid,str(slot["name"]),_part_icon(str(slot["id"])),detail,tag,tint,_fit_slot.bind(str(slot["id"]),int(slot["slot"])),enabled)
     if not near:_action("Подойти к автомобилю",_go_to_chassis)
-    elif bool(story.call("can_roll")) and int(story.call("component_condition","engine"))>0:
+    else:
         _action("Сесть за руль",_enter_car)
         _copy(summary,"Без радиатора мотор перегревается. Без дверей скорость ограничена.",19,MUTED)
-    else:_action("Продолжить игру",_close,false)
 func _time_speed(value: int) -> void:
     story.call("set_time_speed",value)
     _open("Настройки")

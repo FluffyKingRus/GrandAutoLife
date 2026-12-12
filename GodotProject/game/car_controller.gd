@@ -15,6 +15,7 @@ var impact_timer:=0.0
 var wheel_angle:=0.0
 var touch: Dictionary={}
 var exit_requested:=false
+var assembly_ready := false
 var status_text:="Готов к поездке"
 var initial_transform:=Transform3D.IDENTITY
 var original_layer:=2
@@ -38,13 +39,15 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
                 InputMap.action_add_event(id,event)
 func enter() -> bool:
     var map_entry: bool = story.get("location") == "town" and visible and int(story.get("stage")) > 0
-    if driving or not (map_entry or bool(story.call("at_chassis"))) or not bool(story.call("can_roll")):return false
-    if int(story.call("component_condition","engine"))<=0:return false
+    if driving or not (map_entry or bool(story.call("at_chassis"))):return false
+    assembly_ready = bool(story.call("can_roll"))
     driving=true
     speed=0.0
     touch.clear()
     exit_requested=false
     status_text="Обзор — свайп · масштаб — двумя пальцами"
+    var issue: String = story.call("drive_issue")
+    if not issue.is_empty():status_text = issue + " Открой гараж для замены или установки."
     driver.call("cancel_destination")
     driver.set("in_car",true)
     driver.collision_layer=0
@@ -90,6 +93,9 @@ func _exit_point() -> Dictionary:
     return {}
 func _leave() -> void:
     var result:=_exit_point()
+    if result.is_empty() and story.get("location") == "drive":
+        # The town returns to the map without placing a walking avatar.
+        result = {"point":global_position}
     if result.is_empty():
         exit_requested=false
         status_text="Нет места для выхода. Переставь машину."
@@ -120,7 +126,7 @@ func _physics_process(delta: float) -> void:
         return
     if Input.is_action_just_pressed("car_exit"):request_exit()
     var brake := _held("car_brake")
-    var powered := not exit_requested and not overheated and int(story.call("component_condition","engine")) > 0
+    var powered := assembly_ready and not exit_requested and not overheated and int(story.call("component_condition","engine")) > 0
     var gas := _held("car_gas") and powered and not brake
     var direction:=float(_held("car_left"))-float(_held("car_right"))
     steering=move_toward(steering,direction,delta*4.0)
@@ -193,7 +199,7 @@ func _physics_process(delta: float) -> void:
             wear_timer=0.0
             story.call("damage_engine",1)
     else:wear_timer=0.0
-    if engine_quality<=0.0:status_text="Двигатель сломан. Нужна замена."
+    if assembly_ready and engine_quality<=0.0:status_text="Двигатель сломан. Замени его в гараже."
     driver.global_position=global_position
     if exit_requested and absf(speed)<.15:_leave()
 func snapshot() -> Dictionary:

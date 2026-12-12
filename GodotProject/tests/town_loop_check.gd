@@ -91,6 +91,40 @@ func run_loop() -> bool:
     var parked: Vector3 = story.chassis.global_position
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
     check(ui.page=="drive" and story.is_driving(),"Board parked assembled sedan from the map")
+    story.chassis.request_exit()
+    for tick in 5:await physics_frame
+    var engine: Dictionary = story.installed[story._installed_index("engine",0)]
+    var condition: int = engine.condition
+    engine.condition = 0
+    ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
+    check(story.is_driving() and "сломан" in story.chassis.status_text,"Board a parked car with a failed engine")
+    story.chassis.set_hold("car_gas",true)
+    for tick in 6:await physics_frame
+    check(is_zero_approx(story.chassis.speed),"Failed motor stays stopped")
+    story.chassis.request_exit()
+    for tick in 5:await physics_frame
+    engine.condition = condition
+    ui.result = "Длинное сообщение для проверки прокрутки. ".repeat(35)
+    ui.go("town")
+    for tick in 4:await process_frame
+    var sheet: ScrollContainer = ui.sheet
+    var ok_button: Button = sheet.get_parent().get_child(1)
+    var fixed_pos := ok_button.global_position
+    var touch := InputEventScreenTouch.new()
+    touch.position = sheet.get_global_rect().get_center()
+    touch.pressed = true
+    root.push_input(touch,true)
+    var swipe := InputEventScreenDrag.new()
+    swipe.position = touch.position - Vector2(0,40)
+    swipe.relative = swipe.position-touch.position
+    root.push_input(swipe,true)
+    touch.position = swipe.position
+    touch.pressed = false
+    root.push_input(touch,true)
+    check(sheet.scroll_vertical > 0 and ok_button.global_position==fixed_pos,"Swipe scrolls the town message with its action pinned")
+    ok_button.pressed.emit()
+    check(ui.result.is_empty(),"Dismiss the town message")
+    ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
     var distance: float = town._distance
     var scroll := InputEventMouseButton.new()
     scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN

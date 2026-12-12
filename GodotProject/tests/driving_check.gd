@@ -14,7 +14,19 @@ func _initialize() -> void:
     var car:=story.get("chassis") as CharacterBody3D
     story.set("stage",1)
     hero.global_position=story.call("target_position","BareChassis")
-    check(not bool(story.call("enter_car")),"Incomplete car blocked")
+    check(bool(story.call("enter_car")),"Board an unfinished owned car")
+    check("колёса (0/4)" in car.status_text,"HUD identifies missing parts")
+    var start := car.global_position
+    car.set_hold("car_gas",true)
+    for tick in 8:await physics_frame
+    car.set_hold("car_gas",false)
+    car.set_hold("car_brake",true)
+    for tick in 8:await physics_frame
+    check(car.global_position.is_equal_approx(start) and is_zero_approx(car.speed),"Unfinished car stays parked in either gear")
+    car.request_exit()
+    await physics_frame
+    await physics_frame
+    hero.global_position=story.call("target_position","BareChassis")
     for id in ["engine","suspension","seat","wheel","wheel","wheel","wheel"]:
         var items: Array=story.get("items")
         items.append({"id":id,"uid":"test"+str(items.size())+"_"+str(story.call("installed_total")),"name":id,"condition":80})
