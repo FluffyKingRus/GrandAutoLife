@@ -109,5 +109,35 @@ func _initialize() -> void:
     for i in range(cars.size()):
         var car: Node3D = cars[i]
         check(car.position.distance_to(initial[i])>1.0,"Car did not move")
+    # Exercise free-lane recovery separately from the traffic queue at the western crossing.
+    var free_lane := -1
+    for i in cars.size():
+        var vehicle = cars[i]
+        if not vehicle.visible or vehicle.velocity.length()<4.0:continue
+        var clear := true
+        for neighbor in cars:
+            if neighbor!=vehicle and neighbor.visible and neighbor.position.distance_to(vehicle.position)<16.0:clear=false
+        if clear:
+            free_lane=i
+            break
+    check(free_lane>=0,"Moving vehicle with room to rejoin")
+    if free_lane<0:
+        quit(1)
+        return
+    await physics_frame
+    var struck = cars[free_lane]
+    var initial_route_point: Vector3 = struck.position
+    struck.receive_impulse(struck.global_basis.x*struck.mass_kg*3.0)
+    var max_offset := 0.0
+    var recovery_step := 0.0
+    traffic.set_physics_process(true)
+    for tick in 150:
+        var last: Vector3 = struck.position
+        await physics_frame
+        var state: Dictionary = traffic.states[free_lane]
+        var lane: Vector3 = state.journey.curve.sample_baked(state.progress)
+        max_offset = maxf(max_offset,lane.distance_to(struck.position))
+        recovery_step = maxf(recovery_step,last.distance_to(struck.position))
+    check(not struck.recovering and struck.position.distance_to(initial_route_point)>2.0,"Struck car rejoins moving traffic")
     print("TRAFFIC_CHECK ",failures," failures; samples=",samples," misses=",misses," min_gap=",min_gap," max_step=",max_step," local=",local)
     quit(1 if failures else 0)

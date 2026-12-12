@@ -39,6 +39,28 @@ func _initialize() -> void:
     var yard:=world.get_node("GarageBlockout") as Node3D
     car.global_position=yard.to_global(Vector3(-5,.08,-6))
     car.global_rotation.y=yard.global_rotation.y
+    await process_frame
+    var pedals: Dictionary = hud.drive_buttons
+    check(pedals.car_gas.get_global_rect().end.y <= pedals.car_brake.get_global_rect().position.y,"Gas above brake")
+    # Integrate one steering step on a clear patch. In a gripping turn the rear axle rolls along its tangent.
+    var basis_before := car.global_basis
+    car.steering = .8
+    car.speed = 6.5
+    var center_step: Vector3 = car._steering_motion(1.0/60,false,true)
+    var rear_step := center_step + (car.global_basis.z-basis_before.z)*1.25
+    check(absf(rear_step.dot((basis_before.x+car.global_basis.x).normalized()))<.0001,"Rear wheels track without lateral slip")
+    check(is_zero_approx(car.lateral_speed),"Steady throttle keeps grip")
+    car._steering_motion(1.0/60,true,false)
+    for tick in 15:car._steering_motion(1.0/60,false,true)
+    check(car.drift_left>0.0 and car.lateral_speed>1.0,"Brake then throttle in a turn releases rear grip")
+    car.steering = 0.0
+    for tick in 90:car._steering_motion(1.0/60,false,true)
+    check(is_zero_approx(car.lateral_speed) and is_zero_approx(car.drift_left),"Grip returns after countersteering or straightening")
+    car._steering_motion(1.0/60,true,false)
+    car._steering_motion(1.0/60,false,true)
+    check(is_zero_approx(car.drift_left),"Braking on a straight does not initiate drift")
+    car.global_basis=basis_before
+    car.speed=0.0
     var parked := car.global_position
     car.set_hold("car_brake",true)
     for tick in 25:await physics_frame
@@ -64,16 +86,33 @@ func _initialize() -> void:
     var other = traffic.cars[0]
     other.global_transform = car.global_transform
     other.global_position -= car.global_basis.z * 5.0
-    other.constant_linear_velocity = Vector3.ZERO
+    other.velocity = Vector3.ZERO
+    var traffic_start: Vector3 = other.global_position
     var before: int = story.car_condition()
     car.speed = 7.0
     for tick in 35:await physics_frame
     check(story.car_condition()<before,"Impact damages fitted parts")
-    check(car.global_position.distance_to(other.global_position)>3.6,"Traffic body stops the sedan")
+    check((other.global_position-traffic_start).dot(-car.global_basis.z)>.15,"Slower vehicle is pushed forward")
+    check(car.global_position.distance_to(other.global_position)>3.6,"Cars separate after impact")
     var damaged: int = story.car_condition()
     for tick in 20:await physics_frame
     check(story.car_condition()==damaged,"Resting contact does not repeatedly damage the sedan")
 
+    # Reverse the roles: a faster NPC coasts into the back of the stationary player.
+    car.set_hold("car_gas",false)
+    car.global_position=yard.to_global(Vector3(-5,.08,-6))
+    car.global_rotation.y=yard.global_rotation.y
+    car.speed=0.0
+    car.lateral_speed=0.0
+    other.global_transform=car.global_transform
+    other.global_position+=car.global_basis.z*4.8
+    other.velocity=-car.global_basis.z*7.0
+    other.coast_left=.8
+    var stopped_position := car.global_position
+    for tick in 30:await physics_frame
+    check((stopped_position-car.global_position).dot(car.global_basis.z)>.1,"A faster NPC pushes the slower player")
+    damaged=story.car_condition()
+    car.set_hold("car_gas",true)
     var wash = world.get_node("Districts/car_wash_lv5")
     var middle: Vector3 = wash.find_child("WashBay2",true,false).global_position
     var across: Vector3 = (wash.find_child("WashBay3",true,false).global_position-middle).normalized()

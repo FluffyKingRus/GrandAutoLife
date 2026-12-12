@@ -2,6 +2,14 @@ extends CharacterBody3D
 ## Arcade controller, fixed-step simulation. Car local forward is -Z.
 const MAX_FORWARD:=13.0
 const MAX_REVERSE:=4.0
+const WHEELBASE := 2.5
+const MASS_KG := 1150.0
+const TrafficCar := preload("res://world/traffic/traffic_car.gd")
+var lateral_speed := 0.0
+var drift_left := 0.0
+var brake_window := 0.0
+var brake_was_down := false
+var wheel_steer := 0.0
 var story: Node
 var driver: CharacterBody3D
 var world: Node3D
@@ -40,6 +48,11 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
 func enter() -> bool:
     var map_entry: bool = story.get("location") == "town" and visible and int(story.get("stage")) > 0
     if driving or not (map_entry or bool(story.call("at_chassis"))):return false
+    lateral_speed = 0.0
+    drift_left = 0.0
+    brake_window = 0.0
+    brake_was_down = false
+    wheel_steer = 0.0
     assembly_ready = bool(story.call("can_roll"))
     driving=true
     speed=0.0
@@ -117,6 +130,52 @@ func _leave() -> void:
     if router:router.get("cells").clear()
     story.call("hud").call("set_driving",false)
     story.call("_save")
+func road_velocity() -> Vector3:
+    return -global_basis.z * speed + global_basis.x * lateral_speed
+
+func resolve_vehicle_hit(other: PhysicsBody3D, normal: Vector3, incoming: Vector3) -> void:
+    normal.y = 0
+    normal = normal.normalized()
+    var relative: Vector3 = incoming - other.road_velocity()
+    var closing := -relative.dot(normal)
+    if closing <= 0:return
+    var impulse := TrafficCar.contact_impulse(relative,normal,MASS_KG,other.mass_kg)
+    var outgoing := incoming + impulse/MASS_KG
+    speed = outgoing.dot(-global_basis.z)
+    lateral_speed = outgoing.dot(global_basis.x)
+    other.receive_impulse(-impulse)
+    _impact_wear(closing)
+
+func _impact_wear(closing: float) -> void:
+    if closing <= 2.0 or impact_timer > 0:return
+    story.call("damage_car",maxi(1,roundi(closing*.55)))
+    story.call("_save")
+    impact_timer = .75
+    status_text = "Удар — состояние деталей ухудшилось"
+
+func _steering_motion(delta: float, brake: bool, gas: bool) -> Vector3:
+    brake_window = maxf(0.0,brake_window-delta)
+    if brake and not brake_was_down and speed >= 4.5 and absf(steering) > .25:
+        brake_window = .7
+    brake_was_down = brake
+    if gas and brake_window > 0 and speed > 2.8 and absf(steering) > .2:
+        drift_left = .85
+        brake_window = 0.0
+    drift_left = maxf(0.0,drift_left-delta)
+    var sliding := drift_left > 0 and speed > 2.0 and not exit_requested
+    var slip_target := speed * steering * .42 if sliding else 0.0
+    lateral_speed = move_toward(lateral_speed,slip_target,delta*(10.0 if sliding else 7.5))
+    # Bicycle model: advance the rear axle, then place the body half a wheelbase ahead.
+    wheel_steer = steering * lerpf(.53,.27,clampf(absf(speed)/MAX_FORWARD,0,1))
+    var old_forward := -global_basis.z
+    var turn := speed / WHEELBASE * tan(wheel_steer) * delta
+    var old_yaw := rotation.y
+    rotation.y += turn * (1.38 if sliding else 1.0)
+    if test_move(global_transform,Vector3.ZERO):rotation.y = old_yaw
+    var forward := -global_basis.z
+    var rear_step := (old_forward+forward)*(.5*speed*delta)
+    return rear_step + (forward-old_forward)*(.5*WHEELBASE) + global_basis.x*lateral_speed*delta
+
 func _physics_process(delta: float) -> void:
     if story==null:return
     var radiator:=int(story.call("component_condition","radiator"))>0
@@ -145,46 +204,37 @@ func _physics_process(delta: float) -> void:
     else:speed=move_toward(speed,0.0,delta*2.0)
     if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
     impact_timer=maxf(0.0,impact_timer-delta)
-    if absf(speed)>.12:
-        var old_yaw:=rotation.y
-        rotation.y+=steering*clampf(absf(speed)/2.0,0.0,1.0)*signf(speed)*delta*1.5
-        if test_move(global_transform,Vector3.ZERO):rotation.y=old_yaw
-        var motion: Vector3=-global_basis.z.normalized()*speed*delta
-        motion.y=0.0
+    var motion := _steering_motion(delta,brake,gas)
+    if motion.length_squared() > 0.00000001:
         var next_pos:=global_position+motion
         var supported:=_ground_ok(next_pos)
         # Keep the entire footprint on walkable terrain; water and map edges are not roads.
         for corner in [Vector3(-.72,0,-1.55),Vector3(.72,0,-1.55),Vector3(-.72,0,1.55),Vector3(.72,0,1.55)]:
             if not _ground_ok(next_pos+global_basis*corner):supported=false
-        var impact_speed := 0.0
-        var collided:=false
         if supported:
-            var hit:=move_and_collide(motion)
-            collided=hit!=null
+            var hit := move_and_collide(motion)
             if hit:
-                var relative_velocity := -global_basis.z * speed
+                var normal := hit.get_normal()
                 var obstacle := hit.get_collider()
-                if obstacle and obstacle.has_method("road_velocity"):
-                    relative_velocity -= Vector3(obstacle.call("road_velocity"))
-                impact_speed = maxf(0.0,-relative_velocity.dot(hit.get_normal()))
+                if obstacle and obstacle.has_method("receive_impulse"):
+                    resolve_vehicle_hit(obstacle,normal,motion/delta)
+                else:
+                    _impact_wear(-(motion/delta).dot(normal))
+                    var slide := (motion/delta).slide(normal)
+                    speed = slide.dot(-global_basis.z)
+                    lateral_speed = slide.dot(global_basis.x)
             var ground:=_ground(global_position)
             if not ground.is_empty():global_position.y=float(ground.position.y)+.015
-        else:collided=true
-        if collided:
-            if impact_speed>2.0 and impact_timer<=0.0:
-                story.call("damage_car",maxi(1,roundi(impact_speed*.55)))
-                story.call("_save")
-                impact_timer=.75
-                status_text="Удар — состояние деталей ухудшилось"
-            speed=0.0
-        else:
             wheel_angle=fposmod(wheel_angle+speed*delta/.32,TAU)
+        else:
+            speed = 0.0
+            lateral_speed = 0.0
     var components:=story.get("component_root") as Node3D
     for pivot in components.get_children():
         if String(pivot.name).begins_with("WheelSteer"):
             var spin:=pivot.get_node_or_null("Spin") as Node3D
             if spin:spin.rotation.x=-wheel_angle
-            if int(pivot.get_meta("slot",0))<2:pivot.rotation.y=steering*.38
+            if int(pivot.get_meta("slot",0))<2:pivot.rotation.y=wheel_steer
     var target_temp:=25.0 if not gas else (84.0 if radiator else 132.0)
     temperature=move_toward(temperature,target_temp,delta*(2.8 if gas else 1.8))
     if temperature>=112.0 and not radiator:

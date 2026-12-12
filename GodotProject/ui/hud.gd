@@ -49,7 +49,7 @@ var drive_temp: Label
 var drive_notice: Label
 var drive_exit: Button
 var drive_left: HBoxContainer
-var drive_right: HBoxContainer
+var drive_right: VBoxContainer
 var drive_buttons: Dictionary={}
 var drive_fingers: Dictionary={}
 var drive_refresh:=0.0
@@ -382,10 +382,10 @@ func _make_drive() -> void:
     drive_left=HBoxContainer.new()
     drive_left.add_theme_constant_override("separation",10)
     drive_group.add_child(drive_left)
-    drive_right=HBoxContainer.new()
+    drive_right=VBoxContainer.new()
     drive_right.add_theme_constant_override("separation",10)
     drive_group.add_child(drive_right)
-    for spec in [["car_left","←",drive_left],["car_right","→",drive_left],["car_brake","НАЗАД",drive_right],["car_gas","ГАЗ",drive_right]]:
+    for spec in [["car_left","←",drive_left],["car_right","→",drive_left],["car_gas","ГАЗ",drive_right],["car_brake","НАЗАД",drive_right]]:
         var b:=Button.new()
         b.name=spec[0]
         b.text=spec[1]
@@ -394,7 +394,7 @@ func _make_drive() -> void:
         b.add_theme_font_size_override("font_size",22 if spec[0] in ["car_gas","car_brake"] else 36)
         if spec[0]=="car_gas":b.add_theme_stylebox_override("normal",_box(Color("#3a523b"),Color("#8ab58a"),2,16))
         elif spec[0]=="car_brake":b.add_theme_stylebox_override("normal",_box(Color("#533830"),Color("#bd8b76"),2,16))
-        var container: HBoxContainer=spec[2]
+        var container: BoxContainer=spec[2]
         container.add_child(b)
         drive_buttons[spec[0]]=b
     drive_group.hide()
@@ -422,6 +422,10 @@ func _process(delta: float) -> void:
     drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
     drive_notice.text=str(car.get("status_text"))
+func _drive_press(id: int, action: String) -> void:
+    drive_fingers[id]=action
+    story.get("chassis").call("set_hold",action,true)
+    (drive_buttons[action] as Button).set_pressed_no_signal(true)
 func _drive_release(id: int) -> void:
     if not drive_fingers.has(id):return
     var action:=str(drive_fingers[id])
@@ -443,7 +447,16 @@ func _drive_input(event: InputEvent) -> void:
         pressed=event.pressed
     elif event is InputEventScreenDrag and drive_fingers.has(event.index):
         var b: Button=drive_buttons[drive_fingers[event.index]]
-        if not b.get_global_rect().grow(12).has_point(event.position):_drive_release(event.index)
+        var action := str(drive_fingers[event.index])
+        if action in ["car_gas","car_brake"]:
+            var next := "car_brake" if action=="car_gas" else "car_gas"
+            if drive_buttons[next].get_global_rect().has_point(event.position):
+                _drive_release(event.index)
+                _drive_press(event.index,next)
+            elif not drive_right.get_global_rect().grow(12).has_point(event.position):
+                _drive_release(event.index)
+        elif not b.get_global_rect().grow(12).has_point(event.position):
+            _drive_release(event.index)
         get_viewport().set_input_as_handled()
         return
     else:return
@@ -455,9 +468,7 @@ func _drive_input(event: InputEvent) -> void:
     for action in drive_buttons:
         var b: Button=drive_buttons[action]
         if b.get_global_rect().has_point(point):
-            drive_fingers[id]=action
-            story.get("chassis").call("set_hold",action,true)
-            b.set_pressed_no_signal(true)
+            _drive_press(id,action)
             get_viewport().set_input_as_handled()
             return
 func _notification(what: int) -> void:

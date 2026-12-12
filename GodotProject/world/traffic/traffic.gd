@@ -96,14 +96,20 @@ func _overlaps(a: Dictionary,b: Dictionary) -> bool:
 func advance(delta: float) -> void:
     clock+=maxf(delta,0.0)
     var poses: Array[Dictionary]=[]
-    for state in states:
-        poses.append(_pose(state.journey,float(state["progress"])))
+    for i in cars.size():
+        var state := states[i]
+        var pose := _pose(state.journey,float(state.progress))
+        if cars[i].recovering:
+            pose.p = cars[i].position
+            pose.forward = -cars[i].basis.z
+        poses.append(pose)
     var player_car := get_node_or_null("../Story/BareChassis") as Node3D
     var player_pose := {"visible":is_instance_valid(player_car) and player_car.visible}
     if player_pose.visible:
         player_pose.p = player_car.global_position
         player_pose.forward = -player_car.global_basis.z
     for i in range(cars.size()):
+        var car := cars[i] as Car
         var state: Dictionary=states[i]
         var route: Dictionary=state.journey
         var length: float=route["length"]
@@ -111,6 +117,20 @@ func advance(delta: float) -> void:
         var old:=float(state["progress"])
         var pause := 0.0
         var next := old
+        if car.coast_left > 0.0:
+            # Follow the forward component of the displacement along this leg, including stops.
+            var lane := _pose(route,old)
+            var step: float = car.velocity.dot(lane.forward)*delta
+            if route.get("stops",[]).size()==2 and old > route.stops[0] and old <= route.stops[1]:step = -step
+            if state.wait <= 0.0 and step > 0.0:
+                var coasting_progress := fposmod(old+step,length)
+                for stop: float in route.get("stops",[]):
+                    if old < stop and coasting_progress >= stop:
+                        coasting_progress = stop
+                        state.wait = 7.0 if stop == route.stops[0] else .6
+                        break
+                state.progress = coasting_progress
+            continue
         if state.wait > 0.0:
             state.wait = maxf(0.0,state.wait-delta)
         else:
@@ -118,6 +138,13 @@ func advance(delta: float) -> void:
                 speed = 3.0
                 if route.stops.size() == 2 and old >= route.stops[0] and old < route.stops[1]:
                     speed = 1.8
+            # Slow before a car already in our lane. A sudden cut-in can still cause contact.
+            if player_pose.visible and delta > 0 and car.position.distance_squared_to(player_pose.p) < 225:
+                speed = minf(speed,car.velocity.length()+3.0*delta)
+                var stopping_distance := car.velocity.length_squared()/12.0
+                var ahead := _pose(route,fposmod(old+stopping_distance,length))
+                if _overlaps(ahead,player_pose):
+                    speed = minf(speed,maxf(0.0,car.velocity.length()-6.0*delta))
             next = fposmod(old+speed*maxf(delta,0.0),length)
             for stop: float in route.get("stops",[]):
                 if old < stop and next >= stop:
@@ -125,9 +152,15 @@ func advance(delta: float) -> void:
                     pause = 7.0 if stop == route.stops[0] else .6
                     break
         var candidate:=_pose(route,next)
+        var target_position: Vector3 = candidate.p
+        if car.recovering:
+            candidate.p = car.position.move_toward(target_position,(speed+2.5)*delta)
         var blocked := _overlaps(candidate,player_pose)
         if blocked and _overlaps(poses[i],player_pose):
             blocked = candidate.p.distance_squared_to(player_pose.p) <= poses[i].p.distance_squared_to(player_pose.p)
+        if blocked and player_car.driving and not car.recovering:
+            car.emergency_brake()
+            if car.coast_left > 0.0:continue
         var entering_crossing: bool = candidate.visible and candidate.p.distance_squared_to(EAST_CROSSING)<CROSSING_RADIUS_SQ and poses[i].p.distance_squared_to(EAST_CROSSING)>=CROSSING_RADIUS_SQ
         for j in range(poses.size()):
             if i!=j and entering_crossing and poses[j].visible and poses[j].p.distance_squared_to(EAST_CROSSING)<CROSSING_RADIUS_SQ:
@@ -142,16 +175,20 @@ func advance(delta: float) -> void:
                     if proposed.distance_squared_to(other)>prior.distance_squared_to(other)+.0001:continue
                 blocked=true
                 break
+        if car.recovering and not blocked:
+            var correction: Vector3 = candidate.p-car.position
+            blocked = not correction.is_zero_approx() and car.test_move(car.global_transform,correction)
         if not blocked:
             if pause > 0.0:state.wait = pause
-            state["progress"]=next
+            if not car.recovering or candidate.p.distance_to(target_position)<1.0:
+                state["progress"]=next
+            if car.recovering and candidate.p.is_equal_approx(target_position):car.recovering = false
             poses[i]=candidate
-        var car:=cars[i]
         var was_visible := car.visible
         car.visible=bool(poses[i]["visible"])
         car.set_collision_layer_value(5,car.visible)
         var displacement: Vector3 = poses[i].p-car.position
-        car.constant_linear_velocity = displacement/delta if delta > 0 and was_visible and car.visible and displacement.length_squared()<1 else Vector3.ZERO
+        car.velocity = displacement/delta if delta > 0 and was_visible and car.visible and displacement.length_squared()<1 else Vector3.ZERO
         car.position=poses[i]["p"]
         var tangent: Vector3=poses[i]["forward"]
         car.rotation.y=atan2(-tangent.x,-tangent.z)
