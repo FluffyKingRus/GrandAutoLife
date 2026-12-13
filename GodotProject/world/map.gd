@@ -43,8 +43,8 @@ const BLOCKOUT_COLORS := {
     "sidewalk": "#e5bf97", "asphalt": "#665e5e", "curb": "#bb9c7d",
     "white": "#f4f1e8", "yellow": "#edc134"
 }
-const COLLIDABLE := ["grass", "asphalt", "sidewalk", "rock_0", "rock_1", "rock_2", "extension_asphalt"]
-const GROUND_MESHES := ["grass","asphalt","sidewalk","extension_asphalt"]
+const COLLIDABLE := ["grass", "asphalt", "sidewalk", "rock_0", "rock_1", "rock_2", "extension_asphalt","tunnel_hills","extension_shoulder"]
+const GROUND_MESHES := ["grass","asphalt","sidewalk","extension_asphalt","tunnel_hills","extension_shoulder"]
 const WalkRouter=preload("res://world/walk_router.gd")
 var pending_screen:=Vector2.ZERO
 var screen_pending:=false
@@ -106,7 +106,7 @@ func _ready() -> void:
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
             mat.albedo_color = Color.html(BLOCKOUT_COLORS[key])
             mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-            if key in ["asphalt","extension_asphalt"]:
+            if key in ["asphalt","extension_asphalt","tunnel_hills","extension_shoulder"]:
                 mat.albedo_color = Color("#c2c2c3")
                 Surfaces.map_tile(mat,Surfaces.ASPHALT,6.0)
             elif key in ["sidewalk","curb","extension_shoulder"]:
@@ -139,7 +139,9 @@ func _draw_camera() -> void:
         _compass.text = ""
         _compass.tooltip_text = "Вернуть исходный ракурс"
     var height := 0.0
-    if $Player.in_car and $Story.chassis.water.active:height = $Story.chassis.global_position.y
+    var car_position: Vector3 = $Story.chassis.global_position
+    if $Player.in_car or (car_position.y>1.0 and _focus.distance_to(Vector2(car_position.x,car_position.z))<8.0):
+        height = car_position.y
     camera.position = Vector3(_display_focus.x, height, _display_focus.y) + camera.basis.z * _display_distance
 
 func _process(delta: float) -> void:
@@ -188,8 +190,8 @@ func _move(delta: Vector2) -> void:
     var right := Vector2(camera.basis.x.x, camera.basis.x.z).normalized()
     var back := Vector2(camera.basis.z.x, camera.basis.z.z).normalized()
     _focus -= (right * delta.x + back * delta.y / sin(PITCH)) * factor
-    _focus.x = clampf(_focus.x, -100.0, 100.0)
-    _focus.y = clampf(_focus.y, -85.0, 85.0)
+    _focus.x = clampf(_focus.x, -126.0, 144.0)
+    _focus.y = clampf(_focus.y, -139.0, 85.0)
 
 func _zoom(factor: float) -> void:
     # Dolly zoom with fixed FOV and camera orientation; focus remains fixed.

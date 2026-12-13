@@ -45,7 +45,7 @@ const PLACE_SIGNS := [
     ["Шиномонтаж","ReferenceLayer/island_lv5","TireShop"],
     ["Гаражи","Districts/garage_coop_lv5","GarageRows"],
     ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"],
-    ["Авторынок","East/Showroom","ShowRoof"],
+    ["Автосалон","East/Showroom","ShowRoof"],
     ["Дом бабушки","East/Cottage","Cabin"]
 ]
 var places: Array[Dictionary] = []
@@ -63,7 +63,9 @@ var car_ring: Line2D
 func _ready() -> void:
     yard_roof = _roof_corners(yard_site,["Roof_Left","Roof_Right","Chimney"])
     market_roof = _roof_corners(market_site,["MarketStalls","MarketRoofDetails"])
-    for spec in PLACE_SIGNS:
+    var signs := PLACE_SIGNS.duplicate()
+    for entry in world.get_node("East").SITES:signs.append([entry[0],"East/"+entry[0],"Roof"])
+    for spec in signs:
         var site := world.get_node(spec[1]) as Node3D
         var roof := site.find_child(spec[2],true,false) as MeshInstance3D
         var center := roof.to_global(roof.get_aabb().get_center())
@@ -179,10 +181,10 @@ func go(next: String) -> void:
 
 func _render() -> void:
     _clear()
-    background.visible = not page in ["town","site"]
+    background.visible = not page in ["town","site","bay"]
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
-    world.visible = page in ["town","site"]
+    world.visible = page in ["town","site","bay"]
     world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
@@ -218,7 +220,8 @@ func _render() -> void:
         "mentor":_mentor()
         "garage":_garage()
         "business":_business()
-        "site":AutoView.show_site(self)
+        "site","bay":AutoView.show_site(self)
+        "collection":_collection()
         "tasks":_tasks()
     if page in ["town","garage","business","storage","tasks","yard","market","site"]:_navigation()
     _layout()
@@ -329,7 +332,7 @@ func _town() -> void:
     var center := _at("",Rect2(550,674,72,72),_initial_view)
     center.set_meta("anchor",1.0)
     _icon_button(center,"map","Показать район")
-    var east := _at("Авторынок ›",Rect2(432,595,190,62),_visit.bind("Авторынок"))
+    var east := _at("Автосалон ›",Rect2(432,595,190,62),_visit.bind("Автосалон"))
     east.set_meta("anchor",1.0)
     if result.is_empty():
         if not collapsed:
@@ -351,6 +354,7 @@ func _town() -> void:
 
 func _process(_delta: float) -> void:
     if visible and is_instance_valid(clock_label) and last_minute != floori(story.economy.seconds*6.0):_update_clock()
+    if page=="drive":_check_bay(_delta)
     if page == "town" and visible:
         _place_markers()
         if shown_level != story.business.level:_show_city_equipment()
@@ -406,8 +410,8 @@ func _visit(id: String) -> void:
     site_id = id
     result = ""
     var center: Vector3 = story.trade.sites[id]
-    world._yaw = .12 if id in ["Авторынок","Дом бабушки"] else world.INITIAL_YAW
-    world._distance = 29.0 if id=="Дом бабушки" else (42.0 if id=="Авторынок" else 60.0)
+    world._yaw = .12 if id in ["Автосалон","Дом бабушки"] else world.INITIAL_YAW
+    world._distance = 29.0 if id=="Дом бабушки" else (42.0 if id=="Автосалон" else 60.0)
     var back := Vector2(sin(world._yaw),cos(world._yaw))
     world._focus = Vector2(center.x,center.z)+back*world._distance*.22
     world._apply_camera()
@@ -437,6 +441,7 @@ func _deal(id: String,action: String,amount: int) -> void:
     result = story.trade.transact(story,id,action,amount)
     player.hide()
     _render()
+    if page=="bay" and story.trade.prepared.has(id):_service_fx()
 
 func _car_action() -> void:
     if not car_ring.visible:_navigate("town")
@@ -573,7 +578,7 @@ func _toggle_goal() -> void:
 
 func _refresh_daily_stock() -> void:
     if not visible or external or busy:return
-    if page in ["site","club"]:_render()
+    if page in ["site","club","collection"]:_render()
     elif page=="market" and story.market_stall>=0:
         story.trade_feedback = "Наступил новый день. Цены и запасы обновились."
         _render()
@@ -754,13 +759,21 @@ func _garage() -> void:
     if story.business.needs_shell:
         _card(Rect2(16,255,608,510),"Следующий автомобиль")
         _text(list,"Место для машины свободно.")
-        _button(list,"Купить на авторынке",_visit.bind("Авторынок"))
+        _button(list,"Купить в автосалоне",_visit.bind("Автосалон"))
         _button(list,"Частники в гаражах",_visit.bind("Гаражи"))
         if not result.is_empty():_text(list,result)
-        _button(list,"Купить кузов · 250 ₽",_work.bind("shell"),true)
+        for i in 3:
+            var names := PackedStringArray()
+            for id in story.Fleet.TIERS[i]:names.append(story.Fleet.NAMES[id])
+            _button(list,"%s · %d ₽" % [["Бюджетный","Стандарт","Премиум"][i],story.Fleet.PRICES[i]],_work.bind(["shell","shell1","shell2"][i]),true)
+            _text(list,"Случайный кузов · "+", ".join(names),19)
         _button(list,"К участку",go.bind("business"))
         return
-    car_preview = Yard.car(frame,story,Rect2(42,205,556,258))
+    var model_label := _text(frame,story.Fleet.NAMES[story.fleet.model],21)
+    model_label.position = Vector2(30,184)
+    model_label.size = Vector2(580,32)
+    model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    car_preview = Yard.car(frame,story,Rect2(42,205,556,258) if story.fleet.model==0 else Rect2(62,183,516,238))
     var slots: Array = story.assembly_slots()
     var top := {"engine":0,"battery":1,"starter":2,"radiator":3}
     var bottom := {"suspension":0,"seat":1,"doors":2}
@@ -804,7 +817,7 @@ func _garage() -> void:
         stack.add_child(hud._progress(story.installed_total(),story.total_slots()))
         summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     var drive := _at("За руль",Rect2(14,766,300,72),_drive,true)
-    var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Авторынок" if story.business.first_sale else "Дом бабушки"))
+    var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Автосалон" if story.business.first_sale else "Дом бабушки"))
     sell.disabled = not story.can_roll() or story.component_condition("engine")<=0
     drive.set_meta("anchor",1.0)
     sell.set_meta("anchor",1.0)
@@ -815,10 +828,12 @@ func _choose_slot(index: int) -> void:
     _render()
 
 func _fit(id: String, slot: int,uid := "") -> void:
+    var rep: int = story.reputation
     var success := bool(story.fit_from_inventory(id,slot,uid))
     result = ("Установлено: "+str(story.PARTS[id])+" · %d/%d" % [story.installed_total(),story.total_slots()]) if success else "Установка недоступна."
     selected_slot = -1
     _render()
+    if story.reputation>rep:_notice("Собрано · "+story.Fleet.NAMES[story.fleet.model]+" · +100 репутации")
     if success and is_instance_valid(car_preview):
         var resting_y := car_preview.position.y
         car_preview.position.y += 8
@@ -840,11 +855,11 @@ func _business() -> void:
     job_info = _text(list,"",22)
     _business_changed()
     if b.first_sale:
-        _button(list,"Авторынок · сделки",_visit.bind("Авторынок"),true)
+        _button(list,"Автосалон · сделки",_visit.bind("Автосалон"),true)
         _button(list,"Гаражи · частники",_visit.bind("Гаражи"))
         _button(list,"Контейнеры · клуб ГСК",go.bind("club"))
     if b.level < 5:
-        var upgrade := _button(list,("Выкупить участок" if b.level==0 else "Ур. %d · %s" % [b.level+1,Business.LEVEL_NAMES[b.level+1]])+" · %d ₽" % Business.PRICES[b.level],_work.bind("upgrade"),true)
+        var upgrade := _button(list,("Выкупить участок" if b.level==0 else "Ур. %d · %s" % [b.level+1,Business.LEVEL_NAMES[b.level+1]])+" · %d ₽" % Business.PRICES[b.level],_work.bind("upgrade") if b.level==0 else _visit.bind("Прокат"),true)
         upgrade.disabled = not b.first_sale or player.rubles < Business.PRICES[b.level]
         if not b.first_sale:_text(list,"Выкуп откроется после продажи первой машины.",20)
     if b.level > 0:
@@ -855,10 +870,13 @@ func _business() -> void:
         scrap_button = _button(list,"Сдать остатки металла · %d ₽" % (b.scrap*Business.SCRAP_VALUE),_work.bind("scrap"))
 
     if b.first_sale:
+        _text(list,"Восточный район",26)
+        for spec in world.get_node("East").SITES:
+            _button(list,("Прокат · эвакуация и стройка" if spec[0]=="Прокат" else str(spec[0]))+" ›",_visit.bind(spec[0]))
         _text(list,"Городские предприятия",26)
         AutoView.ownership(self,"Рынок")
         for id in story.trade.COST:
-            if id in ["Рынок","Гаражи","Авторынок"]:continue
+            if id in ["Рынок","Гаражи","Автосалон"]:continue
             _button(list,id+(" · куплено" if story.trade.owned.has(id) else " ›"),_visit.bind(id))
 
 func _business_changed() -> void:
@@ -872,6 +890,11 @@ func _work(action: String) -> void:
     var previous_stock := int(story.business.stock)
     result = story.business_action(action)
     _render()
+    if action.begins_with("shell") and not story.business.needs_shell:
+        var delivery := Yard.sprite(frame,"delivery",Rect2(520,260,176,112))
+        var ride := delivery.create_tween()
+        ride.tween_property(delivery,"position:x",230.,.55)
+        ride.tween_property(delivery,"modulate:a",0.,.45)
     if action == "delivery" and story.business.stock > previous_stock:
         var truck := Yard.sprite(frame,"delivery",Rect2(520,260,176,112))
         var tween := truck.create_tween()
@@ -896,8 +919,8 @@ func _install_next() -> void:
 func _chapter() -> int:
     if not story.business.first_sale:return 0
     if story.business.level==0 and story.trade.owned.is_empty():return 1
-    if not story.business.crew and story.trade.staff.is_empty():return 2
-    if not story.trade.owned.has("Авторынок"):return 3
+    if not story.business.crew and story.trade.staff.is_empty() and story.district.state.workers.is_empty():return 2
+    if not story.trade.owned.has("Автосалон"):return 3
     return 4
 
 func _goal() -> Array:
@@ -918,7 +941,7 @@ func _goal() -> Array:
         return ["Купи детали на рынке",_market]
     if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_drive]
     if not story.business.first_sale:return ["Встреть покупательницу",_visit.bind("Дом бабушки")]
-    return ["Оцени авто на авторынке",_visit.bind("Авторынок")]
+    return ["Оцени авто в автосалоне",_visit.bind("Автосалон")]
 
 func _objective() -> String:
     return _goal()[0]
@@ -935,7 +958,7 @@ func _tasks() -> void:
     _head("‹ Назад",previous)
     var chapter := _chapter()
     var titles := ["С нуля","Перекуп","Первый бизнес","Хозяин района","Автомагнат"]
-    var tips := ["Найди двигатель, подвеску, сиденье и четыре колеса. Обкатай машину и продай её бабушке.","Купи разборку или предприятие. На следующей машине можно заработать больше после подготовки.","Найми механика или сотрудника для постоянного дохода.","Выкупи предприятия и авторынок. До открытия сделки осталось объектов: %d." % story.trade.missing(story).size(),"Авторынок твой. Развивай предприятия и побей свой рекорд дрифта."]
+    var tips := ["Найди двигатель, подвеску, сиденье и четыре колеса. Обкатай машину и продай её бабушке.","Купи разборку или предприятие. На следующей машине можно заработать больше после подготовки.","Найми механика или сотрудника для постоянного дохода.","Выкупи предприятия и автосалон. До открытия сделки осталось объектов: %d." % story.trade.missing(story).size(),"Автосалон твой. Развивай предприятия и побей свой рекорд дрифта."]
     _card(Rect2(16,105,608,724),"Глава %d / 5 · %s" % [chapter+1,titles[chapter]])
     sheet.get_parent().set_meta("stretch",724)
     _text(list,tips[chapter],22)
@@ -971,6 +994,7 @@ func _profile() -> void:
     _head("‹ Назад",previous)
     _card(Rect2(16,110,608,732),str(story.profile.name))
     _text(list,"Уровень %d · Опыт %d / %d · Воссены %d" % [player.level,player.xp,player.xp_goal,player.vossens],22)
+    _button(list,"Коллекция авто · %d / 12" % story.fleet.counts.size(),go.bind("collection"),true)
     _text(list,"Репутация %d · Рекорд дрифта %d" % [story.reputation,story.drift_record],22)
     _text(list,"Меняй направление заноса для множителя до ×5. Выровняй машину, чтобы сохранить очки. Удар сбрасывает серию.",21)
     _button(list,"Подсказки во дворе · "+("вкл" if story.guided else "выкл"),_toggle_guide)
@@ -1089,7 +1113,7 @@ func _overlay_changed() -> void:
         go(market_return)
 
 func _drive() -> void:
-    if page=="tasks":go("town")
+    if page in ["tasks","site"]:go("town")
     if not story.enter_car():return
     result = ""
     overview_distance = world._distance
@@ -1126,5 +1150,97 @@ func _unhandled_key_input(event: InputEvent) -> void:
         "storage","tasks","profile":go(previous)
         "mentor","business","garage":go("yard")
         "site":go("town")
+        "bay":_leave_bay()
+        "collection":go("profile")
         "club":_visit("Гаражи")
     get_viewport().set_input_as_handled()
+
+var bay_timer := 0.0
+var serviced := ""
+
+func _check_bay(delta: float) -> void:
+    var car = story.chassis
+    var site := world.get_node("ReferenceLayer/island_lv5") as Node3D
+    var point := site.to_local(car.global_position)
+    var spot := ""
+    if point.z<-.4 and point.z>-4.7 and absf(point.x)<5.9:spot = "Автосервис"
+    elif absf(point.x-9.45)<1.45 and absf(point.z-4.12)<1.24:spot = "Шиномонтаж"
+    else:
+        var wash := world.get_node("Districts/car_wash_lv5")
+        for i in 3:
+            var anchor := wash.find_child("WashBay"+str(i+1),true,false) as Node3D
+            if anchor.global_position.distance_to(car.global_position)<2.05:spot = "Автомойка"
+    if spot=="":serviced = ""
+    if spot=="" or spot==serviced or absf(car.speed)>.3 or car.exit_requested:
+        bay_timer = 0
+        return
+    bay_timer += delta
+    if bay_timer<.9:return
+    bay_timer = 0
+    serviced = spot
+    site_id = spot
+    car.clear_input()
+    car.set_physics_process(false)
+    page = "bay"
+    result = ""
+    hud.hide()
+    show()
+    go("bay")
+
+func _leave_bay() -> void:
+    page = "drive"
+    story.location = page
+    hide()
+    hud.show()
+    story.chassis.clear_input()
+    story.chassis.set_physics_process(true)
+
+func _district_action(row: Array) -> void:
+    result = story.district.act(story,site_id,row)
+    if site_id=="Прокат":player.hide()
+    _render()
+    if page=="bay" and result.begins_with("Готово"):_service_fx()
+
+func _collection() -> void:
+    _head("‹ Профиль","profile")
+    _card(Rect2(15,100,610,830),"Коллекция · %d / 12" % story.fleet.counts.size())
+    sheet.get_parent().set_meta("stretch",830)
+    _text(list,"Собери все 11 деталей. Первая сборка модели даёт 100 репутации. За все 12 моделей — 50 V. Покупки и призы не засчитываются.",21)
+    for i in story.Fleet.IDS.size():
+        var count := int(story.fleet.counts.get(story.Fleet.IDS[i],0))
+        var day: int = story.economy.day()
+        var next := day+posmod(i-day,12)
+        var row := _text(list,story.Fleet.NAMES[i]+"   ·   "+("Собрано %d" % count if count else "Не собрано"),24)
+        row.modulate = Color("#74e1bc" if count else "#ffd083")
+        _text(list,"Автосалон · день %d   /   +%d ₽ к оценке" % [next,story.Fleet.VALUES[i]],19)
+
+func _service_fx() -> void:
+    if site_id=="Автомойка":
+        for i in 36:
+            var drop := Polygon2D.new()
+            var points := PackedVector2Array()
+            for j in 12:points.append(Vector2.from_angle(j*TAU/12)*randf_range(11,14))
+            drop.polygon = points
+            drop.color = Color("#d6faffcf") if i%2 else Color("#81c5ffea")
+            car_preview.add_child(drop)
+            drop.position = Vector2(randf_range(42,510),randf_range(60,186))
+            var foam := drop.create_tween()
+            foam.tween_property(drop,"position:y",242,.85)
+            foam.parallel().tween_property(drop,"modulate:a",0.,.9)
+            foam.tween_callback(drop.queue_free)
+    else:
+        var lift := car_preview.create_tween()
+        var y := car_preview.position.y
+        lift.tween_property(car_preview,"position:y",y-34,.35)
+        lift.tween_interval(.46)
+        lift.tween_property(car_preview,"position:y",y,.36)
+        for i in 12:
+            var spark := Polygon2D.new()
+            spark.polygon = PackedVector2Array([Vector2(-2,0),Vector2(2,0),Vector2(0,20)])
+            spark.color = Color("#ffcf64")
+            spark.position = Vector2(412 if i%2 else 104,172)
+            car_preview.add_child(spark)
+            var hit := spark.create_tween()
+            hit.tween_interval(.3)
+            hit.tween_property(spark,"position",spark.position+Vector2(randf_range(-50,50),58),.4)
+            hit.tween_callback(spark.queue_free)

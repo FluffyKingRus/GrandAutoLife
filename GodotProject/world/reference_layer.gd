@@ -20,7 +20,11 @@ func _ready() -> void:
     for x in [-5.92,-2.32,-1.8,1.8,2.32,5.92]:
         _collision("ServiceBuilding",Vector3(x,1.85,-.11),Vector3(.34,3.7,.30))
     _collision("ServiceBuilding",Vector3(0,3.84,-2.7),Vector3(12.88,.28,5.92))
-    _collision("TireShop",Vector3(9.6,1.5,3.5),Vector3(4.03,3.0,4.68))
+    for z in [1.27,5.73]:
+        _collision("TireShop",Vector3(9.6,1.5,z),Vector3(4.03,3,.22))
+    _collision("TireShop",Vector3(11.5,1.5,3.5),Vector3(.22,3,4.68))
+    _collision("TireShop",Vector3(7.7,1.5,1.94),Vector3(.22,3,1.55))
+    _collision("TireShop",Vector3(9.6,3.1,3.5),Vector3(4.03,.22,4.68))
     _sign("ServiceSign","АВТОСЕРВИС",.019)
     _sign("TireSign","ШИНОМОНТАЖ",.009)
     print("ORIGINAL_BUILDINGS_READY count=",building_count)

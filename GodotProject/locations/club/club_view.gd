@@ -18,6 +18,15 @@ static func show(ui) -> void:
         doors.number = game.opened
         doors.quality = game.lots[game.opened-1]
         doors.opening = 1.0
+        var model := int(game.models[game.opened-1])
+        if model>0:
+            doors.quality = 0
+            story.Fleet.preview(doors,model)
+            doors.get_child(0).show_behind_parent = false
+            doors.get_child(0).scale = Vector2(.95,.88)
+            doors.get_child(0).position = Vector2(26,4)
+            doors.get_child(0).modulate.a = .0
+            doors.create_tween().tween_property(doors.get_child(0),"modulate:a",1.0,.38).set_delay(.35)
     var active: bool = not game.lots.is_empty() and game.opened<5
     var heading := "Клуб в гаражах"
     if active:
@@ -44,7 +53,7 @@ static func show(ui) -> void:
     if not active:
         if game.opened==5:
             var q := int(game.lots[game.turn])
-            ui._text(ui.list,"Твой приз · Классика %d%% · %d ₽  (%+d ₽)" % [q,game.value(q),game.value(q)-game.FEE],22)
+            ui._text(ui.list,"Твой приз · %s %d%% · %d ₽  (%+d ₽)" % [story.Fleet.NAMES[int(game.models[game.turn])],q,game.value(q),game.value(q)-game.FEE],22)
         if not game.reserve.is_empty():
             ui._text(ui.list,"Хранение в ГСК · %d" % game.reserve.size(),23)
             if not story.business.needs_shell:ui._text(ui.list,"Во дворе занято. Приз можно оставить здесь или продать.",20)
@@ -52,7 +61,7 @@ static func show(ui) -> void:
                 var q := int(game.reserve[i])
                 var row := HBoxContainer.new()
                 ui.list.add_child(row)
-                var label: Label = ui._text(row,"Классика · %d%%" % q,20)
+                var label: Label = ui._text(row,"%s · %d%%" % [story.Fleet.NAMES[int(game.parked[i])],q],20)
                 label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
                 if story.business.needs_shell:ui._button(row,"Во двор",ui._club_action.bind("take",i),true)
                 ui._button(row,"Продать · %d ₽" % game.value(q),ui._club_action.bind("sell",i))
@@ -71,6 +80,6 @@ static func show(ui) -> void:
             var status := "ждёт" if i!=game.opened else "открывает"
             if i<game.opened:
                 var q := int(game.lots[i])
-                status = "Классика %d%% · %d ₽" % [q,game.value(q)]
+                status = "%s %d%% · %d ₽" % [story.Fleet.NAMES[int(game.models[i])],q,game.value(q)]
             var line: Label = ui._text(ui.list,"%d.  %s   ·   %s" % [i+1,game.order[i],status],22)
             if i==game.turn:line.modulate = Color("#ffcd68")

@@ -9,6 +9,10 @@ root=Path(sys.argv[sys.argv.index("--")+1]).resolve()
 out=root/"GodotProject/world/assets"
 src=root/"art/source"
 out.mkdir(parents=True,exist_ok=True);src.mkdir(parents=True,exist_ok=True)
+fleet="--fleet" in sys.argv
+if fleet:
+    out=out/"fleet"
+    out.mkdir(exist_ok=True)
 report={}
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -99,7 +103,7 @@ def export(name,meta):
     assert lo[2]>=-.03,(name,lo)
     if meta["kind"]=="vehicle":
         assert hi[0]-lo[0]<=1.80 and hi[1]-lo[1]<=4.20,(name,lo,hi)
-    bpy.ops.wm.save_as_mainfile(filepath=str(src/(name+".blend")),compress=True)
+    if not fleet:bpy.ops.wm.save_as_mainfile(filepath=str(src/(name+".blend")),compress=True)
     p=out/(name+".glb")
     assert 'FINISHED' in bpy.ops.export_scene.gltf(filepath=str(p),export_format='GLB',export_apply=True,export_yup=True)
     report[name]={**meta,"triangles":tri,"bounds_blender":[lo,hi],"bytes":p.stat().st_size,"provenance":"Original Blender geometry from approved GAL concept sheets; no imported third-party resources"}
@@ -204,10 +208,21 @@ def car(name,s):
         box("Mirror",(side*(W+.003),bottomfront-.16,B+.10),(.10,.22,.115),paint,.042)
         if name in ("crossover","offroad"):
             beam("Roof_rack",(side*tw*.78,yr+.14,H+.028),(side*tw*.78,yf-.1,H+.028),.045,trim)
-    if name=="sportcoupe":
+    if name=="e34":
+        for x in [-.58,-.35,.35,.58]:
+            cylinder("Twin_lamp",(x,end+.052,B*.85),.097,.04,light,'y',16)
+        for x in [-.11,.11]:box("Split_grille",(x,end+.055,B*.72),(.18,.04,.17),trim,0)
+    if name in ("sportcoupe","fourteen"):
         box("Integrated_spoiler",(0,-end+.20,B+.10),(W*1.55,.20,.075),paint,.025)
     # Static body parts merged by material into one mesh; wheels retain independent pivot.
     static=[o for o in bpy.context.scene.objects if o.type=="MESH"]
+    if fleet:
+        doors=[o for o in static if o.name.startswith(("Side_window","Door_shut","Handle","Mirror"))]
+        for side in [-1,1]:
+            box("Inner_panel",(side*(W-.015),0,B*.70),(.028,1.52,B*.50),trim,.025)
+            doors.append(box("Outer_panel",(side*(W+.006),0,B*.70),(.025,1.54,B*.51),paint,.025))
+        join("Doors",doors)
+        static=[o for o in bpy.context.scene.objects if o.type=="MESH" and o.name!="Doors"]
     join("Body",static)
     for side,lr in [(-1,"L"),(1,"R")]:
         for y,fr in [(A,"F"),(-A,"R")]:
@@ -310,7 +325,15 @@ def building(name,double):
     join("Building_shell",[o for o in bpy.context.scene.objects if o.type=="MESH"])
     bpy.context.view_layer.update()
     export(name,{"kind":"building","footprint":[w,d],"collision":"simple box; visual doors not yet interactable"})
+if fleet:
+    specs.update({
+        "nine":(3.96,.79,.30,1.22,.91,1.43,1.12,.54,"448e68",False,False),
+        "fourteen":(4.09,.81,.30,1.24,.90,1.40,.99,.42,"abb4bc",False,False),
+        "niva":(3.73,.83,.35,1.09,1.04,1.68,1.32,.69,"79824d",True,False),
+        "priora":(4.14,.82,.30,1.24,.92,1.43,.68,.39,"323747",False,False),
+        "e34":(4.10,.81,.30,1.24,.88,1.40,.73,.40,"374c71",False,False)})
 for name,s in specs.items():car(name,s)
+if fleet:sys.exit(0)
 building("auto_service",True);building("tire_shop",False)
 (out/"manifest.json").write_text(json.dumps(report,indent=2))
 print("ORIGINAL_ASSETS_OK",len(report))

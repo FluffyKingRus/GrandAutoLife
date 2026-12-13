@@ -47,7 +47,7 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
-    check(ui.pins.size()==7,"Each additional building has a sign")
+    check(ui.pins.size()==14,"Each additional building has a sign")
     for i in ui.places.size():
         var place: Dictionary = ui.places[i]
         ui.pins[i].pressed.emit()

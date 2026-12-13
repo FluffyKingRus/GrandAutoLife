@@ -42,7 +42,7 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
     world=root
     initial_transform=global_transform
     collision_layer=1
-    collision_mask=17
+    collision_mask=81
     original_layer=driver.collision_layer
     original_mask=driver.collision_mask
     var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F],"car_horn":[KEY_H],"car_handbrake":[KEY_SPACE]}
@@ -93,11 +93,11 @@ func request_exit() -> void:
 func _held(id: String) -> bool:
     return bool(touch.get(id,false)) or Input.is_action_pressed(id)
 func _ground(point: Vector3) -> Dictionary:
-    var query:=PhysicsRayQueryParameters3D.create(Vector3(point.x,1.5,point.z),Vector3(point.x,-1.0,point.z),8)
+    var query:=PhysicsRayQueryParameters3D.create(point+Vector3.UP*1.6,point-Vector3.UP*2.0,8)
     return get_world_3d().direct_space_state.intersect_ray(query)
 func _ground_ok(point: Vector3) -> bool:
     var ground:=_ground(point)
-    return not ground.is_empty() and ground.normal.y>.65
+    return point.z>=-140 and absf(point.x)<145 and not ground.is_empty() and absf(ground.normal.y)>.09
 func _exit_point() -> Dictionary:
     var capsule:=CapsuleShape3D.new()
     capsule.radius=.35
@@ -109,7 +109,7 @@ func _exit_point() -> Dictionary:
         point=ground.position
         var q:=PhysicsShapeQueryParameters3D.new()
         q.shape=capsule
-        q.collision_mask=17
+        q.collision_mask=81
         q.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,.92,0))
         if get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
             return {"point":point}
@@ -176,8 +176,9 @@ func resolve_vehicle_hit(other: PhysicsBody3D, normal: Vector3, incoming: Vector
     var relative: Vector3 = incoming - other.road_velocity()
     var closing := -relative.dot(normal)
     if closing <= 0:return
-    var impulse := TrafficCar.contact_impulse(relative,normal,MASS_KG,other.mass_kg)
-    var outgoing := incoming + impulse/MASS_KG
+    var mass := float(story.Fleet.MASS[story.fleet.model])
+    var impulse := TrafficCar.contact_impulse(relative,normal,mass,other.mass_kg)
+    var outgoing := incoming + impulse/mass
     speed = outgoing.dot(-global_basis.z)
     lateral_speed = outgoing.dot(global_basis.x)
     other.receive_impulse(-impulse)
@@ -210,7 +211,7 @@ func _steering_motion(delta: float, brake: bool, gas: bool) -> Vector3:
     # Bicycle model: advance the rear axle, then place the body half a wheelbase ahead.
     wheel_steer = steering * lerpf(.53,.27,clampf(absf(speed)/MAX_FORWARD,0,1))
     var old_forward := -global_basis.z
-    var turn := speed / WHEELBASE * tan(wheel_steer) * delta
+    var turn := speed / WHEELBASE * tan(wheel_steer) * delta * clampf(sqrt(MASS_KG/float(story.Fleet.MASS[story.fleet.model])),.84,1.08)
     var old_yaw := rotation.y
     rotation.y += turn * (1.62 if locked else (1.38 if sliding else 1.0))
     if test_move(global_transform,Vector3.ZERO):rotation.y = old_yaw
@@ -244,7 +245,9 @@ func _physics_process(delta: float) -> void:
     var direction:=float(_held("car_left"))-float(_held("car_right"))
     steering=move_toward(steering,direction,delta*4.0)
     var engine_quality:=float(story.call("component_condition","engine"))/100.0
-    var max_speed:=MAX_FORWARD*(.55+.45*engine_quality)
+    var power: float = story.Fleet.POWER[story.fleet.model]*(1.12 if story.fleet.tune else 1.0)
+    var max_speed:=MAX_FORWARD*(.55+.45*engine_quality)*power
+    if story.district.state.fuel<=0:max_speed = 2.4
     if int(story.call("component_condition","doors"))<=0:max_speed=minf(max_speed,7.0)
     if exit_requested:
         speed=move_toward(speed,0.0,delta*9.0)
@@ -258,7 +261,7 @@ func _physics_process(delta: float) -> void:
         elif powered:
             speed = move_toward(speed,-MAX_REVERSE,delta*3.0)
     elif gas:
-        speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0))
+        speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0)*power)
     else:speed=move_toward(speed,0.0,delta*2.0)
     if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
     impact_timer=maxf(0.0,impact_timer-delta)
@@ -286,7 +289,15 @@ func _physics_process(delta: float) -> void:
             if hit:
                 var normal := hit.get_normal()
                 var obstacle := hit.get_collider()
-                if obstacle and obstacle.has_method("receive_impulse"):
+                if obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
+                    var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
+                    if wear>0:
+                        story.damage_car(wear)
+                        _finish_drift(true)
+                    impact_speed = absf(speed)
+                    story.sound_requested.emit("impact" if wear>1 else "bump")
+                    speed *= .84
+                elif obstacle and obstacle.has_method("receive_impulse"):
                     resolve_vehicle_hit(obstacle,normal,motion/delta)
                 else:
                     _impact_wear(-(motion/delta).dot(normal))
@@ -294,12 +305,23 @@ func _physics_process(delta: float) -> void:
                     speed = slide.dot(-global_basis.z)
                     lateral_speed = slide.dot(global_basis.x)
             var ground:=_ground(global_position)
-            if not ground.is_empty():global_position.y=float(ground.position.y)+.015
+            if not ground.is_empty():
+                global_position.y = float(ground.position.y)+.015
+                var up: Vector3 = global_basis.inverse()*ground.normal
+                if up.y<0:up = -up
+                var model := get_node_or_null("FleetCar")
+                if not model:model = get_node("SalvageSedan")
+                var slope := Vector3(atan2(up.z,up.y),0,-atan2(up.x,up.y))
+                model.rotation = model.rotation.lerp(slope,clampf(delta*10,0.,1.))
+                story.component_root.rotation = model.rotation
             wheel_angle=fposmod(wheel_angle+speed*delta/.32,TAU)
         else:
             speed = 0.0
             lateral_speed = 0.0
     _score_drift(delta,Vector2(global_position.x-start.x,global_position.z-start.z).length())
+    if gas:story.district.state.fuel = maxf(0,story.district.state.fuel-absf(speed)*delta*.018)
+    for i in story.fleet.wheels.size():
+        story.fleet.wheels[i].rotation = Vector3(-wheel_angle,wheel_steer if i<2 else 0.,0.)
     var components:=story.get("component_root") as Node3D
     for pivot in components.get_children():
         if String(pivot.name).begins_with("WheelSteer"):
@@ -331,7 +353,7 @@ func restore(data: Dictionary) -> void:
     var pos: Variant=data.get("position",[])
     if pos is Array and pos.size()==3:
         var v:=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
-        if v.is_finite() and absf(v.x)<=110 and absf(v.z)<=90 and absf(v.y)<.8:
+        if v.is_finite() and absf(v.x)<=145 and v.z>=-140 and v.z<=90 and absf(v.y)<100:
             global_position=v
             rotation.y=wrapf(float(data.get("yaw",rotation.y)),-PI,PI)
     temperature=clampf(float(data.get("temperature",25)),25.0,132.0)
@@ -343,6 +365,8 @@ func reset_car() -> void:
     _finish_drift(true)
     water.active = false
     global_transform=initial_transform
+    for key in ["SalvageSedan","InstalledParts","FleetCar"]:
+        if has_node(key):get_node(key).rotation = Vector3.ZERO
     speed=0.0
     steering=0.0
     temperature=25.0

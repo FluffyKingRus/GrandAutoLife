@@ -67,6 +67,9 @@ static func car(parent: Control, story: Node, rect: Rect2) -> Control:
     shadow.color = Color(0.13,0.12,0.09,0.25)
     shadow.rotation = -0.07
     parts.add_child(shadow)
+    if story.fleet.model!=0:
+        story.Fleet.preview(parts,story.fleet.model,story)
+        return parts
     var material := ShaderMaterial.new()
     material.shader = SEDAN_SHADER
     material.set_shader_parameter("shell",preload(ART+"sedan_shell.webp"))

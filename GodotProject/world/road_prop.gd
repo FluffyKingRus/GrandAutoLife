@@ -1,0 +1,63 @@
+extends StaticBody3D
+const DAMAGE = [0,.28,.36,.48,.74,1.05]
+var kind := 0
+var day := -1
+var start := Vector3.ZERO
+
+func build(id: int,point: Vector3) -> void:
+    kind = id
+    start = point
+    position = start
+    collision_layer = 64
+    collision_mask = 0
+    var bounds := CollisionShape3D.new()
+    var shape := CylinderShape3D.new()
+    shape.height = .72 if id==0 else 1.65
+    shape.radius = .31 if id<3 else .145
+    bounds.shape = shape
+    bounds.position.y = shape.height*.5
+    add_child(bounds)
+    if id<=1:
+        for i in 5:
+            var piece := CylinderMesh.new()
+            piece.radial_segments = 12
+            piece.height = .15
+            piece.top_radius = .29-.05*(i+1) if id==0 else .33
+            piece.bottom_radius = .29-.05*i if id==0 else .33
+            var band := MeshInstance3D.new()
+            band.mesh = piece
+            var paint := StandardMaterial3D.new()
+            paint.albedo_color = Color("#ff7426" if id==0 else "#bd4834") if i%2==0 else Color("#ffedbd")
+            band.material_override = paint
+            add_child(band)
+            band.position.y = .075+i*.15
+    elif id==2:
+        get_parent()._box(self,Vector3(0,.46,0),Vector3(.68,.92,.6),"#367361")
+        get_parent()._box(self,Vector3(0,.95,0),Vector3(.75,.11,.68),"#183c3c")
+    else:
+        var h: float = [2.4,3.8,4.4][id-3]
+        get_parent()._box(self,Vector3(0,h*.5,0),Vector3(.15,h,.15),"#986444" if id==4 else "#475161")
+        if id==3:
+            get_parent()._box(self,Vector3(0,2.1,0),Vector3(.86,.86,.08),"#2163b6")
+            get_parent()._box(self,Vector3(0,2.1,0),Vector3(.64,.13,.11),"#fffee9")
+        if id==5:
+            get_parent()._box(self,Vector3(.44,h,0),Vector3(1.02,.16,.29),"#475161")
+            get_parent()._box(self,Vector3(.7,h-.11,0),Vector3(.49,.08,.28),"#ffe394")
+
+func knock(direction: Vector3,today: int,speed: float) -> int:
+    if day>=0:return 0
+    day = today
+    collision_layer = 0
+    var axis := direction.normalized()
+    rotation.y = atan2(axis.x,axis.z)
+    var tween := create_tween().set_parallel()
+    tween.tween_property(self,"rotation:x",PI*.5 if kind>=2 else PI*2.5,.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+    tween.tween_property(self,"position",start+axis*(minf(speed*.46,5.0) if kind<3 else .18)+Vector3.UP*(.33 if kind<3 else .1),.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    return roundi(clampf(speed*DAMAGE[kind],0,15))
+
+func reset_day() -> void:
+    if day<0:return
+    day = -1
+    position = start
+    rotation = Vector3.ZERO
+    collision_layer = 64

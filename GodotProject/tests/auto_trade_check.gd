@@ -27,15 +27,15 @@ func _initialize() -> void:
     ui._sell(true)
     check(hero.rubles==202500 and story.business.needs_shell,"First sale at cottage")
     check(not story.sell_first_car(true),"No duplicate first sale")
-    ui._visit("Авторынок")
+    ui._visit("Автосалон")
     var before: int = hero.rubles
-    trade.transact(story,"Авторынок","acquire",-35000)
+    trade.transact(story,"Автосалон","acquire",-35000)
     check(hero.rubles==before and trade.owned.is_empty(),"Cannot buy dealer early")
-    var price: int = trade.purchase_price(story,"Авторынок")
+    var price: int = trade.purchase_price(story,"Автосалон")
     check(trade.purchase_price(story,"Гаражи")<price,"Private discount")
     ui.list.find_child("buy",true,false).pressed.emit()
     check(trade.ready(story) and hero.rubles==before-price and story.installed.size()==story.total_slots(),"Buy used car")
-    var base: int = trade.price(story,"Авторынок")
+    var base: int = trade.price(story,"Автосалон")
     for shop in trade.PREP:
         ui._visit(shop)
         var cost: int = trade.PREP[shop][0]
@@ -47,7 +47,7 @@ func _initialize() -> void:
         var paid: int = hero.rubles
         trade.transact(story,shop,"prepare",-cost)
         check(trade.prepared.has(shop) and paid==hero.rubles,"Service charged once")
-    var regular: int = trade.price(story,"Авторынок")
+    var regular: int = trade.price(story,"Автосалон")
     var premium: int = trade.price(story,"Гаражи")
     check(regular==base+1240 and premium>regular,"Preparation and garage premium")
     ui._visit("Гаражи")
@@ -56,7 +56,7 @@ func _initialize() -> void:
     check(hero.rubles==before+premium and story.business.needs_shell and trade.prepared.is_empty(),"Private sale, clear car bonuses")
     trade.transact(story,"Гаражи","buy",-trade.purchase_price(story,"Гаражи"))
     check(story.business.needs_shell and trade.wait_days(1)==3 and trade.wait_days(4)==0,"Rare private offers")
-    ui._visit("Авторынок")
+    ui._visit("Автосалон")
     ui.list.find_child("buy",true,false).pressed.emit()
     ui.list.find_child("sell",true,false).pressed.emit()
     check(story.business.needs_shell and story.business.first_sale,"Repeat dealer sale")

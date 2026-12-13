@@ -435,7 +435,7 @@ func _process(delta: float) -> void:
     var speed:=float(car.get("speed"))
     drive_buttons["car_brake"].text = "ТОРМОЗ" if speed > 0.0 else "НАЗАД"
     drive_speed.text=str(roundi(absf(speed)*3.6))+" км/ч"+(" · R" if speed<-.1 else "")
-    drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
+    drive_temp.text="Мотор %d° · Авто %d%% · Бак %d%%" % [roundi(car.temperature),story.car_condition(),story.district.state.fuel]
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
     drive_exit.disabled = car.water.active
     drive_notice.text = "Дрифт  %d ★   ×%d\nРепутация  %d ★" % [floori(car.chain),car.multiplier,story.reputation] if car.grace>0 else str(car.get("status_text"))

@@ -1,7 +1,7 @@
 extends RefCounted
-const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Авторынок":35000}
+const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Автосалон":35000}
 const PREP := {"Автомойка":[100,270,"Мойка"],"Автосервис":[290,620,"Обслуживание"],"Шиномонтаж":[150,350,"Балансировка"]}
-const DEALER := "Авторынок"
+const DEALER := "Автосалон"
 const PRIVATE := "Гаражи"
 const HOUSE := "Дом бабушки"
 var owned := {}
@@ -18,6 +18,10 @@ func restore(data: Dictionary) -> void:
     owned = data.get("owned",{}).duplicate()
     staff = data.get("staff",{}).duplicate()
     prepared = data.get("prepared",{}).duplicate()
+    for entries in [owned,staff]:
+        if entries.has("Авторынок"):
+            entries[DEALER] = entries["Авторынок"]
+            entries.erase("Авторынок")
     last_private = int(data.get("last_private",0))
     elapsed = float(data.get("elapsed",0))
 
@@ -51,11 +55,15 @@ func wait_days(day: int) -> int:
 
 func price(story, id: String) -> int:
     var value: int = 500+story.installed_total()*175+story.car_condition()*28
+    value += story.Fleet.VALUES[story.fleet.model]+(650 if story.fleet.tune else 0)
     for shop in prepared:value += PREP[shop][1]
     return roundi(value*1.22) if id==PRIVATE else value
 
+func offer(story,id: String) -> int:
+    return posmod(story.economy.day(),story.Fleet.IDS.size())
+
 func purchase_price(story, id: String) -> int:
-    var base := 3250+quality(story)*30
+    var base: int = 3250+quality(story)*30+story.Fleet.VALUES[offer(story,id)]
     return roundi(base*.70) if id==PRIVATE else base
 
 func quality(story) -> int:
@@ -71,7 +79,7 @@ func quote(story, id: String, action: String) -> int:
     return 0
 
 func transact(story, id: String, action: String, expected: int) -> String:
-    if story.save_blocked or story.is_driving() or not story.business.first_sale:return "Сначала продай машину бабушке."
+    if story.save_blocked or (story.is_driving() and (action!="prepare" or story.location!="bay")) or (not story.business.first_sale and action!="prepare"):return "Сначала продай машину бабушке."
     if not COST.has(id):return "Точка недоступна."
     var day: int = story.economy.day()
     var vehicle := action in ["sell","buy"]
@@ -81,6 +89,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
     if amount!=expected:return "Цена изменилась. Проверь предложение."
     var balance: int = story.player.rubles
     if balance+amount<0:return "Не хватает %d ₽" % (-amount-balance)
+    var prior_fleet: Dictionary = story.fleet.snapshot()
     var old := snapshot()
     var economy: Dictionary = story.economy.snapshot()
     var car: Dictionary = story.chassis.snapshot()
@@ -110,6 +119,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
             label = "Автомобиль продан"
         "buy":
             if not empty:return "Сначала освободи место во дворе."
+            story.fleet.choose(offer(story,id),true)
             story.install_used_car(quality(story),"used")
             label = "Машина доставлена во двор"
         _:return "Сделка недоступна."
@@ -120,6 +130,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
     story.player.rubles = balance+amount
     story.economy.record("buy" if amount<0 else "sell",{"name":id+" · "+label},amount)
     if not story._save():
+        story.fleet.restore(prior_fleet)
         restore(old)
         story.economy.restore(economy)
         story.installed = parts

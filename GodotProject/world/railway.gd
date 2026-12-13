@@ -1,5 +1,5 @@
 extends Node3D
-## Visual freight service. A single physical route; delivery economy not implemented.
+## Freight cycle connected to the processing plant.
 var curve := Curve3D.new()
 var consist: Array[Node3D] = []
 var length := 0.0
@@ -19,6 +19,9 @@ func _ready() -> void:
         return
     var rail_mesh := track.instantiate() as Node3D
     add_child(rail_mesh)
+    var hill := rail_mesh.find_child("RailTunnelHill",true,false) as MeshInstance3D
+    hill.create_trimesh_collision()
+    for body in hill.find_children("*","StaticBody3D",false,false):body.collision_layer = 8
     if rail_mesh.find_child("RailTunnelPortal",true,false)==null:
         push_error("Rail portal missing")
     var data: Variant = JSON.parse_string(file.get_as_text())
@@ -54,9 +57,14 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
     if consist.size()!=3:
         return
+    var previous := clock
     clock+=maxf(0.0,delta)
     var travel := (length-END_MARGIN-START)/SPEED
     var t := fposmod(clock,2.0*(travel+PAUSE))
+    var cycle := 2.0*(travel+PAUSE)
+    if floori((clock-PAUSE)/cycle)>floori((previous-PAUSE)/cycle):
+        var story = get_parent().get_node_or_null("Story")
+        if story:story.district.dispatch(story)
     var s := START
     if t<PAUSE:
         s=START

@@ -5,7 +5,8 @@ static func show_site(ui) -> void:
     var story = ui.story
     var trade = story.trade
     var id: String = ui.site_id
-    ui._head("‹ Город","town")
+    if ui.page=="bay":ui._head("‹ Ехать","",ui._leave_bay)
+    else:ui._head("‹ Город","town")
     var panel: PanelContainer = ui._panel(Rect2(12,420,616,422))
     panel.set_meta("anchor",1.0)
     ui.sheet = ui.TouchScroll.new()
@@ -17,8 +18,15 @@ static func show_site(ui) -> void:
     ui.sheet.add_child(ui.list)
     ui._text(ui.list,id,30).modulate = Color("#ffcd68")
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
+    if ui.page=="bay":
+        _services(ui,id)
+        return
     if id==Trade.PRIVATE:
         ui._button(ui.list,"Контейнеры · клуб ГСК",ui.go.bind("club"),true)
+    if not id in [Trade.HOUSE,Trade.DEALER]:
+        _district(ui,id)
+        if id=="Дом игрока" and story.district.state.home:ui._button(ui.list,"Моя коллекция",ui.go.bind("collection"))
+        if not Trade.COST.has(id):return
     if id==Trade.HOUSE:
         if story.business.first_sale:
             ui._text(ui.list,"«Нашу с дедом машину я теперь сразу узнаю. Спасибо, что привёз!»",24)
@@ -30,7 +38,7 @@ static func show_site(ui) -> void:
             ui._text(ui.list,"Бабушка ищет старую «копейку» на ходу.",24)
             ui._button(ui.list,"К машине",ui._open_garage)
         return
-    if not story.business.first_sale:
+    if not story.business.first_sale and not Trade.PREP.has(id):
         ui._text(ui.list,"Первая покупательница ждёт тебя дома. После сделки откроются предприятия.",23)
         ui._button(ui.list,"К дому бабушки",ui._visit.bind(Trade.HOUSE),true)
         return
@@ -39,20 +47,20 @@ static func show_site(ui) -> void:
         if id==Trade.PRIVATE:ui._text(ui.list,"Частники · одна сделка раз в три дня. Покупают на 22% дороже, продают на 30% дешевле.",20)
         if wait>0:
             ui._text(ui.list,"Следующая встреча · день %d" % (story.economy.day()+wait),23)
-            ui._button(ui.list,"На авторынок",ui._visit.bind(Trade.DEALER))
+            ui._button(ui.list,"В автосалон",ui._visit.bind(Trade.DEALER))
         elif story.business.needs_shell:
-            ui._text(ui.list,"Классика · с пробегом · состояние %d%%" % trade.quality(story),22)
+            ui._text(ui.list,"%s · с пробегом · состояние %d%%" % [story.Fleet.NAMES[trade.offer(story,id)],trade.quality(story)],22)
             _offer(ui,id,"buy","Купить машину")
             if id==Trade.DEALER:ui._button(ui.list,"Предложения в гаражах",ui._visit.bind(Trade.PRIVATE))
             ui._button(ui.list,"Взять кузов на свалке",ui.go.bind("garage"))
         elif trade.ready(story):
-            ui._text(ui.list,"Классика · %d%% · %d из %d деталей" % [story.car_condition(),story.installed_total(),story.total_slots()],22)
+            ui._text(ui.list,"%s · %d%% · %d из %d деталей" % [story.Fleet.NAMES[story.fleet.model],story.car_condition(),story.installed_total(),story.total_slots()],22)
             _offer(ui,id,"sell","Продать машину")
             if id==Trade.DEALER:
                 var days: int = trade.wait_days(story.economy.day())
                 var offer := "Гаражи · %d ₽" % trade.price(story,Trade.PRIVATE) if days==0 else "Гаражи · через %d дн." % days
                 ui._button(ui.list,offer,ui._visit.bind(Trade.PRIVATE))
-            ui._text(ui.list,"Подготовка повышает оценку. Подъедь к зданию и выйди из машины.",20)
+            ui._text(ui.list,"Подготовка повышает оценку. Остановись в боксе на секунду.",20)
             for shop in Trade.PREP:
                 var detail := "готово" if trade.prepared.has(shop) else "+%d ₽" % Trade.PREP[shop][1]
                 ui._button(ui.list,shop+" · "+detail,ui._visit.bind(shop))
@@ -66,12 +74,12 @@ static func show_site(ui) -> void:
         elif not trade.ready(story):
             ui._text(ui.list,"Для подготовки нужна машина на ходу.",22)
         elif trade.near(story,id):
-            ui._text(ui.list,"Прибавка к цене на авторынке +%d ₽" % service[1],22)
+            ui._text(ui.list,"Прибавка к цене в автосалоне +%d ₽" % service[1],22)
             _offer(ui,id,"prepare",service[2])
         else:
-            ui._text(ui.list,"Подъедь к зданию на 11 м или ближе и выйди. %s за %d ₽ добавит %d ₽ к оценке." % [service[2],service[0],service[1]],22)
+            ui._text(ui.list,"Заедь в бокс и остановись. %s за %d ₽ добавит %d ₽ к оценке." % [service[2],service[0],service[1]],22)
             ui._button(ui.list,"За руль",ui._drive,true)
-        ui._button(ui.list,"На авторынок",ui._visit.bind(Trade.DEALER))
+        ui._button(ui.list,"В автосалон",ui._visit.bind(Trade.DEALER))
     ownership(ui,id)
 
 static func ownership(ui,id: String) -> void:
@@ -91,3 +99,22 @@ static func _offer(ui,id: String,action: String,caption: String) -> void:
     var button: Button = ui._button(ui.list,caption+" · %d ₽" % absi(amount),ui._deal.bind(id,action,amount),action in ["buy","sell","prepare"])
     button.add_theme_font_size_override("font_size",22)
     button.name = action
+
+static func _district(ui,id: String) -> void:
+    var area = ui.story.district
+    var detail: String = area.describe(ui.story,id)
+    if detail!="":ui._text(ui.list,detail,21)
+    for row in area.offers(ui.story,id):
+        var caption: String = row[1]+(" · %d ₽" % abs(int(row[2])) if row[2]!=0 else "")
+        ui._button(ui.list,caption,ui._district_action.bind(row))
+
+static func _services(ui,id: String) -> void:
+    var stage: PanelContainer = ui._panel(Rect2(18,112,604,290))
+    stage.set_meta("anchor",.54)
+    ui.car_preview = ui.Yard.car(ui.frame,ui.story,Rect2(40,123,560,260))
+    ui.car_preview.set_meta("anchor",.54)
+    _district(ui,id)
+    var service: Array = Trade.PREP[id]
+    if ui.story.trade.prepared.has(id):ui._text(ui.list,"Готово · к оценке +%d ₽" % service[1],23)
+    elif ui.story.trade.ready(ui.story):_offer(ui,id,"prepare",service[2])
+    ui._button(ui.list,"Продолжить поездку",ui._leave_bay,true)
