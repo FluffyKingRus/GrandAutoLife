@@ -1,6 +1,6 @@
 {
-  "build": "036",
+  "build": "037",
   "map": "portrait-scrapyard",
-  "reason": "Twelve businesses with five visible levels, level-one starting city and building checks",
-  "source_commit": "4f00602b685dc62667fb93ca05cceae4c6d999b3"
+  "reason": "Fleet, vehicle registration, personal garages, pedestrians, impound and scrapyard campaign",
+  "source_commit": "552c3674d43ec9d1d25b83e1ccf7bfcae546af78"
 }
