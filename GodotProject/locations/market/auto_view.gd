@@ -17,6 +17,8 @@ static func show_site(ui) -> void:
     ui.sheet.add_child(ui.list)
     ui._text(ui.list,id,30).modulate = Color("#ffcd68")
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
+    if id==Trade.PRIVATE:
+        ui._button(ui.list,"Контейнеры · клуб ГСК",ui.go.bind("club"),true)
     if id==Trade.HOUSE:
         if story.business.first_sale:
             ui._text(ui.list,"«Нашу с дедом машину я теперь сразу узнаю. Спасибо, что привёз!»",24)

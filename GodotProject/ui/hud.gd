@@ -438,7 +438,7 @@ func _process(delta: float) -> void:
     drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
     drive_exit.disabled = car.water.active
-    drive_notice.text = "Дрифт" if car.drift_left>0 and absf(car.lateral_speed)>.9 else str(car.get("status_text"))
+    drive_notice.text = "Дрифт  %d ★   ×%d\nРепутация  %d ★" % [floori(car.chain),car.multiplier,story.reputation] if car.grace>0 else str(car.get("status_text"))
     if story.location=="drive" and car.assembly_ready and not story.claimed.has("trial"):
         drive_notice.text += "\nОбкатка · %d / 50 м" % story.trial_meters
 func _drive_press(id: int, action: String) -> void:

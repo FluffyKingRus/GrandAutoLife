@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
     var car = story.chassis
     var driving: bool = car.driving and not car.water.active
     var in_city: bool = story.location in ["town","site"] or car.driving
-    _loop("yard",story.location=="yard")
+    _loop("yard",story.location in ["yard","club"])
     _loop("market",story.location=="market")
     var slip: float = absf(car.lateral_speed)
     var drifting: bool = driving and car.drift_left>0 and car.speed>2 and slip>.55

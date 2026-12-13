@@ -9,6 +9,11 @@ const Water = preload("res://world/water_recovery.gd")
 var water := Water.new()
 var impact_speed := 0.0
 var lateral_speed := 0.0
+var chain := 0.0
+var drift_seconds := 0.0
+var grace := 0.0
+var multiplier := 1
+var drift_side := 0
 var drift_left := 0.0
 var brake_window := 0.0
 var brake_was_down := false
@@ -109,7 +114,34 @@ func _exit_point() -> Dictionary:
         if get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
             return {"point":point}
     return {}
+func _finish_drift(crashed: bool) -> void:
+    var points := floori(chain)
+    if points>0 and not crashed:
+        var record: int = story.drift_record
+        story.drift_record = maxi(record,points)
+        if story.earn_reputation(points):status_text = "Дрифт  +%d ★" % points
+        else:story.drift_record = record
+    chain = 0.0
+    drift_seconds = 0.0
+    grace = 0.0
+    multiplier = 1
+    drift_side = 0
+
+func _score_drift(delta: float, distance: float) -> void:
+    if drift_left>0 and impact_timer<=0 and speed>2.8 and absf(lateral_speed)>.9 and distance>.001:
+        drift_seconds += delta
+        var side := int(signf(lateral_speed))
+        if drift_side!=0 and side!=drift_side:multiplier = mini(5,multiplier+1)
+        drift_side = side
+        grace = .7
+        if drift_seconds>=.18:
+            chain += distance * clampf(absf(lateral_speed)/speed,.15,.85) * 4 * multiplier
+    elif grace>0:
+        grace = maxf(0,grace-delta)
+        if grace==0:_finish_drift(false)
+
 func _leave() -> void:
+    _finish_drift(false)
     var result:=_exit_point()
     if result.is_empty() and story.get("location") == "drive":
         # The town returns to the map without placing a walking avatar.
@@ -152,6 +184,7 @@ func resolve_vehicle_hit(other: PhysicsBody3D, normal: Vector3, incoming: Vector
     _impact_wear(closing)
 
 func _impact_wear(closing: float) -> void:
+    if closing>0:_finish_drift(true)
     if closing <= 2.0 or impact_timer > 0:return
     story.call("damage_car",maxi(1,roundi(closing*.55)))
     story.call("_save")
@@ -230,6 +263,7 @@ func _physics_process(delta: float) -> void:
     if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
     impact_timer=maxf(0.0,impact_timer-delta)
     var motion := _steering_motion(delta,brake,gas)
+    var start := global_position
     if motion.length_squared() > 0.00000001:
         var next_pos:=global_position+motion
         var supported := _ground_ok(next_pos)
@@ -237,6 +271,7 @@ func _physics_process(delta: float) -> void:
             var prior := global_position
             var hit := move_and_collide(motion)
             if not supported and Water.over_sea(self,global_position):
+                _finish_drift(true)
                 water.begin(self,motion/delta)
                 speed = 0.0
                 lateral_speed = 0.0
@@ -264,6 +299,7 @@ func _physics_process(delta: float) -> void:
         else:
             speed = 0.0
             lateral_speed = 0.0
+    _score_drift(delta,Vector2(global_position.x-start.x,global_position.z-start.z).length())
     var components:=story.get("component_root") as Node3D
     for pivot in components.get_children():
         if String(pivot.name).begins_with("WheelSteer"):
@@ -304,6 +340,7 @@ func restore(data: Dictionary) -> void:
         driver.global_position=to_global(Vector3(3,.03,0))
         driver.set("last_safe",driver.global_position)
 func reset_car() -> void:
+    _finish_drift(true)
     water.active = false
     global_transform=initial_transform
     speed=0.0

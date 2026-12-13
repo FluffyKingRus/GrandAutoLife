@@ -16,6 +16,11 @@ var business := Business.new()
 # Empty in the walking scene. The town scene selects places directly.
 const AutoTrade = preload("res://game/auto_trade.gd")
 var trade := AutoTrade.new()
+const Club = preload("res://game/container_club.gd")
+var club := Club.new()
+var reputation := 0
+var drift_record := 0
+var guided := true
 var location := ""
 signal business_changed
 var market_ready:=false
@@ -505,6 +510,17 @@ func search(id: String) -> String:
     var prior_searched := searched.duplicate()
     var prior_stage := stage
     var prior_progress := [player.get("xp"), player.get("level"), player.get("xp_goal")]
+    # Swap within the day's finite supply, even if the player picks a different pile.
+    var donor: Array = []
+    var donor_index := -1
+    if stage==1 and world.has_node("GameUI/Locations") and stock.back()!="wheel":
+        for batch in remaining.values():
+            if batch.has("wheel"):
+                donor = batch
+                donor_index = batch.find("wheel")
+                donor[donor_index] = stock.back()
+                stock[-1] = "wheel"
+                break
     var part_id: String=stock.pop_back()
     var item: Dictionary={"uid":str(next_item_id),"id":part_id,"name":PARTS[part_id],"condition":randi_range(25,75),"source":id}
     next_item_id+=1
@@ -513,6 +529,7 @@ func search(id: String) -> String:
     stage=2
     player.call("add_xp",10)
     if not _save():
+        if donor_index>=0:donor[donor_index] = "wheel"
         remaining[id] = prior_stock
         searched = prior_searched
         stage = prior_stage
@@ -816,6 +833,10 @@ func reset_progress() -> bool:
     claimed.clear()
     business=Business.new()
     trade.restore({})
+    club = Club.new()
+    reputation = 0
+    drift_record = 0
+    guided = true
     economy=Economy.new()
     calendar_changed.emit()
     save_timer=0.0
@@ -839,7 +860,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -859,6 +880,10 @@ func _restore() -> void:
     world.drive_distance = clampf(float(data.get("drive_distance",world.DRIVE_DEFAULT_DISTANCE)),world.DRIVE_MIN_DISTANCE,world.MAX_DISTANCE)
     trial_meters = clampf(float(data.get("trial_meters",0)),0,TRIAL_METERS)
     claimed = data.get("claimed",{}) if data.get("claimed") is Dictionary else {}
+    club.restore(data.get("club",{}))
+    reputation = maxi(0,int(data.get("reputation",0)))
+    drift_record = maxi(0,int(data.get("drift_record",0)))
+    guided = bool(data.get("guided",true))
     trade.restore(data.get("auto_trade",{}))
     business.restore(data.get("business", {}))
     profile=data["profile"]
@@ -961,3 +986,18 @@ func sell_first_car(return_change: bool) -> bool:
     sound_requested.emit("sell")
     business_changed.emit()
     return true
+
+
+func install_used_car(quality: int, source: String) -> void:
+    for part in COMPLETE:
+        for slot in COMPLETE[part]:
+            installed.append({"id":part,"name":PARTS[part],"slot":slot,"condition":quality,"uid":str(next_item_id),"source":source})
+            next_item_id += 1
+    business.needs_shell = false
+
+func earn_reputation(points: int) -> bool:
+    if points<=0 or save_blocked:return false
+    reputation += points
+    if _save():return true
+    reputation -= points
+    return false

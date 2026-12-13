@@ -110,11 +110,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
             label = "Автомобиль продан"
         "buy":
             if not empty:return "Сначала освободи место во дворе."
-            for part in story.COMPLETE:
-                for slot in story.COMPLETE[part]:
-                    story.installed.append({"id":part,"name":story.PARTS[part],"slot":slot,"condition":quality(story),"uid":str(story.next_item_id),"source":"used"})
-                    story.next_item_id += 1
-            story.business.needs_shell = false
+            story.install_used_car(quality(story),"used")
             label = "Машина доставлена во двор"
         _:return "Сделка недоступна."
     if vehicle:
