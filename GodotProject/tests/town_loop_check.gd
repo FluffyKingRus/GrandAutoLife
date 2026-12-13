@@ -47,15 +47,12 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
-    check(ui.pins.size()==5,"Each additional building has a sign")
+    check(ui.pins.size()==7,"Each additional building has a sign")
     for i in ui.places.size():
         var place: Dictionary = ui.places[i]
         ui.pins[i].pressed.emit()
-        town._apply_camera()
-        ui._place_markers()
-        check(ui.pins[i].visible and ui.page=="town","Focus "+place.caption+" from its sign")
-        for point in place.corners:
-            check(ui.pins[i].get_global_rect().end.y<=town.camera.unproject_position(point).y,"Sign above "+place.caption)
+        check(ui.page=="site" and ui.site_id==place.caption,"Open "+place.caption+" from its sign")
+        ui.go("town")
         var roof_point: Vector3 = place.center
         if place.caption=="Гаражи":
             # The center lies between the two rows. Tap the first garage roof.
@@ -63,7 +60,9 @@ func run_loop() -> bool:
             roof_point = garage.global_position+place.target.global_basis*Vector3(0,2.7,-2.5)
         town._focus = Vector2.ZERO
         ui.pick_place(town.camera.unproject_position(roof_point))
-        check(town._focus.is_equal_approx(Vector2(place.center.x,place.center.z)),"Tap "+place.caption+" directly")
+        check(ui.page=="site" and ui.site_id==place.caption,"Tap "+place.caption+" directly")
+        ui.go("town")
+    town._yaw = initial_yaw
     ui._initial_view()
     ui.market_marker.pressed.emit()
     check(story.location == "market","Market sign opens the shop")

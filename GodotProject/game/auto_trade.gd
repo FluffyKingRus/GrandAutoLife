@@ -1,0 +1,137 @@
+extends RefCounted
+const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Авторынок":35000}
+const PREP := {"Автомойка":[100,270,"Мойка"],"Автосервис":[290,620,"Обслуживание"],"Шиномонтаж":[150,350,"Балансировка"]}
+const DEALER := "Авторынок"
+const PRIVATE := "Гаражи"
+const HOUSE := "Дом бабушки"
+var owned := {}
+var staff := {}
+var prepared := {}
+var last_private := 0
+var elapsed := 0.0
+var sites := {}
+
+func snapshot() -> Dictionary:
+    return {"owned":owned.duplicate(),"staff":staff.duplicate(),"prepared":prepared.duplicate(),"last_private":last_private,"elapsed":elapsed}
+
+func restore(data: Dictionary) -> void:
+    owned = data.get("owned",{}).duplicate()
+    staff = data.get("staff",{}).duplicate()
+    prepared = data.get("prepared",{}).duplicate()
+    last_private = int(data.get("last_private",0))
+    elapsed = float(data.get("elapsed",0))
+
+func advance(seconds: float) -> int:
+    if staff.is_empty():return 0
+    elapsed += seconds
+    var ticks := floori(elapsed/60.0)
+    elapsed -= ticks*60
+    var earnings := 0
+    for id in staff:
+        if owned.has(id):earnings += ticks*roundi(COST[id]*.0125)
+    return earnings
+
+func missing(story) -> PackedStringArray:
+    var names := PackedStringArray()
+    if story.business.level<1:names.append("Свалка")
+    for id in COST:
+        if id!=DEALER and not owned.has(id):names.append(id)
+    return names
+
+func ready(story) -> bool:
+    return not story.business.needs_shell and story.can_roll() and story.component_condition("engine")>0
+
+func near(story, id: String) -> bool:
+    return sites.has(id) and story.chassis.global_position.distance_to(sites[id])<=11.0
+
+func wait_days(day: int) -> int:
+    var next := day+posmod(1-day,3)
+    if next==last_private:next+=3
+    return next-day
+
+func price(story, id: String) -> int:
+    var value: int = 500+story.installed_total()*175+story.car_condition()*28
+    for shop in prepared:value += PREP[shop][1]
+    return roundi(value*1.22) if id==PRIVATE else value
+
+func purchase_price(story, id: String) -> int:
+    var base := 3250+quality(story)*30
+    return roundi(base*.70) if id==PRIVATE else base
+
+func quality(story) -> int:
+    return 40+posmod(story.economy.day()*13,36)
+
+func quote(story, id: String, action: String) -> int:
+    match action:
+        "acquire":return -int(COST[id])
+        "hire":return -900
+        "prepare":return -int(PREP[id][0])
+        "sell":return price(story,id)
+        "buy":return -purchase_price(story,id)
+    return 0
+
+func transact(story, id: String, action: String, expected: int) -> String:
+    if story.save_blocked or story.is_driving() or not story.business.first_sale:return "Сначала продай машину бабушке."
+    if not COST.has(id):return "Точка недоступна."
+    var day: int = story.economy.day()
+    var vehicle := action in ["sell","buy"]
+    if vehicle and (not id in [DEALER,PRIVATE] or (id==PRIVATE and wait_days(day)>0)):return "Сейчас предложений нет."
+    if action=="prepare" and not PREP.has(id):return "Услуга недоступна."
+    var amount := quote(story,id,action)
+    if amount!=expected:return "Цена изменилась. Проверь предложение."
+    var balance: int = story.player.rubles
+    if balance+amount<0:return "Не хватает %d ₽" % (-amount-balance)
+    var old := snapshot()
+    var economy: Dictionary = story.economy.snapshot()
+    var car: Dictionary = story.chassis.snapshot()
+    var parts: Array = story.installed.duplicate(true)
+    var uid: int = story.next_item_id
+    var empty: bool = story.business.needs_shell
+    var label := ""
+    match action:
+        "acquire":
+            if owned.has(id):return "Уже куплено."
+            if id==DEALER and not missing(story).is_empty():return "Сначала купи остальные предприятия."
+            owned[id] = true
+            label = "Куплено предприятие"
+        "hire":
+            if not owned.has(id) or staff.has(id):return "Найм недоступен."
+            staff[id] = true
+            label = "Сотрудник нанят"
+        "prepare":
+            if prepared.has(id) or not ready(story):return "Подготовка недоступна."
+            if not near(story,id):return "Сначала припаркуй машину у здания."
+            prepared[id] = true
+            label = PREP[id][2]
+        "sell":
+            if not ready(story):return "Нужна машина на ходу."
+            story.installed.clear()
+            story.business.needs_shell = true
+            label = "Автомобиль продан"
+        "buy":
+            if not empty:return "Сначала освободи место во дворе."
+            for part in story.COMPLETE:
+                for slot in story.COMPLETE[part]:
+                    story.installed.append({"id":part,"name":story.PARTS[part],"slot":slot,"condition":quality(story),"uid":str(story.next_item_id),"source":"used"})
+                    story.next_item_id += 1
+            story.business.needs_shell = false
+            label = "Машина доставлена во двор"
+        _:return "Сделка недоступна."
+    if vehicle:
+        if id==PRIVATE:last_private = day
+        prepared.clear()
+        story.chassis.reset_car()
+    story.player.rubles = balance+amount
+    story.economy.record("buy" if amount<0 else "sell",{"name":id+" · "+label},amount)
+    if not story._save():
+        restore(old)
+        story.economy.restore(economy)
+        story.installed = parts
+        story.business.needs_shell = empty
+        story.next_item_id = uid
+        story.player.rubles = balance
+        if vehicle:story.chassis.restore(car)
+        return story.save_status
+    if vehicle:story._rebuild_car()
+    story.sound_requested.emit("sell" if amount>0 else "buy")
+    return "%s · %+d ₽" % [label,amount]

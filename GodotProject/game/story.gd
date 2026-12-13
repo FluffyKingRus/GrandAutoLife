@@ -14,6 +14,8 @@ var trade_feedback:=""
 const Business = preload("res://locations/scrapyard/business.gd")
 var business := Business.new()
 # Empty in the walking scene. The town scene selects places directly.
+const AutoTrade = preload("res://game/auto_trade.gd")
+var trade := AutoTrade.new()
 var location := ""
 signal business_changed
 var market_ready:=false
@@ -213,6 +215,11 @@ func _process(delta: float) -> void:
         player.set("rubles", int(player.get("rubles")) + earnings)
         economy.record("sell", {"name":"Запчасти с разборки"}, earnings)
         business_changed.emit()
+    var profit := trade.advance(delta*economy.speed)
+    if profit>0:
+        player.rubles += profit
+        economy.record("sell",{"name":"Прибыль предприятий"},profit)
+        business_changed.emit()
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:
@@ -352,6 +359,7 @@ func damage_engine(amount: int) -> void:
     for part: Dictionary in installed:
         if str(part["id"])=="engine":part["condition"]=maxi(0,int(part["condition"])-amount)
 func damage_car(amount: int) -> void:
+    trade.prepared.clear()
     for part: Dictionary in installed:
         part["condition"]=maxi(0,int(part["condition"])-amount)
 func request(id: String) -> bool:
@@ -807,6 +815,7 @@ func reset_progress() -> bool:
     trial_meters = 0.0
     claimed.clear()
     business=Business.new()
+    trade.restore({})
     economy=Economy.new()
     calendar_changed.emit()
     save_timer=0.0
@@ -830,7 +839,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -850,6 +859,7 @@ func _restore() -> void:
     world.drive_distance = clampf(float(data.get("drive_distance",world.DRIVE_DEFAULT_DISTANCE)),world.DRIVE_MIN_DISTANCE,world.MAX_DISTANCE)
     trial_meters = clampf(float(data.get("trial_meters",0)),0,TRIAL_METERS)
     claimed = data.get("claimed",{}) if data.get("claimed") is Dictionary else {}
+    trade.restore(data.get("auto_trade",{}))
     business.restore(data.get("business", {}))
     profile=data["profile"]
     economy.restore(data.get("economy",{}))

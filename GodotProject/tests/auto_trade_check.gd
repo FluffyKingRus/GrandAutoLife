@@ -1,0 +1,75 @@
+extends SceneTree
+var failures := 0
+
+func check(ok: bool,label: String) -> void:
+    if not ok:
+        push_error(label)
+        failures += 1
+
+func _initialize() -> void:
+    var town = load("res://town.tscn").instantiate()
+    root.add_child.call_deferred(town)
+    await process_frame
+    await physics_frame
+    var ui = town.get_node("GameUI/Locations")
+    var story = town.get_node("Story")
+    var hero = town.get_node("Player")
+    var trade = story.trade
+    story.stage = 2
+    hero.rubles = 200000
+    for part in story.COMPLETE:
+        for i in story.COMPLETE[part]:
+            story.installed.append({"uid":str(story.next_item_id),"id":part,"name":story.PARTS[part],"slot":i,"condition":68})
+            story.next_item_id+=1
+    story._rebuild_car()
+    ui.go("town")
+    ui._visit("Дом бабушки")
+    ui._sell(true)
+    check(hero.rubles==202500 and story.business.needs_shell,"First sale at cottage")
+    check(not story.sell_first_car(true),"No duplicate first sale")
+    ui._visit("Авторынок")
+    var before: int = hero.rubles
+    trade.transact(story,"Авторынок","acquire",-35000)
+    check(hero.rubles==before and trade.owned.is_empty(),"Cannot buy dealer early")
+    var price: int = trade.purchase_price(story,"Авторынок")
+    check(trade.purchase_price(story,"Гаражи")<price,"Private discount")
+    ui.list.find_child("buy",true,false).pressed.emit()
+    check(trade.ready(story) and hero.rubles==before-price and story.installed.size()==story.total_slots(),"Buy used car")
+    var base: int = trade.price(story,"Авторынок")
+    for shop in trade.PREP:
+        ui._visit(shop)
+        var cost: int = trade.PREP[shop][0]
+        trade.transact(story,shop,"prepare",-cost)
+        check(not trade.prepared.has(shop),"Cannot prepare remotely")
+        story.chassis.global_position = trade.sites[shop]+Vector3(0,0,6)
+        ui._visit(shop)
+        ui.list.find_child("prepare",true,false).pressed.emit()
+        var paid: int = hero.rubles
+        trade.transact(story,shop,"prepare",-cost)
+        check(trade.prepared.has(shop) and paid==hero.rubles,"Service charged once")
+    var regular: int = trade.price(story,"Авторынок")
+    var premium: int = trade.price(story,"Гаражи")
+    check(regular==base+1240 and premium>regular,"Preparation and garage premium")
+    ui._visit("Гаражи")
+    before = hero.rubles
+    ui.list.find_child("sell",true,false).pressed.emit()
+    check(hero.rubles==before+premium and story.business.needs_shell and trade.prepared.is_empty(),"Private sale, clear car bonuses")
+    trade.transact(story,"Гаражи","buy",-trade.purchase_price(story,"Гаражи"))
+    check(story.business.needs_shell and trade.wait_days(1)==3 and trade.wait_days(4)==0,"Rare private offers")
+    ui._visit("Авторынок")
+    ui.list.find_child("buy",true,false).pressed.emit()
+    ui.list.find_child("sell",true,false).pressed.emit()
+    check(story.business.needs_shell and story.business.first_sale,"Repeat dealer sale")
+    ui.go("business")
+    story.business_action("upgrade")
+    for id in trade.COST:
+        ui._visit(id) if id!="Рынок" else ui.go("business")
+        ui.list.find_child("acquire",true,false).pressed.emit()
+        ui.list.find_child("hire",true,false).pressed.emit()
+        check(trade.staff.has(id),"Own and staff "+id)
+    var copy = story.AutoTrade.new()
+    copy.restore(story.capture().auto_trade)
+    check(copy.owned.size()==7 and copy.last_private==1 and copy.advance(60)>0,"Save ownership, staff, private cooldown")
+    check(copy.missing(story).is_empty(),"All prerequisites met")
+    print("AUTO_TRADE_CHECK ",failures," failures")
+    quit(1 if failures else 0)

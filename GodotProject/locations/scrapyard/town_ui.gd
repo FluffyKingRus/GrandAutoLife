@@ -36,12 +36,16 @@ var overview_yaw := 0.0
 @onready var market_site: Node3D = world.get_node("Districts/parts_market_lv5")
 var yard_roof := PackedVector3Array()
 var market_roof := PackedVector3Array()
+const AutoView = preload("res://locations/market/auto_view.gd")
+var site_id := ""
 const PLACE_SIGNS := [
     ["Автомойка","Districts/car_wash_lv5","WashCanopy"],
     ["Автосервис","ReferenceLayer/island_lv5","ServiceBuilding"],
     ["Шиномонтаж","ReferenceLayer/island_lv5","TireShop"],
     ["Гаражи","Districts/garage_coop_lv5","GarageRows"],
-    ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"]
+    ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"],
+    ["Авторынок","East/Showroom","ShowRoof"],
+    ["Дом бабушки","East/Cottage","Cabin"]
 ]
 var places: Array[Dictionary] = []
 var pins: Array[Button] = []
@@ -61,6 +65,7 @@ func _ready() -> void:
         var center := roof.to_global(roof.get_aabb().get_center())
         # Service and tyre shop share one lot, but have distinct entrances.
         var target := roof if site==world.get_node("ReferenceLayer/island_lv5") else site
+        story.trade.sites[spec[0]] = center
         places.append({"caption":spec[0],"target":target,"corners":_roof_corners(site,[spec[2]]),"center":center})
     theme = hud.theme.duplicate()
     theme.set_stylebox("normal","Button",hud._box(Color("#173645"),Color("#486674"),2,18))
@@ -153,6 +158,7 @@ func go(next: String) -> void:
     player.collision_layer = 0
     player.collision_mask = 0
     story.location = "yard" if next in ["yard","dialog","garage","business","sale","mentor"] else next
+    if next=="site" and site_id=="Дом бабушки":story.location="yard"
     if next == "town" and story.business.sentence_pending:
         var age := int(player.age)
         story.business.sentence_pending = false
@@ -167,10 +173,10 @@ func go(next: String) -> void:
 
 func _render() -> void:
     _clear()
-    background.visible = page != "town"
+    background.visible = not page in ["town","site"]
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
-    world.visible = page == "town"
+    world.visible = page in ["town","site"]
     world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
@@ -205,9 +211,9 @@ func _render() -> void:
         "mentor":_mentor()
         "garage":_garage()
         "business":_business()
-        "sale":_sale()
+        "site":AutoView.show_site(self)
         "tasks":_tasks()
-    if page in ["town","garage","business","storage","tasks","yard","market"]:_navigation()
+    if page in ["town","garage","business","storage","tasks","yard","market","site"]:_navigation()
     _layout()
     _wallet()
     var first := frame.find_children("*","Button",true,false)
@@ -303,6 +309,8 @@ func _town() -> void:
     var center := _at("",Rect2(550,674,72,72),_initial_view)
     center.set_meta("anchor",1.0)
     _icon_button(center,"map","Показать район")
+    var east := _at("Авторынок ›",Rect2(432,595,190,62),_visit.bind("Авторынок"))
+    east.set_meta("anchor",1.0)
     if result.is_empty():
         if not collapsed:
             var goal := _at(_objective(),Rect2(14,92,535,62),go.bind("tasks"))
@@ -372,17 +380,23 @@ func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
     return corners
 
 func _focus_place(place: Dictionary) -> void:
-    world._focus = Vector2(place.center.x,place.center.z)
-    # Leave space for the sign and top bar even above the tallest roof.
-    var camera: Camera3D = world.get_node("MapCamera")
-    var focus := Vector3(place.center.x,0,place.center.z)
-    var distance := 44.0
-    var upper_slope := tan(deg_to_rad(camera.fov)*.5)*.44
-    for point in place.corners:
-        var offset: Vector3 = point-focus
-        distance = maxf(distance,offset.dot(camera.global_basis.z)+offset.dot(camera.global_basis.y)/upper_slope)
-    world._distance = distance
-    _notice(place.caption+" · Вход пока закрыт")
+    _visit(place.caption)
+
+func _visit(id: String) -> void:
+    site_id = id
+    result = ""
+    var center: Vector3 = story.trade.sites[id]
+    world._yaw = .12 if id in ["Авторынок","Дом бабушки"] else world.INITIAL_YAW
+    world._distance = 29.0 if id=="Дом бабушки" else (42.0 if id=="Авторынок" else 60.0)
+    var back := Vector2(sin(world._yaw),cos(world._yaw))
+    world._focus = Vector2(center.x,center.z)+back*world._distance*.22
+    world._apply_camera()
+    go("site")
+
+func _deal(id: String,action: String,amount: int) -> void:
+    result = story.trade.transact(story,id,action,amount)
+    player.hide()
+    _render()
 
 func _place_markers() -> void:
     if not is_instance_valid(marker) or frame.scale.x <= 0:return
@@ -502,7 +516,8 @@ func _toggle_goal() -> void:
 
 func _refresh_daily_stock() -> void:
     if not visible or external or busy:return
-    if page=="market" and story.market_stall>=0:
+    if page=="site":_render()
+    elif page=="market" and story.market_stall>=0:
         story.trade_feedback = "Наступил новый день. Цены и запасы обновились."
         _render()
     elif page=="yard":_render()
@@ -666,8 +681,10 @@ func _garage() -> void:
     frame.add_child(shade)
     _head("‹ Во двор","yard")
     if story.business.needs_shell:
-        _card(Rect2(16,280,608,320),"Следующий автомобиль")
-        _text(list,"Первая машина уехала к покупательнице.")
+        _card(Rect2(16,255,608,510),"Следующий автомобиль")
+        _text(list,"Место для машины свободно.")
+        _button(list,"Купить на авторынке",_visit.bind("Авторынок"))
+        _button(list,"Частники в гаражах",_visit.bind("Гаражи"))
         if not result.is_empty():_text(list,result)
         _button(list,"Купить кузов · 250 ₽",_work.bind("shell"),true)
         _button(list,"К участку",go.bind("business"))
@@ -716,8 +733,8 @@ func _garage() -> void:
         stack.add_child(hud._progress(story.installed_total(),story.total_slots()))
         summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     var drive := _at("За руль",Rect2(14,766,300,72),_drive,true)
-    var sell := _at("Продать",Rect2(326,766,300,72),go.bind("sale"))
-    sell.disabled = story.business.first_sale or not story.can_roll() or story.component_condition("engine")<=0
+    var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Авторынок" if story.business.first_sale else "Дом бабушки"))
+    sell.disabled = not story.can_roll() or story.component_condition("engine")<=0
     drive.set_meta("anchor",1.0)
     sell.set_meta("anchor",1.0)
 
@@ -736,14 +753,6 @@ func _fit(id: String, slot: int,uid := "") -> void:
         car_preview.position.y += 8
         car_preview.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(car_preview,"position:y",resting_y,0.28)
 
-func _sale() -> void:
-    _head("‹ К машине","garage")
-    _card(Rect2(16,426,608,470),"Первая покупательница")
-    _text(list,"«У нас с дедом такая была. Давно на неё коплю». Договорились на 2 500 ₽. Бабушка по ошибке передаёт 25 000 ₽.")
-    _button(list,"Вернуть лишнее · получить 2 500 ₽",_sell.bind(true),true)
-    _button(list,"Оставить 25 000 ₽",_sell.bind(false))
-    _button(list,"Отложить сделку",go.bind("garage"))
-
 func _sell(honest: bool) -> void:
     if story.sell_first_car(honest):
         go("business")
@@ -759,6 +768,9 @@ func _business() -> void:
     if not result.is_empty():_text(list,result,20)
     job_info = _text(list,"",22)
     _business_changed()
+    if b.first_sale:
+        _button(list,"Авторынок · сделки",_visit.bind("Авторынок"),true)
+        _button(list,"Гаражи · частники",_visit.bind("Гаражи"))
     if b.level < 5:
         var upgrade := _button(list,("Выкупить участок" if b.level==0 else "Ур. %d · %s" % [b.level+1,Business.LEVEL_NAMES[b.level+1]])+" · %d ₽" % Business.PRICES[b.level],_work.bind("upgrade"),true)
         upgrade.disabled = not b.first_sale or player.rubles < Business.PRICES[b.level]
@@ -769,6 +781,13 @@ func _business() -> void:
             _button(list,"Разобрать один кузов · +420 ₽",_work.bind("work"))
             _button(list,"Нанять механика · 650 ₽",_work.bind("hire"))
         scrap_button = _button(list,"Сдать остатки металла · %d ₽" % (b.scrap*Business.SCRAP_VALUE),_work.bind("scrap"))
+
+    if b.first_sale:
+        _text(list,"Городские предприятия",26)
+        AutoView.ownership(self,"Рынок")
+        for id in story.trade.COST:
+            if id in ["Рынок","Гаражи","Авторынок"]:continue
+            _button(list,id+(" · куплено" if story.trade.owned.has(id) else " ›"),_visit.bind(id))
 
 func _business_changed() -> void:
     if is_instance_valid(job_info):
@@ -794,6 +813,7 @@ func _objective() -> String:
     if story.business.first_sale and not story.claimed.has("deal"):return "Первая сделка · забери награду"
     if story.quest_done("trial") and not story.claimed.has("trial"):return "Обкатка · забери награду"
     if story.business.needs_shell:return "Купи кузов для следующей машины"
+    if story.business.first_sale and story.trade.ready(story):return "Авторынок или сделка в гаражах"
     if not story.can_roll():return "Собери машину · %d / %d" % [story.installed_total(),story.total_slots()]
     if story.component_condition("engine")<=0:return "Замени двигатель в гараже"
     if not story.quest_done("trial"):return "Обкатка · %d / 50 м" % story.trial_meters
@@ -811,6 +831,7 @@ func _tasks() -> void:
     else:
         _quest_row("trial","Обкатка","Проедь 50 м за рулём собранной машины. Пробег складывается из всех поездок.")
         _quest_row("deal","Первая сделка","Продай первую машину покупательнице. Откроется выкуп участка.")
+    if story.business.first_sale:_button(list,"Перейти на авторынок",_visit.bind("Авторынок"),true)
     _button(list,"Рынок запчастей",_market)
     if story.can_roll() or story.business.first_sale:_button(list,"На свалку",enter_yard)
 
@@ -988,5 +1009,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
         "yard","dialog":go("town")
         "storage","tasks","profile":go(previous)
         "mentor","business","garage":go("yard")
-        "sale":go("garage")
+        "site":go("town")
     get_viewport().set_input_as_handled()
