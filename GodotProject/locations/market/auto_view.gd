@@ -18,6 +18,9 @@ static func show_site(ui) -> void:
     ui.sheet.add_child(ui.list)
     ui._text(ui.list,id,30).modulate = Color("#ffcd68")
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
+    if id in ["Тюрьма","МРЭО","Штрафстоянка","Мои гаражи"]:
+        ui.Park.show(ui)
+        return
     if ui.page=="bay":
         _services(ui,id)
         return
@@ -39,7 +42,7 @@ static func show_site(ui) -> void:
             ui._button(ui.list,"К машине",ui._open_garage)
         return
     if not story.business.first_sale and not Trade.PREP.has(id):
-        ui._text(ui.list,"Первая покупательница ждёт тебя дома. После сделки откроются предприятия.",23)
+        ui._text(ui.list,"Первая покупательница ждёт тебя дома. После сделки хозяин предложит выкупить свалку.",23)
         ui._button(ui.list,"К дому бабушки",ui._visit.bind(Trade.HOUSE),true)
         return
     if id in [Trade.PRIVATE,Trade.DEALER]:
@@ -55,7 +58,12 @@ static func show_site(ui) -> void:
             ui._button(ui.list,"Взять кузов на свалке",ui.go.bind("garage"))
         elif trade.sellable(story):
             ui._text(ui.list,"%s · %d%% · %d из %d деталей" % [story.Fleet.NAMES[story.fleet.model],story.car_condition(),story.installed_total(),story.total_slots()],22)
-            _offer(ui,id,"sell","Продать машину")
+            if id==Trade.DEALER and story.registry.data.active.plate=="":
+                ui._button(ui.list,"Сначала на учёт · МРЭО",ui.go.bind("registry"),true)
+            else:
+                if story.registry.data.active.plate!="":
+                    ui._button(ui.list,"Номер · "+("оставить себе" if story.registry.data.keep else "отдать с машиной"),ui._registry.bind("keep"))
+                _offer(ui,id,"sell","Продать машину")
             if id==Trade.DEALER:
                 var days: int = trade.wait_days(story.economy.day(),story)
                 var offer := "Гаражи · %d ₽" % trade.price(story,Trade.PRIVATE) if days==0 else "Гаражи · через %d дн." % days
@@ -88,6 +96,8 @@ static func ownership(ui,id: String) -> void:
     if id=="Рынок" and trade.owned.has(id):ui._text(ui.list,"Рынок",23)
     if trade.owned.has(id):
         ui._button(ui.list,"Управлять · %s · ур. %d" % [id,ui.story.firms.level(ui.story,id)],ui._manage.bind(id),true)
+    elif not ui.story.firms.unlocked(ui.story):
+        ui._text(ui.list,"Выкуп · %d ₽. Нужна свалка ур. 3 и первый сотрудник на ней." % trade.COST[id],21)
     elif id==Trade.DEALER and not trade.missing(ui.story).is_empty():
         ui._text(ui.list,"Для выкупа ещё нужны предприятия — "+", ".join(trade.missing(ui.story)),21)
     else:_offer(ui,id,"acquire","Выкупить · "+id)

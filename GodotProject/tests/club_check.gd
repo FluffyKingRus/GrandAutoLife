@@ -32,32 +32,33 @@ func _initialize() -> void:
     var above := 0
     for q in club.GRADES:
         if club.value(q)>club.FEE:above+=1
-    check(above==2 and club.GRADES.size()==5,"Published prize odds")
+    check(above==4 and club.GRADES.size()==10,"Published prize odds")
     player.rubles = 3999
     check(not club.play(story,"join"),"Funds")
-    player.rubles = 10000
+    player.rubles = 30444
     ui._club_action("join",-1)
-    check(player.rubles==6000 and not club.play(story,"join"),"Charge once")
+    check(player.rubles==20000 and not club.play(story,"join"),"Charge once")
     check(not club.play(story,"open",0),"Must draw")
     ui._club_action("draw",3)
     check(club.turn==club.order.find("Вы") and not club.play(story,"draw",0),"One ticket")
     var path := "user://club_test.json"
-    var prize: int = club.lots[club.turn]
-    for i in 5:
+    var prize:=0
+    for i in 10:
+        if i==club.turn:prize=club.lots[i]
         ui._club_action("open",i)
         check(not club.play(story,"open",i),"No replay")
         check(Store.write(path,story.capture())==OK,"Save event")
         var data := Store.read(path)
         club.restore(data.club)
-        check(club.opened==i+1 and club.lots[club.turn]==prize,"Resume event")
+        check(club.opened==i+1 and (i<club.turn or club.lots[club.turn]==prize),"Resume event")
         await process_frame
     check(club.reserve.size()==1 and not club.play(story,"take",0),"Protect occupied yard")
-    check(club.play(story,"sell",0) and player.rubles==6000+club.value(prize) and not club.play(story,"sell",0),"Sell once")
+    check(club.play(story,"sell",0) and player.rubles==20000+club.value(prize) and not club.play(story,"sell",0),"Sell once")
     story.economy.advance(960)
     check(not club.play(story,"join"),"Day five")
     story.economy.advance(240)
     check(club.play(story,"join") and club.play(story,"draw",0),"Day six")
-    for i in 5:check(club.play(story,"open",i),"Next event")
+    for i in 10:check(club.play(story,"open",i),"Next event")
     story.business.needs_shell = true
     ui.go("town")
     check(ui.car_pin==null,"No phantom car")

@@ -33,7 +33,7 @@ static func build(ui) -> void:
         sign.position = Vector2(center-121,y)
         sign.add_theme_stylebox_override("normal",ui.hud._box(Color("#102733f5"),Color("#e4b760"),2,16))
         if i==5:
-            sign.text = "Особые · скоро"
+            sign.text = "Особые товары" if ui.story.registry.special(ui.story) else "Закрыто · ур. 2"
             sign.add_theme_color_override("font_color",Color("#cfbfde"))
     var title: Label = ui._text(ui._panel(Rect2(164,86,312,51)),"Торговый ряд",25)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -148,6 +148,8 @@ func advance(delta: float) -> void:
                 var ahead := _pose(route,fposmod(old+stopping_distance,length))
                 if _overlaps(ahead,player_pose):
                     speed = minf(speed,maxf(0.0,car.velocity.length()-6.0*delta))
+            var civic=get_parent().get_node_or_null("Civic")
+            if civic and civic.stop_for(car):speed=0.
             next = fposmod(old+speed*maxf(delta,0.0),length)
             for stop: float in route.get("stops",[]):
                 if old < stop and next >= stop:

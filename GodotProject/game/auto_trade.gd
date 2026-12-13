@@ -1,5 +1,5 @@
 extends RefCounted
-const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Хостел":800,"АЗС":5600,"Прокат":8800,"Склад":3200,"Автосалон":35000}
+const COST := {"Автомойка":24000,"Шиномонтаж":26500,"Автосервис":36000,"Гаражи":40000,"Переработка":54000,"Рынок":45000,"Хостел":25000,"АЗС":32000,"Прокат":38000,"Склад":28000,"Автосалон":125000}
 const PREP := {"Автомойка":[100,270,"Мойка"],"Автосервис":[290,620,"Обслуживание"],"Шиномонтаж":[150,350,"Балансировка"]}
 const DEALER := "Автосалон"
 const PRIVATE := "Гаражи"
@@ -64,6 +64,7 @@ func price(story, id: String) -> int:
     var value: int = 500+story.installed_total()*175+story.car_condition()*28
     value += story.Fleet.VALUES[story.fleet.model]+(650 if story.fleet.tune else 0)
     for shop in prepared:value += PREP[shop][1]
+    if id==DEALER and story.registry.data.offer=="Авто":value=roundi(value*1.25)
     return roundi(value*1.22) if id==PRIVATE else value
 
 func offer(story,id: String) -> int:
@@ -99,6 +100,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
     var rep: int = story.reputation
     var daily: Dictionary = story.career.data.duplicate(true)
     var hostel: int = story.district.state.hostel
+    var registry: Dictionary=story.registry.data.duplicate(true)
     var prior_fleet: Dictionary = story.fleet.snapshot()
     var old := snapshot()
     var economy: Dictionary = story.economy.snapshot()
@@ -110,6 +112,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
     match action:
         "acquire":
             if owned.has(id):return "Уже куплено."
+            if not story.firms.unlocked(story):return "Свалка ур. 3 → найми первого сотрудника на свалку."
             if id==DEALER and not missing(story).is_empty():return "Сначала купи остальные предприятия."
             owned[id] = true
             if id=="Хостел":story.district.state.hostel=1
@@ -120,10 +123,13 @@ func transact(story, id: String, action: String, expected: int) -> String:
             if prepared.has(id) or not ready(story):return "Подготовка недоступна."
             if not near(story,id):return "Сначала припаркуй машину у здания."
             prepared[id] = true
+            story.registry.mark(id)
             story.career.event(story,"service")
             label = PREP[id][2]
         "sell":
             if not sellable(story):return "Для продажи нужны все 11 исправных деталей."
+            if id==DEALER and story.registry.data.active.plate=="":return "Сначала зарегистрируй автомобиль в МРЭО."
+            story.registry.sold(story,id)
             story.reputation+=40
             if amount>6000:story.career.event(story,"sale")
             story.installed.clear()
@@ -131,6 +137,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
             label = "Автомобиль продан"
         "buy":
             if not empty:return "Сначала освободи место во дворе."
+            story.registry.new_car("Покупка")
             story.fleet.choose(offer(story,id),true)
             story.install_used_car(quality(story),"used")
             label = "Машина доставлена во двор"
@@ -142,6 +149,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
     story.player.rubles = balance+amount
     story.economy.record("buy" if amount<0 else "sell",{"name":id+" · "+label},amount)
     if not story._save():
+        story.registry.data=registry
         story.fleet.restore(prior_fleet)
         story.reputation=rep
         story.career.data=daily

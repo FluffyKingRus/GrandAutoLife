@@ -1,0 +1,120 @@
+extends SceneTree
+var failures:=0
+func check(ok:bool,label:String):
+    if not ok:
+        push_error(label)
+        failures+=1
+
+func _initialize():
+    var town=load("res://town.tscn").instantiate()
+    root.add_child.call_deferred(town)
+    await process_frame
+    await process_frame
+    var u=town.get_node("GameUI/Locations")
+    var civic=town.get_node("Civic")
+    var s=town.get_node("Story")
+    var p=s.player
+    s.set_profile("Тест","777",0,0)
+    s.stage=2
+    p.rubles=100000
+    s.business.first_sale=true
+    var r=s.registry
+    var d=r.data
+    u.go("town")
+    for place in ["МРЭО","Тюрьма","Мои гаражи","Штрафстоянка"]:u._visit(place)
+    u.go("garage")
+    s.business.needs_shell=true
+    var cash=p.rubles
+    s.business_action("shell1")
+    check(s.business.needs_shell and p.rubles==cash,"Tier gate")
+    s.fleet.counts={"classic":9,"nine":1}
+    s.business_action("shell1")
+    check(not s.business.needs_shell and p.rubles==cash-1200,"Ten cheap builds")
+    s.install_used_car(70,"test")
+    s.fleet.award(s)
+    s._rebuild_car()
+    u.go("registry")
+    u._registry("issue")
+    var plate=d.active.plate
+    var first_id=d.active.id
+    check(plate.ends_with("777") and d.active.issued,"Free first number")
+    u._registry("digits","V")
+    check(p.vossens==19 and d.active.plate==plate and d.active.candidate.substr(4)==plate.substr(4),"Paid digits")
+    u._registry("save")
+    u._registry("all","R")
+    check(p.rubles==cash-6200 and d.plates.size()==1,"Alternative currency")
+    u._registry("accept")
+    var keep=d.active.plate
+    check(d.plates.has(plate),"Keep previous")
+    u.go("special")
+    var fee=p.rubles
+    u._registry("sell_plate",plate)
+    check(p.rubles==fee,"Special locked")
+    s.trade.owned["Рынок"]=true
+    s.firms.set_level(s,"Рынок",2)
+    u._registry("sell_plate",plate)
+    u._registry("sell_plate",plate)
+    check(p.rubles==fee+r.price(plate),"One plate sale")
+    for page in u.Park.TITLES:
+        u.go(page)
+        await process_frame
+    u.go("tasks")
+    for i in 13:u._expand(i)
+    u.go("park")
+    u._registry("box",0)
+    u._registry("store",1)
+    check(s.business.needs_shell and r.parked(1),"Garage")
+    u.go("garage")
+    s.business_action("shell")
+    s.install_used_car(82,"test")
+    s.fleet.award(s)
+    s._rebuild_car()
+    s.trade.prepared["Автомойка"]=true
+    u.go("park")
+    u._registry("select",first_id)
+    check(d.active.plate==keep and d.cars.size()==1 and s.trade.prepared.is_empty(),"Swap data")
+    civic.sync()
+    check(s.chassis.has_node("Plates") and civic.fleet.get_child_count()==1,"Physical fleet")
+    var raw=JSON.parse_string(JSON.stringify(s.capture()))
+    r.data=raw.registry
+    d=r.data
+    u.go("town")
+    u._drive()
+    check(s.is_driving(),"Enter before incident")
+    await civic.seize(true)
+    check(not s.is_driving() and u.page=="jail","Stop driving on sentence")
+    check(s.business.needs_shell and d.cars.back().deadline==-1,"Pending sentence")
+    var age=p.age
+    u.go("town")
+    check(u.page=="jail","Jail screen")
+    u._registry("release")
+    check(p.age==age+1 and d.cars.back().deadline==s.economy.day()+15,"15 days after release")
+    var before=p.rubles
+    r.act(s,"redeem",first_id)
+    check(p.rubles==before-5500 and d.cars.back().deadline==0,"Impound bill")
+    r.act(s,"select",first_id)
+    d.fine=3050
+    r.penalty(s,false)
+    s.economy.advance(14*240)
+    r.day(s)
+    check(d.cars.size()==2,"Held until day 15")
+    s.economy.advance(240)
+    r.day(s)
+    check(d.cars.size()==1 and d.plates.has(keep) and d.lost==1,"Scrap and recover plate")
+    r.act(s,"select",d.cars.front().id)
+    check(s.trade.prepared.has("Автомойка"),"Restore second vehicle")
+    r.act(s,"issue")
+    r.act(s,"all","V")
+    var paid=d.active.candidate
+    s.trade.transact(s,"Автосалон","sell",s.trade.price(s,"Автосалон"))
+    civic.sync()
+    check(paid!="" and d.plates.has(paid),"Keep paid draw after sale")
+    check(town.get_node("Traffic").cars[0].has_node("Resold"),"Sold car in traffic")
+    u.go("club")
+    u._club_action("watch",-1)
+    u._skip_club()
+    check(s.club.opened==10 and s.club.reserve.is_empty(),"Spectator")
+    town.queue_free()
+    await process_frame
+    print("REGISTRY_CHECK ",failures," failures")
+    quit(1 if failures else 0)

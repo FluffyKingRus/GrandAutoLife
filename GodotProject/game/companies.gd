@@ -8,13 +8,23 @@ var workers := []
 var sites := {}
 var hired := []
 var day := -1
+var first_hire:=false
+
+func unlocked(story) -> bool:
+    return story.business.level>=3 and first_hire
+
+func housing(story,id: String) -> bool:
+    var local:=int(not staff(YARD).is_empty())
+    return (id==YARD and local==0) or workers.size()-local<beds(story)
+
 
 func snapshot() -> Dictionary:
-    return {"workers":workers.duplicate(true),"sites":sites.duplicate(true),"hired":hired.duplicate(),"day":day}
+    return {"first_hire":first_hire,"workers":workers.duplicate(true),"sites":sites.duplicate(true),"hired":hired.duplicate(),"day":day}
 
 func restore(data: Dictionary) -> void:
     sites = data.get("sites",{}).duplicate(true)
     workers = data.get("workers",[]).duplicate(true)
+    first_hire=data.get("first_hire",not staff(YARD).is_empty())
     day = int(data.get("day",-1))
     hired = data.get("hired",[]).duplicate()
 
@@ -43,7 +53,7 @@ func beds(story) -> int:
     return story.District.BEDS[int(story.district.state.hostel)]
 
 func can_staff(story,id: String,transfer:=false) -> bool:
-    return owned(story,id) and staff(id).size()<level(story,id)-2 and (transfer or workers.size()<beds(story))
+    return owned(story,id) and staff(id).size()<level(story,id)-2 and (housing(story,id) or transfer)
 
 func migrate(story) -> void:
     if story.district.state.hostel>0:story.trade.owned[HOSTEL]=true
@@ -65,6 +75,7 @@ func migrate(story) -> void:
     if workers.size()>0:
         story.trade.owned[HOSTEL]=true
         while beds(story)<workers.size():set_level(story,HOSTEL,int(story.district.state.hostel)+1)
+    first_hire=not staff(YARD).is_empty()
     story.business.crew=false
     story.trade.staff.clear()
     story.district.state.workers.clear()
@@ -199,6 +210,7 @@ func act(story,id: String,kind: String,subject: String="",to: String="",quoted: 
         if quoted!=price or price>wallet:return "Проверь цену и баланс"
         person.merge({"site":id,"xp":0,"manager":false})
         workers.append(person)
+        if id==YARD:first_hire=true
         hired.append(subject)
         message="Нанят сотрудник · "+subject
     else:
@@ -209,12 +221,14 @@ func act(story,id: String,kind: String,subject: String="",to: String="",quoted: 
             "fire":workers.remove_at(index)
             "transfer":
                 if not can_staff(story,to,true) or id==to:return "Нет места"
+                if id==YARD and staff(id).size()==1 and workers.size()>beds(story):return "Нужно место в хостеле"
                 w.site=to
                 w.manager=false
             "train":
                 if w.skill>=5 or wallet<300:return "Нужны 300 ₽ и уровень ниже 5"
                 price=300
                 w.skill+=1
+                w.trained=true
             "raise":w.wage+=40
             "promote":
                 if level(story,id)<5 or staff(id).any(func(a):return a.manager):return "Управляющий недоступен"

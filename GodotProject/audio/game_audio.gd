@@ -1,6 +1,7 @@
 extends Node
 ## Short effects and independently mixed loops, one player per cue.
 const LEVELS := {
+    "siren":-13.0,"reel":-12.0,"container":-10.0,
     "city":-21.0,"traffic":-16.0,"engine":-12.0,"horn":-10.0,
     "yard":-17.0,"market":-19.0,"brake":-17.0,"drift":-15.0,
     "bump":-8.0,"splash":-6.0,"steam":-8.0,"impact":-4.0,"fit":-6.0,"search":-8.0,"buy":-10.0,"sell":-10.0

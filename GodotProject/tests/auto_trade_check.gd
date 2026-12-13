@@ -29,7 +29,7 @@ func _initialize() -> void:
     check(not story.sell_first_car(true),"No duplicate first sale")
     ui._visit("Автосалон")
     var before: int = hero.rubles
-    trade.transact(story,"Автосалон","acquire",-35000)
+    trade.transact(story,"Автосалон","acquire",-trade.COST["Автосалон"])
     check(hero.rubles==before and trade.owned.is_empty(),"Cannot buy dealer early")
     var price: int = trade.purchase_price(story,"Автосалон")
     check(trade.purchase_price(story,"Гаражи")<price,"Private discount")
@@ -58,10 +58,19 @@ func _initialize() -> void:
     check(story.business.needs_shell and trade.wait_days(1)==3 and trade.wait_days(4)==0,"Rare private offers")
     ui._visit("Автосалон")
     ui.list.find_child("buy",true,false).pressed.emit()
+    trade.transact(story,"Автосалон","sell",trade.price(story,"Автосалон"))
+    check(not story.business.needs_shell,"Registration mandatory for showroom")
+    story.registry.data.region="77"
+    story.registry.act(story,"issue")
+    ui._visit("Автосалон")
     ui.list.find_child("sell",true,false).pressed.emit()
     check(story.business.needs_shell and story.business.first_sale,"Repeat dealer sale")
     ui.go("business")
     story.business_action("upgrade")
+    hero.rubles=1000000
+    story.business.level=3
+    var c=story.firms.candidates(story)[0]
+    story.firms.act(story,"Свалка","hire",c.name,"",c.price)
     for id in trade.COST:
         ui._visit(id) if id!="Рынок" else ui.go("business")
         ui.list.find_child("acquire",true,false).pressed.emit()

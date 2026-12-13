@@ -35,9 +35,10 @@ static func show(ui) -> void:
         ui._text(list,"Уровень %d   ·   очередь +1   ·   к заказу +16 ₽" % (level+1),22)
         ui._text(list,"Материалы %d ₽ · техника %d ₽ · работа %d ₽" % bill,19)
         ui._button(list,"Заказать стройку · %d ₽ · %d с" % [price,level*20],ui._operate.bind("build","","",price))
-    ui._text(list,"Штат %d / %d   ·   Хостел %d / %d" % [team.size(),maxi(0,level-2),firms.workers.size(),firms.beds(s)],24).modulate=Color("#ffce64")
+    ui._text(list,"Штат %d / %d   ·   Хостел %d / %d" % [team.size(),maxi(0,level-2),firms.workers.size()-int(not firms.staff("Свалка").is_empty()),firms.beds(s)],24).modulate=Color("#ffce64")
+    if id=="Свалка":ui._text(list,"У первого разборщика есть служебная комната. Остальным нужен хостел.",20)
     if level<3:ui._text(list,"Найм с уровня 3. На уровнях 3, 4 и 5 доступно одно, два и три рабочих места.",21)
-    elif firms.workers.size()>=firms.beds(s):
+    elif not firms.housing(s,id) and team.size()<level-2:
         ui._button(list,"Нужны места · Хостел",ui._visit.bind("Хостел"))
     for w in team:
         ui._text(list,"%s · %s · ур. %d · %d ₽/день" % [w.name,"Управляющий" if w.manager else firms.ROLES[firms.JOBS.keys().find(id)],w.skill,w.wage],22)

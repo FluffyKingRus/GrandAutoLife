@@ -14,7 +14,7 @@ func _initialize() -> void:
     var f=s.firms
     var p=s.player
     s.stage=2
-    p.rubles=100000
+    p.rubles=300000
     ui.go("garage")
     ui._parts_market()
     var basket=s.career.basket(s)
@@ -40,6 +40,12 @@ func _initialize() -> void:
     s.economy.advance(240)
     s.career.daily(s)
     check(s.career.data.claimed.is_empty(),"New day")
+    s.business.level=3
+    s.trade.transact(s,"Хостел","acquire",-s.trade.COST["Хостел"])
+    check(s.trade.owned.is_empty(),"First worker required before expansion")
+    var first=f.candidates(s)[0]
+    f.act(s,"Свалка","hire",first.name,"",first.price)
+    check(f.first_hire and f.workers.size()==1,"Service room at yard")
     for id in ["Автомойка","Хостел","АЗС"]:
         ui._visit(id)
         s.trade.transact(s,id,"acquire",-s.trade.COST[id])
@@ -65,10 +71,10 @@ func _initialize() -> void:
     ui._operate("train",person.name)
     ui._operate("transfer",person.name,"АЗС")
     f.tick(s,61)
-    check(f.site("АЗС").completed>0 and f.workers[0].xp>0,"Transfer and service")
+    check(f.site("АЗС").completed>0 and f.workers[1].xp>0,"Transfer and service")
     ui._manage("АЗС")
     ui._operate("fire",person.name)
-    check(f.workers.is_empty(),"Fire")
+    check(f.workers.size()==1 and f.staff("АЗС").is_empty(),"Fire")
     var lamp=world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(-6.1,.07,7.1))
     var props=world.get_node("East").get_children().filter(func(node):return node.has_method("knock") and node.position.distance_to(lamp)<.3)
     check(props.size()==1,"Original parking lamp")

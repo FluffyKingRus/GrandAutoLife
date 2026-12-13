@@ -1,4 +1,8 @@
 extends Control
+const Park=preload("res://locations/market/park_view.gd")
+var pay:="V"
+var rolling:=false
+var expanded:=0
 const TouchScroll = preload("res://ui/touch_scroll.gd")
 const Yard = preload("res://locations/scrapyard/yard_view.gd")
 const Business = preload("res://locations/scrapyard/business.gd")
@@ -96,6 +100,8 @@ func _ready() -> void:
     world.add_child.call_deferred(city_props)
     var districts := preload("res://world/enterprise_view.gd").new()
     districts.setup.call_deferred(self)
+    var civic:=preload("res://world/civic.gd").new()
+    civic.setup.call_deferred(self)
     for target in story.targets.values():
         target.node.get_node("Caption").hide()
     hud.hide()
@@ -171,16 +177,15 @@ func go(next: String) -> void:
     player.collision_mask = 0
     story.location = "yard" if next in ["yard","dialog","garage","business","sale","mentor"] else next
     if next=="site" and site_id=="Дом бабушки":story.location="yard"
-    if next == "town" and story.business.sentence_pending:
-        var age := int(player.age)
-        story.business.sentence_pending = false
-        player.age = age + 1
-        if story._save():
-            result = "За присвоенную переплату прошёл год заключения. Возраст: %d." % player.age
-        else:
-            player.age = age
-            story.business.sentence_pending = true
-            result = story.save_status
+    if next=="town" and story.business.sentence_pending:
+        story.business.sentence_pending=false
+        story.registry.data.jail="Присвоение переплаты"
+        story._save()
+    if next!="title" and story.registry.data.jail!="":
+        page="jail"
+        story.location="jail"
+    if page=="inspect":story.registry.mark("inspect")
+    if page=="registry":story.registry.mark("visitМРЭО")
     _render()
 
 func _render() -> void:
@@ -230,7 +235,8 @@ func _render() -> void:
         "complete":Management.complete(self)
         "collection":_collection()
         "tasks":_tasks()
-    if page in ["town","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
+        _:if Park.TITLES.has(page):Park.show(self)
+    if (Park.TITLES.has(page) and page!="jail") or page in ["town","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
     _layout()
     _wallet()
     var first := frame.find_children("*","Button",true,false)
@@ -415,6 +421,7 @@ func _focus_place(place: Dictionary) -> void:
 
 func _visit(id: String) -> void:
     site_id = id
+    story.registry.mark("visit"+id)
     result = ""
     var center: Vector3 = story.trade.sites[id]
     world._yaw = .12 if id in ["Автосалон","Дом бабушки"] else world.INITIAL_YAW
@@ -426,6 +433,7 @@ func _visit(id: String) -> void:
 
 func _club_action(action: String, slot: int) -> void:
     if busy or page!="club":return
+    if action=="open" and story.club.opened!=story.club.turn:slot=randi_range(story.club.opened,story.club.lots.size()-1)
     if not story.club.play(story,action,slot):
         _notice("Проверь баланс и сохранение")
         return
@@ -511,7 +519,13 @@ func pick_place(point: Vector2) -> void:
     var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
     if hit.is_empty():return
     var collider := hit.collider as Node
-    if collider.has_meta("business"):
+    if collider.has_meta("auto"):
+        go("park")
+        _registry("select",collider.get_meta("auto"))
+    elif collider.has_meta("sale_id"):
+        story.registry.mark("meet")
+        go("history")
+    elif collider.has_meta("business"):
         var id: String=collider.get_meta("business")
         if id=="Свалка":enter_yard()
         elif id=="Рынок":_market()
@@ -580,6 +594,7 @@ func _navigate(destination: String) -> void:
     if destination in ["garage","business"] and story.stage==0:
         enter_yard()
         return
+    if destination=="garage" and (story.business.first_sale or page=="garage"):destination="park"
     if destination!=page:
         result = ""
         go(destination)
@@ -590,7 +605,7 @@ func _toggle_goal() -> void:
 
 func _refresh_daily_stock() -> void:
     if not visible or external or busy:return
-    if page in ["site","club","collection","daily"]:_render()
+    if page in ["site","club","collection","daily","impound","messages","park","special"]:_render()
     elif page=="market" and story.market_stall>=0:
         story.trade_feedback = "Наступил новый день. Цены и запасы обновились."
         _render()
@@ -780,9 +795,12 @@ func _garage() -> void:
         for i in 3:
             var names := PackedStringArray()
             for id in story.Fleet.TIERS[i]:names.append(story.Fleet.NAMES[id])
+            if not story.fleet.unlocked(i):
+                _text(list,("Стандарт" if i==1 else "Премиум")+" · собрано %d/10 предыдущего класса"%story.fleet.built(i-1),22)
+                continue
             _button(list,"%s · %d ₽" % [["Бюджетный","Стандарт","Премиум"][i],story.Fleet.PRICES[i]],_work.bind(["shell","shell1","shell2"][i]),true)
             _text(list,"Случайный кузов · "+", ".join(names),19)
-        if story.career.rank(story)>=5:
+        if story.career.rank(story)>=5 and story.fleet.unlocked(2):
             for id in story.Fleet.TIERS[2]:_button(list,story.Fleet.NAMES[id]+" · 3 200 ₽",_work.bind("shell2",id))
         _button(list,"К участку",go.bind("business"))
         return
@@ -850,7 +868,7 @@ func _garage() -> void:
             _text(list,"Наставник · Двери и радиатор только на рынке. Продай лишнее, если не хватает денег.",20)
             _text(list,"Нужно купить или найти · "+offer.names,20)
         elif not story.trade.sellable(story):_button(list,"Установить со склада",_install_next,true)
-        else:_text(list,"Состояние %d%%" % story.car_condition(),22)
+        else:_button(list,"Мой автопарк · состояние %d%%"%story.car_condition(),go.bind("park"))
         if result!="":_text(list,result,20)
     var drive := _at("За руль",Rect2(14,766,300,72),_drive,true)
     var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Автосалон" if story.business.first_sale else "Дом бабушки"))
@@ -904,10 +922,12 @@ func _business() -> void:
         _button(list,"Гаражи · частники",_visit.bind("Гаражи"))
         _button(list,"Контейнеры · клуб ГСК",go.bind("club"))
     if b.level==0:
+        _text(list,"Хозяин · Пока ты на подработке, собранные машины твои. После первой продажи могу уступить тебе двор.",21)
         var upgrade := _button(list,("Выкупить участок" if b.level==0 else "Ур. %d · %s" % [b.level+1,Business.LEVEL_NAMES[b.level+1]])+" · %d ₽" % Business.PRICES[b.level],_work.bind("upgrade") if b.level==0 else _visit.bind("Прокат"),true)
         upgrade.disabled = not b.first_sale or player.rubles < Business.PRICES[b.level]
         if not b.first_sale:_text(list,"Выкуп откроется после продажи первой машины.",20)
     if b.level > 0:
+        if not story.firms.unlocked(story):_text(list,"Для выкупа остальных предприятий улучши свалку до ур. 3 и найми разборщика.",21)
         _button(list,"Управление свалкой · ур. %d" % b.level,_manage.bind("Свалка"),true)
         _button(list,"Доставить 3 кузова · 450 ₽",_work.bind("delivery"))
         if not b.crew:
@@ -962,20 +982,13 @@ func _install_next() -> void:
     go("garage")
     if index>=0:_choose_slot(index)
 
-func _chapter() -> int:
-    if not story.business.first_sale:return 0
-    if story.business.level==0 and story.trade.owned.is_empty():return 1
-    if not story.business.crew and story.firms.workers.is_empty():return 2
-    if not story.trade.owned.has("Автосалон"):return 3
-    return 4
-
 func _goal() -> Array:
     if story.stage==0:return ["Поговори с владельцем свалки",enter_yard]
     for id in ["trial","deal"]:
         if story.quest_done(id) and not story.claimed.has(id):
             return ["Забери награду · %d ₽" % story.QUEST_REWARDS[id],_claim.bind(id)]
     if story.business.needs_shell:
-        if _chapter()==1 and player.rubles>=Business.PRICES[0]:return ["Выкупи разборку",go.bind("business")]
+        if story.business.level==0 and story.business.first_sale and player.rubles>=Business.PRICES[0]:return ["Выкупи разборку",go.bind("business")]
         if not story.club.reserve.is_empty():return ["Забери авто из гаражей",go.bind("club")]
         return ["Выбери следующую машину",_open_garage]
     if not story.trade.ready(story):
@@ -990,6 +1003,10 @@ func _goal() -> Array:
         return ["Для продажи нужны детали с рынка",_parts_market]
     if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_drive]
     if not story.business.first_sale:return ["Встреть покупательницу",_visit.bind("Дом бабушки")]
+    if story.business.level==0 and player.rubles>=1200:return ["Предложение хозяина · выкуп",go.bind("business")]
+    if story.business.level in [1,2] and player.rubles>=Business.PRICES[story.business.level]:return ["Улучши свалку",_manage.bind("Свалка")]
+    if story.business.level>=3 and not story.firms.first_hire:return ["Найми разборщика",_manage.bind("Свалка")]
+    if story.registry.data.active.plate=="":return ["Зарегистрируй авто",go.bind("registry")]
     return ["Оцени авто в автосалоне",_visit.bind("Автосалон")]
 
 func _objective() -> String:
@@ -1005,18 +1022,16 @@ func _toggle_guide() -> void:
 
 func _tasks() -> void:
     _head("‹ Назад",previous)
-    var chapter := _chapter()
-    var titles := ["С нуля","Перекуп","Первый бизнес","Хозяин района","Автомагнат"]
-    var tips := ["Найди двигатель, подвеску, сиденье и четыре колеса. Обкатай машину и продай её бабушке.","Купи разборку или предприятие. На следующей машине можно заработать больше после подготовки.","Найми механика или сотрудника для постоянного дохода.","Выкупи предприятия и автосалон. До открытия сделки осталось объектов: %d." % story.trade.missing(story).size(),"Автосалон твой. Развивай предприятия и побей свой рекорд дрифта."]
-    _card(Rect2(16,105,608,724),"Глава %d / 5 · %s" % [chapter+1,titles[chapter]])
+    _card(Rect2(16,105,608,724),"Задания · 12 глав")
     sheet.get_parent().set_meta("stretch",724)
     _button(list,"Задания дня · %d / 3" % story.career.data.claimed.size(),go.bind("daily"))
-    _text(list,tips[chapter],22)
+    if result!="":_text(list,result,20)
     _button(list,_objective(),_do_goal,true)
     if story.business.first_sale:_button(list,"Управлять бизнесом",go.bind("business"))
     if story.can_roll() or story.business.first_sale:
         _quest_row("trial","Обкатка","Проедь 50 м за рулём собранной машины. Пробег складывается из всех поездок.")
         _quest_row("deal","Первая сделка","Продай первую машину покупательнице. Откроется выкуп участка.")
+    Park.tasks(self)
     _button(list,"Рынок запчастей",_market)
     _button(list,"На свалку",enter_yard)
 
@@ -1044,6 +1059,8 @@ func _profile() -> void:
     _head("‹ Назад",previous)
     _card(Rect2(16,110,608,732),str(story.profile.name))
     _text(list,"Уровень %d · Опыт %d / %d · Воссены %d" % [player.level,player.xp,player.xp_goal,player.vossens],22)
+    _button(list,"Автопарк · документы",go.bind("park"))
+    _button(list,"Письма · статистика",go.bind("messages"))
     _button(list,"Коллекция авто · %d / 12" % story.fleet.counts.size(),go.bind("collection"),true)
     _button(list,story.career.RANKS[story.career.rank(story)]+" · ранги и задания",go.bind("daily"))
     _text(list,"Репутация %d · Рекорд дрифта %d" % [story.reputation,story.drift_record],22)
@@ -1128,7 +1145,10 @@ func _market() -> void:
 
 func _stall(index: int) -> void:
     if index==5:
-        _notice("Особые товары появятся позже")
+        if not story.registry.special(story):
+            _notice("Лавка откроется после улучшения рынка до 2 уровня")
+            return
+        go("special")
         return
     story.market_stall = index
     _trade_mode(false)
@@ -1164,7 +1184,7 @@ func _overlay_changed() -> void:
         go(market_return)
 
 func _drive() -> void:
-    if page in ["tasks","site","complete"]:go("town")
+    if page in ["tasks","site","complete","park"]:go("town")
     if not story.enter_car():return
     result = ""
     overview_distance = world._distance
@@ -1207,6 +1227,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
         "daily":go("tasks")
         "firm":go("business")
         "club":_visit("Гаражи")
+        _:if Park.TITLES.has(page) and page!="jail":go("town")
     get_viewport().set_input_as_handled()
 
 var bay_timer := 0.0
@@ -1224,6 +1245,8 @@ func _check_bay(delta: float) -> void:
         for i in 3:
             var anchor := wash.find_child("WashBay"+str(i+1),true,false) as Node3D
             if anchor.global_position.distance_to(car.global_position)<2.05:spot = "Автомойка"
+    if car.global_position.distance_to(preload("res://world/civic.gd").DRIVE)<1.65:spot="МРЭО"
+    if absf(car.global_position.x-104)<2. and car.global_position.z>-.7 and car.global_position.z<14.4:spot="Мои гаражи"
     if spot=="":serviced = ""
     if spot=="" or spot==serviced or absf(car.speed)>.3 or car.exit_requested:
         bay_timer = 0
@@ -1233,6 +1256,10 @@ func _check_bay(delta: float) -> void:
     bay_timer = 0
     serviced = spot
     site_id = spot
+    if spot in ["МРЭО","Мои гаражи"]:
+        car._leave()
+        _visit(spot)
+        return
     car.clear_input()
     car.set_physics_process(false)
     page = "bay"
@@ -1317,4 +1344,53 @@ func _parts_market() -> void:
 
 func _basket(offer: Dictionary) -> void:
     story.trade_feedback=story.career.buy_all(story,offer)
+    _render()
+
+func _registry(action:String,arg:Variant=0):
+    var msg:String=story.registry.act(story,action,arg)
+    rolling=action in ["digits","letters","all"] and msg.contains("·")
+    if action=="release" and story.registry.data.jail=="":
+        _locate(Vector3(99,0,-46))
+        return
+    if action in ["select","store","park","redeem"] and msg.begins_with("Готово"):go("park")
+    result=msg
+    _render()
+
+func _locate(pos:Vector3):
+    go("town")
+    world._focus=Vector2(pos.x,pos.z)
+    world._distance=16
+    world._apply_camera()
+
+func _pay_mode(k:String):
+    pay=k
+    _render()
+
+func _expand(i:int):
+    expanded=i if expanded!=i else -1
+    _render()
+
+func _guide(k:String):
+    if k.begins_with("visit"):_visit(k.substr(5))
+    elif k.begins_with("own"):go("business")
+    elif k in ["watch","open","join","draw","show"]:go("club")
+    elif k in ["intro","find"]:enter_yard()
+    elif k in ["park","pair","select","inspect","box","stored"]:go("park")
+    elif k in ["issue","saveplate","spin","gold"]:go("registry")
+    elif k in ["sellplate","special"]:go("special")
+    elif k in ["lift","hire","shift","train","workbench"] and story.business.level>0:_manage("Свалка")
+    elif k in ["yard","delivery","work","scrap","expand","manager","empire"]:go("business")
+    elif k in ["ship","rail"]:_visit("Переработка")
+    elif k=="dealer":_visit("Автосалон")
+    elif k=="first":_visit("Дом бабушки")
+    elif k in story.trade.PREP:_visit(k)
+    elif k=="tune":_visit("Гаражи")
+    elif k=="home":_visit("Дом игрока")
+    elif k=="redeem":go("impound")
+    else:go("garage")
+
+func _skip_club():
+    var club=story.club
+    while club.opened<club.lots.size() and (club.spectator or club.opened!=club.turn):
+        if not club.play(story,"open",randi_range(club.opened,club.lots.size()-1)):break
     _render()

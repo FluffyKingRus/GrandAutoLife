@@ -1028,10 +1028,22 @@ func _profile_form() -> void:
     wheel.name="RegionWheel"
     right.add_child(wheel)
     wheel.call("select_code",str(data.get("region","")))
-    _copy(right,"Листай вверх или вниз",19,MUTED)
+    var code:=LineEdit.new()
+    code.placeholder_text="Код вручную"
+    code.max_length=3
+    code.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
+    code.custom_minimum_size.y=54
+    right.add_child(code)
+    code.text_changed.connect(func(value):
+        if Regions.canonical(value)!="":wheel.call("select_code",Regions.canonical(value)))
+
     var error:=_copy(overlay_footer,"",20,Color("#ef917b"))
     error.hide()
     _action("Начать игру" if current_page=="Создание персонажа" else "Сохранить",func():
+        if code.text!="" and Regions.canonical(code.text)=="":
+            error.text="Проверь код региона"
+            error.show()
+            return
         if bool(story.call("set_profile",name_input.text,str(wheel.call("selected")),profile_outfit,profile_hair)):
             _close()
         else:

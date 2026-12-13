@@ -82,7 +82,9 @@ func enter() -> bool:
     return true
 func set_hold(id: String,value: bool) -> void:
     if water.active:return
-    if id=="car_horn" and driving and value:story.sound_requested.emit("horn")
+    if id=="car_horn" and driving and value:
+        story.registry.mark("horn")
+        story.sound_requested.emit("horn")
     touch[id]=value
 func clear_input() -> void:
     touch.clear()
@@ -150,6 +152,7 @@ func _leave() -> void:
         exit_requested=false
         status_text="Нет места для выхода. Переставь машину."
         return
+    story.registry.mark("stop")
     driving=false
     exit_requested=false
     speed=0.0
@@ -293,6 +296,11 @@ func _physics_process(delta: float) -> void:
                 var obstacle := hit.get_collider()
                 if obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
                     var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
+                    if obstacle.day>=0 and world.has_node("Civic"):
+                        story.registry.data.fine+=[50,100,200,500,500,1000,350][obstacle.kind]
+                        if story.registry.data.fine>=3000:
+                            world.get_node("Civic").seize(false)
+                            return
                     if obstacle.collision_layer!=0:speed=0
                     if wear>0:
                         story.career.event(story,"trip",-1)

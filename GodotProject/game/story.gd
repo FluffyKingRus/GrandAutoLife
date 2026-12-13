@@ -1,4 +1,6 @@
 extends Node3D
+const Registry=preload("res://game/registry.gd")
+var registry:=Registry.new()
 const Career = preload("res://game/career.gd")
 const Companies = preload("res://game/companies.gd")
 var career := Career.new()
@@ -34,7 +36,7 @@ signal business_changed
 var market_ready:=false
 var market_stall := -1
 const SAVE_PATH="user://gal_progress_v1.json"
-const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
+const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Приючу тебя на подработку. Свалка пока моя. Денег за смену не обещаю — всё, что соберёшь из этих кузовов, твоё. Первую машину сможешь продать бабушке."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
 const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей",
     "radio":"Радиоприёмник","drill":"Дрель","tv":"Телевизор","ring":"Кольцо","chain":"Цепочка","cap":"Кепка","jacket":"Куртка"}
 # Each pile has finite stock. Essential prototype parts are guaranteed across the three piles,
@@ -220,7 +222,7 @@ func at_market() -> bool:
     var point: Vector3=garage.to_global(targets["Market"]["approach"])
     return player.global_position.distance_to(point)<2.0
 func _process(delta: float) -> void:
-    if location == "title":return
+    if location in ["title","jail"]:return
     if str(profile.get("name","")).is_empty():return
     if location.is_empty() and not bool(player.get("controls_enabled")):return
     firms.tick(self,delta*economy.speed)
@@ -228,6 +230,7 @@ func _process(delta: float) -> void:
     var changed_day:=economy.advance(delta)
     if changed_day:
         _init_loot()
+        registry.day(self)
         career.daily(self)
         firms.rollover(self)
         calendar_changed.emit()
@@ -368,6 +371,7 @@ func damage_engine(amount: int) -> void:
     for part: Dictionary in installed:
         if str(part["id"])=="engine":part["condition"]=maxi(0,int(part["condition"])-amount)
 func damage_car(amount: int) -> void:
+    registry.data.clean=0.
     trade.prepared.clear()
     for part: Dictionary in installed:
         part["condition"]=maxi(0,int(part["condition"])-amount)
@@ -440,6 +444,10 @@ func _init_loot() -> void:
         remaining["Pile%d" % (i+1)] = stock
 
 func record_trip(distance: float) -> void:
+    if is_driving():
+        registry.data.active.meters+=distance
+        registry.data.clean=registry.data.get("clean",0.)+distance
+        if registry.data.clean>=500:registry.mark("clean")
     if is_driving() and can_roll():career.event(self,"trip",distance)
     if trial_meters >= TRIAL_METERS or not is_driving() or not can_roll():return
     trial_meters = clampf(trial_meters + distance,0,TRIAL_METERS)
@@ -844,6 +852,7 @@ func reset_progress() -> bool:
                 if err!=OK:
                     save_status="Не удалось удалить сохранение. Попробуй ещё раз."
                     return false
+    registry=Registry.new()
     profile={"name":"","region":"","outfit":0,"hair":0}
     items=[]
     searched=[]
@@ -887,11 +896,12 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"career":career.data.duplicate(true),"firms":firms.snapshot(),"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"registry":registry.data.duplicate(true),"career":career.data.duplicate(true),"firms":firms.snapshot(),"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
         return false
+    registry.progress(self)
     var legend: bool = reputation>=10000 and not career.data.legend
     if legend:
         career.data.legend=true
@@ -925,7 +935,9 @@ func _restore() -> void:
     if data.has("career"):career.data=data.career
     if data.has("firms"):firms.restore(data.firms)
     else:firms.migrate(self)
+    registry.data.merge(data.get("registry",{}),true)
     profile=data["profile"]
+    if registry.data.region=="":registry.data.region=Regions.canonical(profile.get("region",""))
     economy.restore(data.get("economy",{}))
     chassis.call("restore",data.get("car",{}))
     stage=clampi(int(data.get("stage",0)),0,2)
@@ -953,17 +965,20 @@ func business_action(action: String,choice := -1) -> String:
     var old_economy := economy.snapshot()
     var amount := 0
     var label := ""
+    var old_registry:=registry.data.duplicate(true)
     var prior_fleet := fleet.snapshot()
     var prior_rep := reputation
     match action:
         "shell","shell1","shell2":
             var tier := ["shell","shell1","shell2"].find(action)
+            if not fleet.unlocked(tier):return "Собери 10 авто предыдущего класса."
             amount = -Fleet.PRICES[tier]
             if not business.needs_shell or balance+amount<0:return "Нет места или не хватает рублей."
             if choice>=0:
                 if tier!=2 or career.rank(self)<5 or not choice in Fleet.TIERS[2]:return "Выбор недоступен"
                 fleet.choose(choice,false)
             else:fleet.draw(tier)
+            registry.new_car("Свалка")
             business.needs_shell = false
             label = "Кузов · "+Fleet.NAMES[fleet.model]
         "upgrade":
@@ -992,10 +1007,12 @@ func business_action(action: String,choice := -1) -> String:
             business.scrap = 0
             label = "Металл сдан на переработку"
         _:return "Неизвестное действие."
+    registry.mark(action)
     economy.record("sell" if amount > 0 else "buy", {"name":label}, amount)
     player.set("rubles", balance + amount)
     if not _save():
         reputation=prior_rep
+        registry.data=old_registry
         fleet.restore(prior_fleet)
         business.restore(before)
         economy.restore(old_economy)
@@ -1011,6 +1028,10 @@ func sell_first_car(return_change: bool) -> bool:
     var parts := installed.duplicate(true)
     var old_economy := economy.snapshot()
     var balance := int(player.get("rubles"))
+    var old_registry:=registry.data.duplicate(true)
+    var prep:=trade.prepared.duplicate()
+    registry.sold(self,"Бабушка")
+    trade.prepared.clear()
     var price := 2500 if return_change else 25000
     var old_car: Dictionary = chassis.snapshot()
     chassis.reset_car()
@@ -1027,6 +1048,8 @@ func sell_first_car(return_change: bool) -> bool:
         installed = parts
         chassis.restore(old_car)
         business.needs_shell = false
+        registry.data=old_registry
+        trade.prepared=prep
         business.first_sale = false
         business.sentence_pending = false
         economy.restore(old_economy)

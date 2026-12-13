@@ -34,13 +34,21 @@ func choose(id: int, used: bool) -> void:
     credited = used
     tune = false
 
+func built(tier: int) -> int:
+    var total:=0
+    for id in TIERS[tier]:total+=int(counts.get(IDS[id],0))
+    return total
+
+func unlocked(tier: int) -> bool:
+    return tier==0 or built(tier-1)>=10
+
 func draw(tier: int) -> void:
     var pool: Array = TIERS[tier].duplicate()
     if previous==model:pool.erase(model)
     choose(pool.pick_random(),false)
 
 func award(story) -> void:
-    if credited or story.installed_total()!=story.total_slots():return
+    if credited or not story.trade.sellable(story):return
     credited = true
     if not counts.has(IDS[model]):
         story.reputation += 100
