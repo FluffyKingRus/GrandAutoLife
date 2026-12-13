@@ -1,6 +1,6 @@
 {
-  "build": "037",
+  "build": "038",
   "map": "portrait-scrapyard",
-  "reason": "Fleet, vehicle registration, personal garages, pedestrians, impound and scrapyard campaign",
-  "source_commit": "552c3674d43ec9d1d25b83e1ccf7bfcae546af78"
+  "reason": "Russo splash, Zakoldobino tour, XP HUD, label toggle, tunnel previews and registration fees",
+  "source_commit": "b6ec38b42d0458c1236739a1306a5cde6d6c56a1"
 }
