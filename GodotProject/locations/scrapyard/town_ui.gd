@@ -507,11 +507,16 @@ func pick_place(point: Vector2) -> void:
     if page != "town" or external:return
     var camera: Camera3D = world.get_node("MapCamera")
     var origin := camera.project_ray_origin(point)
-    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,25)
+    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,25 | 128)
     var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
     if hit.is_empty():return
     var collider := hit.collider as Node
-    if collider == story.chassis:
+    if collider.has_meta("business"):
+        var id: String=collider.get_meta("business")
+        if id=="Свалка":enter_yard()
+        elif id=="Рынок":_market()
+        else:_visit(id)
+    elif collider == story.chassis:
         if story.stage == 0:enter_yard()
         else:_drive()
     elif yard_site.is_ancestor_of(collider):enter_yard()

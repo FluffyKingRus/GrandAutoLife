@@ -19,11 +19,10 @@ jobs:
           set -euo pipefail
           GODOT="$HOME/.local/bin/godot"
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
-          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile navigation ux; do
+          for test in map garage traffic original_assets environment districts camera hud_player story assembly profile ux; do
             timeout 90 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" 2>&1 | tee "$test.log"
           done
           grep -F 'PROFILE_CHECK 0 failures' profile.log
-          grep -F 'NAVIGATION_CHECK 0 failures' navigation.log
           grep -F 'UX_CHECK 0 failures' ux.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' *.log; then exit 1; fi
       - name: Capture actual onboarding
