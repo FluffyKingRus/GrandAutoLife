@@ -35,12 +35,15 @@ func _initialize() -> void:
     ui.go("town")
     for spec in town.get_node("East").SITES:ui._visit(spec[0])
     var district = story.district
-    for site in ["Хостел","Центр занятости","Банк","Банк","Дом игрока","Гаражи","Прокат"]:
+    for site in ["Банк","Банк","Дом игрока","Гаражи","Прокат"]:
         var row = district.offers(story,site)[0]
         check(district.act(story,site,row).begins_with("Готово"),site)
     story.business.level = 1
     story.business.stock = 1
-    district.tick(story,61.)
+    story.business.crew = true
+    story.firms.migrate(story)
+    check(story.business.level>=3 and story.firms.workers.size()==2,"Migrate workers")
+    story.firms.tick(story,61.)
     check(story.business.scrap==1,"Staff dismantle")
     district.act(story,"Переработка",district.offers(story,"Переработка")[0])
     town.get_node("Railway").advance(60.)

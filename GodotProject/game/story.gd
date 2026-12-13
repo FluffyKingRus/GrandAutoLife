@@ -1,4 +1,8 @@
 extends Node3D
+const Career = preload("res://game/career.gd")
+const Companies = preload("res://game/companies.gd")
+var career := Career.new()
+var firms := Companies.new()
 const Fleet = preload("res://game/fleet.gd")
 var fleet := Fleet.new()
 const District = preload("res://game/district.gd")
@@ -219,21 +223,13 @@ func _process(delta: float) -> void:
     if location == "title":return
     if str(profile.get("name","")).is_empty():return
     if location.is_empty() and not bool(player.get("controls_enabled")):return
-    var earnings := business.advance(delta * economy.speed)
-    if earnings > 0:
-        player.set("rubles", int(player.get("rubles")) + earnings)
-        economy.record("sell", {"name":"Запчасти с разборки"}, earnings)
-        business_changed.emit()
-    district.tick(self,delta)
-    var profit := trade.advance(delta*economy.speed)
-    if profit>0:
-        player.rubles += profit
-        economy.record("sell",{"name":"Прибыль предприятий"},profit)
-        business_changed.emit()
+    firms.tick(self,delta*economy.speed)
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:
         _init_loot()
+        career.daily(self)
+        firms.rollover(self)
         calendar_changed.emit()
         var years:=floori(float(economy.day()-1)/365.0)-floori(float(before-1)/365.0)
         if years>0:player.set("age",int(player.get("age"))+years)
@@ -254,7 +250,7 @@ func market_catalog() -> Array:
     var rows: Array=[]
     for id in Economy.CATALOG:
         if not stall_accepts(id):continue
-        rows.append({"id":id,"name":PARTS[id],"price":economy.buy_price(id),"condition":economy.condition(id),"stock":economy.available(id)})
+        rows.append({"id":id,"name":PARTS[id],"price":career.price(self,id),"condition":economy.condition(id),"stock":economy.available(id)})
     return rows
 func market_sale_price(item: Dictionary) -> int:
     return economy.sell_price(item)
@@ -274,7 +270,7 @@ func buy_part(id: String,quoted_price: int) -> bool:
     if not stall_accepts(id):
         trade_feedback="Этот товар продают за другим прилавком."
         return false
-    var price:=economy.buy_price(id)
+    var price:=career.price(self,id)
     var balance:=int(player.get("rubles"))
     if price<=0 or price!=quoted_price or economy.available(id)<=0:
         trade_feedback="Предложение изменилось или товар закончился."
@@ -317,7 +313,10 @@ func sell_part(uid: String,quoted_price: int) -> bool:
         items.remove_at(i)
         economy.record("sell",item,price)
         player.set("rubles",balance+price)
+        var daily_before := career.data.duplicate(true)
+        career.event(self,"scrap")
         if not _save():
+            career.data=daily_before
             items.insert(i,item)
             economy.restore(old_economy)
             player.set("rubles",balance)
@@ -441,6 +440,7 @@ func _init_loot() -> void:
         remaining["Pile%d" % (i+1)] = stock
 
 func record_trip(distance: float) -> void:
+    if is_driving() and can_roll():career.event(self,"trip",distance)
     if trial_meters >= TRIAL_METERS or not is_driving() or not can_roll():return
     trial_meters = clampf(trial_meters + distance,0,TRIAL_METERS)
     if trial_meters >= TRIAL_METERS:_save()
@@ -481,9 +481,12 @@ func sell_selection(quotes: Dictionary) -> bool:
         items.erase(part)
         economy.record("sell",part,quotes[part.uid])
     player.rubles += total
+    var daily_before := career.data.duplicate(true)
+    career.event(self,"scrap")
     if _save():
         sound_requested.emit("sell")
         return true
+    career.data=daily_before
     items = original
     economy.restore(old_economy)
     player.rubles = balance
@@ -533,7 +536,10 @@ func search(id: String) -> String:
     if stock.is_empty() and not searched.has(id):searched.append(id)
     stage=2
     player.call("add_xp",10)
+    var daily_before := career.data.duplicate(true)
+    career.event(self,"find")
     if not _save():
+        career.data=daily_before
         if donor_index>=0:donor[donor_index] = "wheel"
         remaining[id] = prior_stock
         searched = prior_searched
@@ -676,7 +682,10 @@ func fit_from_inventory(id: String,slot: int,chosen_uid := "") -> bool:
     var rep := reputation
     var tokens: int = player.vossens
     fleet.award(self)
+    var daily_before := career.data.duplicate(true)
+    career.event(self,"fit")
     if not _save():
+        career.data=daily_before
         fleet.restore(collection)
         reputation = rep
         player.vossens = tokens
@@ -847,6 +856,8 @@ func reset_progress() -> bool:
     claimed.clear()
     business=Business.new()
     trade.restore({})
+    career = Career.new()
+    firms = Companies.new()
     fleet = Fleet.new()
     district = District.new()
     club = Club.new()
@@ -876,13 +887,20 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"career":career.data.duplicate(true),"firms":firms.snapshot(),"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
         return false
+    var legend: bool = reputation>=10000 and not career.data.legend
+    if legend:
+        career.data.legend=true
+        player.vossens+=100
     if DisplayServer.get_name()=="headless" or not OS.get_cmdline_user_args().is_empty():return true
     var err:=Saves.write(SAVE_PATH,capture())
+    if err!=OK and legend:
+        career.data.legend=false
+        player.vossens-=100
     save_status="Прогресс сохранён" if err==OK else "Не удалось сохранить прогресс."
     return err==OK
 func _restore() -> void:
@@ -904,6 +922,9 @@ func _restore() -> void:
     guided = bool(data.get("guided",true))
     trade.restore(data.get("auto_trade",{}))
     business.restore(data.get("business", {}))
+    if data.has("career"):career.data=data.career
+    if data.has("firms"):firms.restore(data.firms)
+    else:firms.migrate(self)
     profile=data["profile"]
     economy.restore(data.get("economy",{}))
     chassis.call("restore",data.get("car",{}))
@@ -924,7 +945,7 @@ func _restore() -> void:
     player.call("normalize_xp")
     player.call("apply_appearance",int(profile.get("outfit",0)),int(profile.get("hair",0)))
 
-func business_action(action: String) -> String:
+func business_action(action: String,choice := -1) -> String:
     if save_blocked or location != "yard" or stage == 0:
         return "Сейчас это действие недоступно."
     var balance := int(player.get("rubles"))
@@ -933,27 +954,27 @@ func business_action(action: String) -> String:
     var amount := 0
     var label := ""
     var prior_fleet := fleet.snapshot()
+    var prior_rep := reputation
     match action:
         "shell","shell1","shell2":
             var tier := ["shell","shell1","shell2"].find(action)
             amount = -Fleet.PRICES[tier]
             if not business.needs_shell or balance+amount<0:return "Нет места или не хватает рублей."
-            fleet.draw(tier)
+            if choice>=0:
+                if tier!=2 or career.rank(self)<5 or not choice in Fleet.TIERS[2]:return "Выбор недоступен"
+                fleet.choose(choice,false)
+            else:fleet.draw(tier)
             business.needs_shell = false
             label = "Кузов · "+Fleet.NAMES[fleet.model]
         "upgrade":
-            if business.level >= 5:return "Свалка полностью оборудована."
+            if business.level>0:return "Закажи стройтехнику в управлении свалкой."
             if not business.first_sale:return "Сначала продай первую машину."
             amount = -Business.PRICES[business.level]
             if balance + amount < 0:return "Не хватает рублей."
             business.level += 1
+            reputation+=50
             label = "Свалка · ур. %d" % business.level
-        "hire":
-            if business.level < 1 or business.crew:return "Найм недоступен."
-            amount = -Business.CREW_PRICE
-            if balance + amount < 0:return "Не хватает рублей."
-            business.crew = true
-            label = "Нанят механик"
+        "hire":return "Найм в управлении с уровня 3."
         "delivery":
             if business.level < 1:return "Сначала выкупи участок."
             amount = -Business.DELIVERY_PRICE
@@ -974,6 +995,7 @@ func business_action(action: String) -> String:
     economy.record("sell" if amount > 0 else "buy", {"name":label}, amount)
     player.set("rubles", balance + amount)
     if not _save():
+        reputation=prior_rep
         fleet.restore(prior_fleet)
         business.restore(before)
         economy.restore(old_economy)
@@ -985,7 +1007,7 @@ func business_action(action: String) -> String:
     return label
 
 func sell_first_car(return_change: bool) -> bool:
-    if save_blocked or location != "yard" or business.first_sale or not can_roll():return false
+    if save_blocked or location != "yard" or business.first_sale or not trade.sellable(self):return false
     var parts := installed.duplicate(true)
     var old_economy := economy.snapshot()
     var balance := int(player.get("rubles"))
@@ -998,7 +1020,10 @@ func sell_first_car(return_change: bool) -> bool:
     business.sentence_pending = not return_change
     player.set("rubles", balance + price)
     economy.record("sell", {"name":"Первая машина"}, price)
+    var old_rep := reputation
+    reputation+=40
     if not _save():
+        reputation=old_rep
         installed = parts
         chassis.restore(old_car)
         business.needs_shell = false
@@ -1022,7 +1047,10 @@ func install_used_car(quality: int, source: String) -> void:
 
 func earn_reputation(points: int) -> bool:
     if points<=0 or save_blocked:return false
+    var daily_before := career.data.duplicate(true)
+    career.event(self,"drift",points)
     reputation += points
     if _save():return true
+    career.data=daily_before
     reputation -= points
     return false

@@ -185,7 +185,9 @@ func resolve_vehicle_hit(other: PhysicsBody3D, normal: Vector3, incoming: Vector
     _impact_wear(closing)
 
 func _impact_wear(closing: float) -> void:
-    if closing>0:_finish_drift(true)
+    if closing>0:
+        _finish_drift(true)
+        story.career.event(story,"trip",-1)
     if closing <= 2.0 or impact_timer > 0:return
     story.call("damage_car",maxi(1,roundi(closing*.55)))
     story.call("_save")
@@ -245,7 +247,7 @@ func _physics_process(delta: float) -> void:
     var direction:=float(_held("car_left"))-float(_held("car_right"))
     steering=move_toward(steering,direction,delta*4.0)
     var engine_quality:=float(story.call("component_condition","engine"))/100.0
-    var power: float = story.Fleet.POWER[story.fleet.model]*(1.12 if story.fleet.tune else 1.0)
+    var power: float = story.Fleet.POWER[story.fleet.model]*((1.20 if story.career.rank(story)>=3 else 1.12) if story.fleet.tune else 1.0)
     var max_speed:=MAX_FORWARD*(.55+.45*engine_quality)*power
     if story.district.state.fuel<=0:max_speed = 2.4
     if int(story.call("component_condition","doors"))<=0:max_speed=minf(max_speed,7.0)
@@ -291,7 +293,9 @@ func _physics_process(delta: float) -> void:
                 var obstacle := hit.get_collider()
                 if obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
                     var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
+                    if obstacle.collision_layer!=0:speed=0
                     if wear>0:
+                        story.career.event(story,"trip",-1)
                         story.damage_car(wear)
                         _finish_drift(true)
                     impact_speed = absf(speed)

@@ -24,6 +24,17 @@ func _ready() -> void:
 
 func _effect(cue: String) -> void:
     if not is_processing() or not story.sound_enabled:return
+    if cue=="start":
+        var engine: AudioStreamPlayer = voices.engine.duplicate()
+        add_child(engine)
+        engine.pitch_scale=.73
+        engine.play()
+        var rev := engine.create_tween()
+        rev.tween_property(engine,"pitch_scale",1.48,.65)
+        rev.tween_property(engine,"pitch_scale",.83,.5)
+        rev.tween_property(engine,"volume_db",-55,.6)
+        rev.tween_callback(engine.queue_free)
+        return
     if cue=="impact" and story.chassis.impact_speed<5.2:cue = "bump"
     var voice: AudioStreamPlayer = voices[cue]
     if cue in ["impact","bump"]:

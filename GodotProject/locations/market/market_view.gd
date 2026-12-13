@@ -82,6 +82,15 @@ static func _counter(ui) -> void:
     ui._card(Rect2(16,266,608,466),"Со склада" if ui.selling else "В наличии сегодня")
     for node in [header,buy,sell,ui.sheet.get_parent()]:node.set_meta("below_vendor",true)
     var offers: Array = story.items if ui.selling else story.market_catalog()
+    var basket: Dictionary = story.career.basket(story)
+    if index==0 and not ui.selling and story.stage>0:
+        if basket.total>0:
+            ui._text(ui.list,"Не хватает · "+basket.names,20)
+            var all_parts: Button = ui._button(ui.list,"Купить комплект · %d ₽" % basket.total,ui._basket.bind(basket),true)
+            if not basket.available:
+                all_parts.text = "Часть товара будет завтра"
+                all_parts.disabled = true
+        elif not story.business.needs_shell:ui._button(ui.list,"К сборке",ui._open_garage,true)
     var count := 0
     for offer in offers:
         var id: String = offer.id
@@ -98,7 +107,9 @@ static func _counter(ui) -> void:
         info.alignment = BoxContainer.ALIGNMENT_CENTER
         info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(info)
-        ui._text(info,offer.name,25)
+        var needed: bool = not ui.selling and basket.missing.has(id)
+        var line: Label = ui._text(info,offer.name+(" · нужно %d" % basket.missing[id] if needed else ""),22)
+        if needed:line.modulate=Color("#ffce64")
         ui._text(info,details,20).modulate = Color("#a5c1c9")
         var action: Button = ui._button(row,"%d ₽" % price,ui._trade.bind(key,price),true)
         action.name = "Offer_"+key

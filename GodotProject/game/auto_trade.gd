@@ -1,5 +1,5 @@
 extends RefCounted
-const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Автосалон":35000}
+const COST := {"Автомойка":4200,"Шиномонтаж":6500,"Автосервис":9500,"Гаражи":12500,"Переработка":16000,"Рынок":19500,"Хостел":800,"АЗС":5600,"Прокат":8800,"Склад":3200,"Автосалон":35000}
 const PREP := {"Автомойка":[100,270,"Мойка"],"Автосервис":[290,620,"Обслуживание"],"Шиномонтаж":[150,350,"Балансировка"]}
 const DEALER := "Автосалон"
 const PRIVATE := "Гаражи"
@@ -45,12 +45,19 @@ func missing(story) -> PackedStringArray:
 func ready(story) -> bool:
     return not story.business.needs_shell and story.can_roll() and story.component_condition("engine")>0
 
+func sellable(story) -> bool:
+    if not ready(story) or story.installed_total()!=story.total_slots():return false
+    for part in story.assembly_slots():
+        if part.current.is_empty() or part.current.condition<=0:return false
+    return true
+
 func near(story, id: String) -> bool:
     return sites.has(id) and story.chassis.global_position.distance_to(sites[id])<=11.0
 
-func wait_days(day: int) -> int:
-    var next := day+posmod(1-day,3)
-    if next==last_private:next+=3
+func wait_days(day: int,story=null) -> int:
+    var interval := 2 if story and story.career.rank(story)>=2 else 3
+    var next := day+posmod(1-day,interval)
+    if next==last_private:next+=interval
     return next-day
 
 func price(story, id: String) -> int:
@@ -83,12 +90,15 @@ func transact(story, id: String, action: String, expected: int) -> String:
     if not COST.has(id):return "Точка недоступна."
     var day: int = story.economy.day()
     var vehicle := action in ["sell","buy"]
-    if vehicle and (not id in [DEALER,PRIVATE] or (id==PRIVATE and wait_days(day)>0)):return "Сейчас предложений нет."
+    if vehicle and (not id in [DEALER,PRIVATE] or (id==PRIVATE and wait_days(day,story)>0)):return "Сейчас предложений нет."
     if action=="prepare" and not PREP.has(id):return "Услуга недоступна."
     var amount := quote(story,id,action)
     if amount!=expected:return "Цена изменилась. Проверь предложение."
     var balance: int = story.player.rubles
     if balance+amount<0:return "Не хватает %d ₽" % (-amount-balance)
+    var rep: int = story.reputation
+    var daily: Dictionary = story.career.data.duplicate(true)
+    var hostel: int = story.district.state.hostel
     var prior_fleet: Dictionary = story.fleet.snapshot()
     var old := snapshot()
     var economy: Dictionary = story.economy.snapshot()
@@ -102,18 +112,20 @@ func transact(story, id: String, action: String, expected: int) -> String:
             if owned.has(id):return "Уже куплено."
             if id==DEALER and not missing(story).is_empty():return "Сначала купи остальные предприятия."
             owned[id] = true
+            if id=="Хостел":story.district.state.hostel=1
+            story.reputation+=50
             label = "Куплено предприятие"
-        "hire":
-            if not owned.has(id) or staff.has(id):return "Найм недоступен."
-            staff[id] = true
-            label = "Сотрудник нанят"
+        "hire":return "Найм в управлении с уровня 3."
         "prepare":
             if prepared.has(id) or not ready(story):return "Подготовка недоступна."
             if not near(story,id):return "Сначала припаркуй машину у здания."
             prepared[id] = true
+            story.career.event(story,"service")
             label = PREP[id][2]
         "sell":
-            if not ready(story):return "Нужна машина на ходу."
+            if not sellable(story):return "Для продажи нужны все 11 исправных деталей."
+            story.reputation+=40
+            if amount>6000:story.career.event(story,"sale")
             story.installed.clear()
             story.business.needs_shell = true
             label = "Автомобиль продан"
@@ -131,6 +143,9 @@ func transact(story, id: String, action: String, expected: int) -> String:
     story.economy.record("buy" if amount<0 else "sell",{"name":id+" · "+label},amount)
     if not story._save():
         story.fleet.restore(prior_fleet)
+        story.reputation=rep
+        story.career.data=daily
+        story.district.state.hostel=hostel
         restore(old)
         story.economy.restore(economy)
         story.installed = parts

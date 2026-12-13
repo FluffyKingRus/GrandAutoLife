@@ -195,6 +195,8 @@ func _building(spec: Array) -> void:
         for j in 4:_box(node,Vector3(-w*.26,height+.36+j*.15,.69),Vector3(1.44,.065,.09),"#91a7af")
 
 func _street() -> void:
+    _split_props(get_parent().get_node("ReferenceLayer/island_lv5"),"ParkingAndYard",[Vector2(-6.1,7.1),Vector2(5.1,8.35)],false)
+    _split_props(get_parent().get_node("Districts/garage_coop_lv5"),"MeetingYard",[Vector2(-9,3),Vector2(-8,10),Vector2(15,9),Vector2(20,18),Vector2(5,24)],true)
     var story := get_parent().get_node("Story")
     var points := [Vector2(46,17),Vector2(46,15),Vector2(54,16),Vector2(53,-12),Vector2(65,-13),Vector2(78,-14),Vector2(82,-11.8),Vector2(44,37.5),Vector2(58,31),Vector2(59,38),Vector2(70,38),Vector2(77,-.7),Vector2(-24,17),Vector2(-40,16),Vector2(-53,-1),Vector2(-30,4),Vector2(-65,28),Vector2(-11,24)]
     for i in points.size():
@@ -202,3 +204,57 @@ func _street() -> void:
         add_child(prop)
         prop.build(i%6,Vector3(points[i].x,.1,points[i].y))
         story.calendar_changed.connect(prop.reset_day)
+
+# The original parking and meeting-yard meshes merge lamps with non-breakable
+# geometry. Remove only triangles inside the Blender-authored prop bounds.
+func _split_props(site: Node3D,key: String,lamps: Array,garage: bool) -> void:
+    var node := site.find_child(key,true,false) as MeshInstance3D
+    var transform_to_site := site.global_transform.affine_inverse()*node.global_transform
+    var bounds := []
+    for pos in lamps:
+        bounds.append(Rect2(pos-Vector2(.37,.2),Vector2(.74,.4)))
+        _obstacle(site,pos,5)
+    if garage:
+        bounds.append(Rect2(-9.31,13.85,.62,2.65))
+        for i in 4:_obstacle(site,Vector2(-9,14.2+.64*i),1)
+        for line in [[Vector2(-5,25),Vector2(9,25)],[Vector2(18,19),Vector2(21,16)]]:
+            var start: Vector2 = line[0]
+            var end: Vector2 = line[1]
+            bounds.append(Rect2(start,Vector2.ZERO).expand(end).grow(.16))
+            var n := ceili(start.distance_to(end)/2)
+            for i in n:
+                var piece := _obstacle(site,start.lerp(end,(i+.5)/n),6)
+                piece.rotation.y = site.global_rotation.y-(end-start).angle()
+                piece.rest_yaw=piece.rotation.y
+    var mesh := ArrayMesh.new()
+    for i in node.mesh.get_surface_count():
+        var arrays := node.mesh.surface_get_arrays(i)
+        var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+        var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+        if ids.is_empty():
+            for j in verts.size():ids.append(j)
+        var keep := PackedInt32Array()
+        for j in range(0,ids.size(),3):
+            var point: Vector3 = transform_to_site*((verts[ids[j]]+verts[ids[j+1]]+verts[ids[j+2]])/3)
+            var remove := false
+            for box in bounds:
+                if box.has_point(Vector2(point.x,point.z)):
+                    remove=true
+                    break
+            if not remove:
+                keep.append(ids[j])
+                keep.append(ids[j+1])
+                keep.append(ids[j+2])
+        if keep.is_empty():continue
+        arrays[Mesh.ARRAY_INDEX]=keep
+        var mat := node.get_active_material(i)
+        mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        mesh.surface_set_material(mesh.get_surface_count()-1,mat)
+    node.mesh=mesh
+
+func _obstacle(site: Node3D,at: Vector2,kind: int) -> StaticBody3D:
+    var prop := preload("res://world/road_prop.gd").new()
+    add_child(prop)
+    prop.build(kind,to_local(site.to_global(Vector3(at.x,.07,at.y))))
+    get_parent().get_node("Story").calendar_changed.connect(prop.reset_day)
+    return prop

@@ -182,7 +182,11 @@ func advance(delta: float) -> void:
             var correction: Vector3 = candidate.p-car.position
             blocked = not correction.is_zero_approx() and car.test_move(car.global_transform,correction)
         if not blocked:
-            if pause > 0.0:state.wait = pause
+            if pause > 0.0:
+                state.wait = pause
+                if pause>1.0 and i<4:
+                    var story = get_parent().get_node("Story")
+                    story.firms.arrive(story,["Автомойка","Гаражи","Рынок","Автосервис"][i])
             if not car.recovering or candidate.p.distance_to(target_position)<1.0:
                 state["progress"]=next
             if car.recovering and candidate.p.is_equal_approx(target_position):car.recovering = false

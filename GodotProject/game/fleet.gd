@@ -7,6 +7,8 @@ const VALUES = [0,400,1250,1800,2100,5100,550,300,4150,2000,4500,5300]
 const POWER = [1.,1.05,1.08,.94,1.12,1.24,1.04,1.02,1.15,1.06,.98,1.3]
 const MASS = [1150,990,1000,1280,1090,1580,1250,1000,1300,1550,1900,1250]
 const WHEELS = ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]
+const PAINT = ["","af343c","4794af","e7a847","537861","573c78","e3e3db","263040"]
+var paint := 0
 var model := 0
 var counts := {}
 var credited := false
@@ -15,9 +17,10 @@ var tune := false
 var wheels := []
 
 func snapshot() -> Dictionary:
-    return {"model":model,"counts":counts.duplicate(),"credited":credited,"previous":previous,"tune":tune}
+    return {"paint":paint,"model":model,"counts":counts.duplicate(),"credited":credited,"previous":previous,"tune":tune}
 
 func restore(data: Dictionary) -> void:
+    paint = clampi(int(data.get("paint",0)),0,PAINT.size()-1)
     model = clampi(int(data.get("model",0)),0,IDS.size()-1)
     counts = data.get("counts",{}).duplicate()
     credited = data.get("credited",false)
@@ -27,6 +30,7 @@ func restore(data: Dictionary) -> void:
 func choose(id: int, used: bool) -> void:
     previous = model
     model = id
+    paint = randi_range(1,PAINT.size()-1)
     credited = used
     tune = false
 
@@ -46,6 +50,14 @@ func award(story) -> void:
 static func build(id: int,story=null) -> Node3D:
     var car := (load("res://world/assets/fleet/"+IDS[id]+".glb") as PackedScene).instantiate() as Node3D
     if story:
+        if story.fleet.paint>0:
+            for node: MeshInstance3D in car.find_children("*","MeshInstance3D",true,false):
+                for i in node.mesh.get_surface_count():
+                    var mat := node.mesh.surface_get_material(i) as StandardMaterial3D
+                    if mat and mat.resource_name.begins_with("Paint"):
+                        var coat := mat.duplicate() as StandardMaterial3D
+                        coat.albedo_color=Color(PAINT[story.fleet.paint])
+                        node.set_surface_override_material(i,coat)
         car.find_child("Doors",true,false).visible = story.count_installed("doors")>0
         for i in 4:car.find_child(WHEELS[i],true,false).visible = story._installed_index("wheel",i)>=0
     return car
@@ -57,6 +69,10 @@ func refresh(story) -> void:
         chassis.remove_child(old)
         old.queue_free()
     wheels.clear()
+    for part in chassis.get_node("SalvageSedan").find_children("*","MeshInstance3D",true,false):
+        var coat = story.SedanPaint.duplicate()
+        if model==0 and paint>0 and part.name!="WheelTemplate":coat.albedo_color=Color(PAINT[paint]).lightened(.28)
+        part.material_override=coat
     chassis.get_node("SalvageSedan").visible = model==0
     if model==0:return
     var car := build(model,story)
@@ -64,7 +80,7 @@ func refresh(story) -> void:
     chassis.add_child(car)
     for key in WHEELS:wheels.append(car.find_child(key,true,false))
 
-static func preview(parent: Control,id: int,story=null) -> void:
+static func preview(parent: Control,id: int,story=null,spin:=false) -> void:
     var holder := SubViewportContainer.new()
     holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
     holder.size = Vector2(560,260)
@@ -75,7 +91,18 @@ static func preview(parent: Control,id: int,story=null) -> void:
     vp.transparent_bg = true
     vp.render_target_update_mode = SubViewport.UPDATE_ONCE
     holder.add_child(vp)
-    vp.add_child(build(id,story))
+    var vehicle: Node3D
+    if id==0:
+        vehicle=Node3D.new()
+        vehicle.add_child(story.chassis.get_node("SalvageSedan").duplicate())
+        vehicle.add_child(story.component_root.duplicate())
+    else:vehicle=build(id,story)
+    vp.add_child(vehicle)
+    if spin:
+        vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+        var tween := vehicle.create_tween()
+        tween.tween_property(vehicle,"rotation:y",TAU,3.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        tween.tween_callback(vp.set.bind("render_target_update_mode",SubViewport.UPDATE_ONCE))
     var camera := Camera3D.new()
     vp.add_child(camera)
     camera.projection = Camera3D.PROJECTION_ORTHOGONAL

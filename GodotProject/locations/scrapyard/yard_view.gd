@@ -82,6 +82,7 @@ static func car(parent: Control, story: Node, rect: Rect2) -> Control:
     material.set_shader_parameter("doors",doors_fitted)
     var body := sprite(parts,"sedan",Rect2(0,0,560,257))
     body.material = material
+    if story.fleet.paint>0:body.modulate=Color(story.Fleet.PAINT[story.fleet.paint]).lightened(.28)
     if not doors_fitted and story.count_installed("seat") > 0:
         sprite(parts,"seat_installed",Rect2(238.1,28.8,109.4,144.1))
     return parts

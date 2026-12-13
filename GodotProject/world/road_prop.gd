@@ -1,6 +1,8 @@
 extends StaticBody3D
-const DAMAGE = [0,.28,.36,.48,.74,1.05]
+const DAMAGE = [0,.28,.36,.48,.74,1.05,.4]
 var kind := 0
+var rest_yaw := 0.0
+var animation: Tween
 var day := -1
 var start := Vector3.ZERO
 
@@ -17,7 +19,14 @@ func build(id: int,point: Vector3) -> void:
     bounds.shape = shape
     bounds.position.y = shape.height*.5
     add_child(bounds)
-    if id<=1:
+    if id==6:
+        var rail := BoxShape3D.new()
+        rail.size=Vector3(1.95,1.18,.15)
+        bounds.shape=rail
+        bounds.position.y=.6
+        for y in [.28,1.05]:get_parent()._box(self,Vector3(0,y,0),Vector3(1.95,.09,.08),"#ffcc6a")
+        get_parent()._box(self,Vector3(-.9,.61,0),Vector3(.1,1.22,.1),"#354554")
+    elif id<=1:
         for i in 5:
             var piece := CylinderMesh.new()
             piece.radial_segments = 12
@@ -50,14 +59,46 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
     collision_layer = 0
     var axis := direction.normalized()
     rotation.y = atan2(axis.x,axis.z)
-    var tween := create_tween().set_parallel()
+    if kind==6:rotation.y=rest_yaw
+    if animation:animation.kill()
+    animation=create_tween().set_parallel()
+    var tween := animation
+    if kind in [4,5] and speed<8.33:
+        tween.tween_property(self,"rotation:x",.35 if speed>2.78 else .07,.27)
+        day=-1
+        collision_layer=64
+        return 1
+    if kind==5:
+        get_child(-1).hide()
+        if speed>=13.88:
+            var spark := CPUParticles3D.new()
+            get_parent().add_child(spark)
+            spark.position=position+Vector3.UP*1.6
+            spark.one_shot=true
+            spark.amount=24
+            spark.explosiveness=.95
+            spark.lifetime=.55
+            spark.initial_velocity_min=2
+            spark.initial_velocity_max=5
+            spark.spread=95
+            var cube := BoxMesh.new()
+            cube.size=Vector3(.07,.1,.07)
+            var mat := StandardMaterial3D.new()
+            mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+            mat.albedo_color=Color("#ffd657")
+            cube.material=mat
+            spark.mesh=cube
+            spark.finished.connect(spark.queue_free)
+            spark.emitting=true
     tween.tween_property(self,"rotation:x",PI*.5 if kind>=2 else PI*2.5,.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
     tween.tween_property(self,"position",start+axis*(minf(speed*.46,5.0) if kind<3 else .18)+Vector3.UP*(.33 if kind<3 else .1),.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
     return roundi(clampf(speed*DAMAGE[kind],0,15))
 
 func reset_day() -> void:
-    if day<0:return
+    if day<0 and rotation.x==0:return
+    if animation:animation.kill()
+    if kind==5:get_child(-1).show()
     day = -1
     position = start
-    rotation = Vector3.ZERO
+    rotation = Vector3(0,rest_yaw,0)
     collision_layer = 64
