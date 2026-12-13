@@ -1,9 +1,13 @@
 ; GrandAutoLife: map layout, no objects or gameplay.
 config_version=5
 [application]
+boot_splash/image="res://ui/russo.png"
+boot_splash/bg_color=Color(0.06,0.08,0.09,1)
 config/name="GrandAutoLife"
 run/main_scene="res://town.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+[audio]
+general/text_to_speech=true
 [display]
 window/size/viewport_width=720
 window/size/viewport_height=720

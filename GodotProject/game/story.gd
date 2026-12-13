@@ -222,6 +222,7 @@ func at_market() -> bool:
     var point: Vector3=garage.to_global(targets["Market"]["approach"])
     return player.global_position.distance_to(point)<2.0
 func _process(delta: float) -> void:
+    if location == "intro":return
     if location in ["title","jail"]:return
     if str(profile.get("name","")).is_empty():return
     if location.is_empty() and not bool(player.get("controls_enabled")):return

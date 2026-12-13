@@ -56,6 +56,12 @@ const PLACE_SIGNS := [
 ]
 var places: Array[Dictionary] = []
 var pins: Array[Button] = []
+var labels_hidden := false
+var new_profile := false
+var tour: Tween
+var progress_button: Button
+const LEVEL_LINES := {2:"О, а ты, оказывается, не совсем бесполезен.",5:"Ещё немного, и тебя перестанут считать местным бездельником.",7:"Седьмой уровень? Ладно, езжай на гонки. Только не забудь, сколько времени ты собирал эту колымагу.",10:"Неплохо. Заколдобино начинает узнавать тебя."}
+var observed_level := 0
 var marker: Button
 var market_marker: Button
 var scrap_button: Button
@@ -150,6 +156,7 @@ func _clear() -> void:
     clock_label = null
     last_notice = null
     car_preview = null
+    progress_button = null
     money = null
     scrap_button = null
     job_info = null
@@ -190,10 +197,10 @@ func go(next: String) -> void:
 
 func _render() -> void:
     _clear()
-    background.visible = not page in ["town","site","bay"]
+    background.visible = not page in ["town","site","bay","intro"]
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
-    world.visible = page in ["town","site","bay"]
+    world.visible = page in ["town","site","bay","intro"]
     world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
@@ -219,6 +226,9 @@ func _render() -> void:
 
     match page:
         "title":_title()
+        "intro":_intro()
+        "races":_race_preview()
+        "move":_move_preview()
         "town":_town()
         "market":Market.build(self)
         "club":ClubView.show(self)
@@ -287,6 +297,19 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
         action = go.bind("profile")
     var left := _at(back,Rect2(14,14,174,66),action)
     if page=="town":
+        var bar := ProgressBar.new()
+        bar.name = "Experience"
+        bar.show_percentage = false
+        bar.mouse_filter = MOUSE_FILTER_IGNORE
+        bar.add_theme_stylebox_override("background",hud._box(Color("#10212b"),Color.TRANSPARENT,0,3))
+        bar.add_theme_stylebox_override("fill",hud._box(Color("#ffce64"),Color.TRANSPARENT,0,3))
+        for style in ["background","fill"]:
+            bar.get_theme_stylebox(style).set_content_margin_all(0)
+        left.add_child(bar)
+        bar.position = Vector2(16,57)
+        bar.size = Vector2(142,5)
+        progress_button = left
+        left.add_theme_font_size_override("font_size",18)
         left.icon = hud._icon("person",Color("#ffce64"))
         left.expand_icon = true
         left.add_theme_constant_override("icon_max_width",34)
@@ -294,6 +317,9 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
     clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _update_clock()
     var panel := _panel(Rect2(402,14,224,66))
+    if page=="town":
+        panel.size.x = 168
+        _at("+",Rect2(575,14,52,66),_show_reward_info)
     money = _text(panel,"",26)
     money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -303,6 +329,23 @@ func _update_clock() -> void:
         clock_label.text = story.economy.clock_text()
 
 func _wallet() -> void:
+    if is_instance_valid(progress_button):
+        var bar := progress_button.get_node("Experience") as ProgressBar
+        bar.max_value = player.xp_goal
+        bar.value = player.xp
+        progress_button.text = "Ур. %d\n%d/%d XP" % [player.level,player.xp,player.xp_goal]
+    if observed_level > 0 and player.level > observed_level:
+        if LEVEL_LINES.has(player.level):_speak(LEVEL_LINES[player.level])
+        var notice := hud._label("НОВЫЙ УРОВЕНЬ  ·  %d" % player.level,30) as Label
+        get_parent().add_child(notice)
+        notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+        notice.position.y = 96
+        notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        var fade := notice.create_tween()
+        fade.tween_interval(2.4)
+        fade.tween_property(notice,"modulate:a",0.0,0.5)
+        fade.tween_callback(notice.queue_free)
+    observed_level = player.level
     if is_instance_valid(money):
         money.add_theme_font_size_override("font_size",18)
         money.text = "%s ₽  ·  %d V\nРепутация %d" % [player.rubles,player.vossens,story.reputation]
@@ -315,11 +358,76 @@ func _title() -> void:
 
 func _start() -> void:
     if str(story.profile.name).is_empty():
+        new_profile = true
         _open_external("Создание персонажа","profile","town")
     else:go("town")
 
+func _show_reward_info() -> void:
+    result = "Скоро можно будет заработать денежек всего лишь за просмотр рекламы"
+    _render()
+
+func _toggle_labels() -> void:
+    labels_hidden = not labels_hidden
+    _render()
+
+func _speak(line: String) -> void:
+    if not story.sound_enabled or DisplayServer.get_name()=="headless":return
+    var voices := DisplayServer.tts_get_voices_for_language("ru")
+    if not voices.is_empty():DisplayServer.tts_speak(line,voices[0],85,1.0,1.0,0,true)
+
+func _intro() -> void:
+    var subtitle := _text(_panel(Rect2(24,714,592,154)),"",24)
+    _at("Пропустить",Rect2(418,24,198,62),_finish_intro)
+    var stops := [places[0].center,market_site.global_position,yard_roof[0]]
+    var lines := ["Городок хоть и маленький, но насыщен разными видами бизнеса.",
+        "Люди здесь очень инициативные и стремятся переехать в город побольше.",
+        "Ну а ты пока никто, у тебя ничего нет и место тебе на свалке."]
+    tour = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    for i in stops.size():
+        tour.tween_callback(subtitle.set_text.bind(lines[i]))
+        tour.tween_callback(_speak.bind(lines[i]))
+        var stop: Vector3 = stops[i]
+        tour.tween_method(_tour_focus,world._focus if i==0 else Vector2(stops[i-1].x,stops[i-1].z),Vector2(stop.x,stop.z),8.0)
+    tour.tween_callback(_highlight_yard)
+    tour.tween_callback(subtitle.set_text.bind("ТВОЯ ПЕРВАЯ ЛОКАЦИЯ  ·  СВАЛКА"))
+    tour.tween_interval(2.0)
+    tour.tween_callback(_finish_intro)
+
+func _highlight_yard() -> void:
+    var sign := _map_sign("Свалка",_finish_intro)
+    sign.add_theme_stylebox_override("normal",hud._box(Color("#553711"),Color("#ffce64"),3,12))
+    _project(sign,yard_roof)
+
+func _move_preview() -> void:
+    _head("‹ Назад","drive",_leave_bay)
+    _card(Rect2(24,118,592,700),"За пределами Заколдобино")
+    var line := "Переезд в другой город станет доступен, когда ты накопишь 500 тыс. руб., иначе ты там скукожишься на картонке через пару месяцев"
+    if player.rubles >= 500000:
+        line = "Ну надо же. А я думал, ты здесь до пенсии останешься. Собирайся! Ты можешь ещё тут подкопить денежек, пока не уехал, а то при первой же проверке прочешут все твои бизнесы, поймут, как ты тут работал, и отожмут всё без тебя"
+    _text(list,line,24)
+    _button(list,"Вернуться к машине",_leave_bay,true)
+
+func _race_preview() -> void:
+    _head("‹ Назад","drive",_leave_bay)
+    _card(Rect2(24,118,592,700),"Территория гонок")
+    _text(list,"Уровень %d · Гонки станут доступны после 7 уровня" % player.level if player.level < 7 else "Уровень %d · Территория гонок открыта" % player.level,22)
+    for caption in ["Ретро · уклоняйся от потока","Кольцо · обойди соперников","Дрифт · набирай очки за заносы","Драг · вовремя переключай передачи","Горы · продержись до переворота","Парковка · маневрируй в тесноте","Ночные гонки · уличные заезды","Слалом · огибай препятствия"]:
+        _text(list,caption,22)
+
+func _tour_focus(point: Vector2) -> void:
+    world._focus = point
+    world._apply_camera()
+
+func _finish_intro() -> void:
+    if page != "intro":return
+    tour.kill()
+    if DisplayServer.get_name()!="headless":DisplayServer.tts_stop()
+    enter_yard()
+
 func _town() -> void:
     _head("Меню","title")
+    var toggle := _at("Метки: выкл" if labels_hidden else "Метки: вкл",Rect2(432,514,190,58),_toggle_labels)
+    toggle.set_meta("anchor",1.0)
     marker = _map_sign("Свалка",enter_yard)
     market_marker = _map_sign("Рынок",_market)
     for place in places:
@@ -497,6 +605,9 @@ func _place_markers() -> void:
             occupied.append(pin.get_rect())
 
 func _project(pin: Button, corners: PackedVector3Array) -> void:
+    if labels_hidden and page=="town":
+        pin.hide()
+        return
     var camera: Camera3D = world.get_node("MapCamera")
     var bounds := Rect2()
     for i in corners.size():
@@ -1058,6 +1169,7 @@ func _claim(id: String) -> void:
 func _profile() -> void:
     _head("‹ Назад",previous)
     _card(Rect2(16,110,608,732),str(story.profile.name))
+    _text(list,"До следующего уровня · %d XP" % maxi(0,player.xp_goal-player.xp),20)
     _text(list,"Уровень %d · Опыт %d / %d · Воссены %d" % [player.level,player.xp,player.xp_goal,player.vossens],22)
     _button(list,"Автопарк · документы",go.bind("park"))
     _button(list,"Письма · статистика",go.bind("messages"))
@@ -1181,7 +1293,12 @@ func _overlay_changed() -> void:
         hud.hide()
         show()
         result = ""
-        go(market_return)
+        if new_profile and not str(story.profile.name).is_empty():
+            new_profile = false
+            go("intro")
+        else:
+            new_profile = false
+            go(market_return)
 
 func _drive() -> void:
     if page in ["tasks","site","complete","park"]:go("town")
@@ -1213,6 +1330,8 @@ func _drive_changed() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
     if external or not is_visible_in_tree() or not event.is_action_pressed("ui_cancel"):return
     match page:
+        "races","move":_leave_bay()
+        "intro":_finish_intro()
         "town":go("title")
         "market":
             if story.market_stall>=0:_stall(-1)
@@ -1247,15 +1366,21 @@ func _check_bay(delta: float) -> void:
             if anchor.global_position.distance_to(car.global_position)<2.05:spot = "Автомойка"
     if car.global_position.distance_to(preload("res://world/civic.gd").DRIVE)<1.65:spot="МРЭО"
     if absf(car.global_position.x-104)<2. and car.global_position.z>-.7 and car.global_position.z<14.4:spot="Мои гаражи"
+    var car_position := Vector2(car.global_position.x,car.global_position.z)
+    if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
+    elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
     if spot=="":serviced = ""
-    if spot=="" or spot==serviced or absf(car.speed)>.3 or car.exit_requested:
+    var tunnel := spot in ["Переезд","Гонки"]
+    if spot=="" or spot==serviced or (not tunnel and absf(car.speed)>.3) or car.exit_requested:
         bay_timer = 0
         return
     bay_timer += delta
-    if bay_timer<.9:return
+    if not tunnel and bay_timer<.9:return
     bay_timer = 0
     serviced = spot
     site_id = spot
+    if tunnel:
+        car.speed = 0.0
     if spot in ["МРЭО","Мои гаражи"]:
         car._leave()
         _visit(spot)
@@ -1266,11 +1391,17 @@ func _check_bay(delta: float) -> void:
     result = ""
     hud.hide()
     show()
-    go("bay")
+    if tunnel:
+        go("move" if spot=="Переезд" else "races")
+    else:
+        go("bay")
 
 func _leave_bay() -> void:
     page = "drive"
     story.location = page
+    world.show()
+    world.get_node("Traffic").set_physics_process(true)
+    world.get_node("Railway").set_process(true)
     hide()
     hud.show()
     story.chassis.clear_input()

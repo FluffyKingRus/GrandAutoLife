@@ -41,8 +41,11 @@ func _initialize():
     u._registry("digits","V")
     check(p.vossens==19 and d.active.plate==plate and d.active.candidate.substr(4)==plate.substr(4),"Paid digits")
     u._registry("save")
-    u._registry("all","R")
-    check(p.rubles==cash-6200 and d.plates.size()==1,"Alternative currency")
+    for mode in ["all","digits","letters"]:
+        var before_spin = p.rubles
+        u._registry(mode,"R")
+        check(p.rubles==before_spin-3000 and d.plates.size()==1,"Ruble price: "+mode)
+        check(d.active.candidate.ends_with("777"),"Region stays fixed: "+mode)
     u._registry("accept")
     var keep=d.active.plate
     check(d.plates.has(plate),"Keep previous")

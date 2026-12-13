@@ -135,9 +135,9 @@ static func show(ui):
         var row:=HBoxContainer.new()
         list.add_child(row)
         for k in ["V","R"]:
-            ui._button(row,"1 V" if k=="V" else "5 000 ₽",ui._pay_mode.bind(k),ui.pay==k).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+            ui._button(row,"1 V" if k=="V" else "3 000 ₽",ui._pay_mode.bind(k),ui.pay==k).size_flags_horizontal=Control.SIZE_EXPAND_FILL
         for key in ["letters","digits","all"]:
-            ui._button(list,{"letters":"Только буквы","digits":"Только цифры","all":"Весь номер"}[key]+" · "+("бесплатно" if d.free>0 else ("1 V" if ui.pay=="V" else "5 000 ₽")),ui._registry.bind(key,ui.pay))
+            ui._button(list,{"letters":"Только буквы","digits":"Только цифры","all":"Весь номер"}[key]+" · "+("бесплатно" if d.free>0 else ("1 V" if ui.pay=="V" else "3 000 ₽")),ui._registry.bind(key,ui.pay))
         return
     if not empty:
         ui._text(list,"№%d · %s · %s\n%s  ·  %d%%  ·  %.1f км"%[a.id,s.Fleet.NAMES[s.fleet.model],a.plate if a.plate!="" else "Без номера",a.origin,s.car_condition(),a.meters/1000.],24)

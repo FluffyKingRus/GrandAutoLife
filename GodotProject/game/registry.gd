@@ -269,9 +269,9 @@ func act(s,action:String,arg:Variant=0) -> String:
             elif arg=="V" and tokens>0:
                 s.player.vossens-=1
                 data.tokens+=1
-            elif arg=="R" and wallet>=5000:
-                cash=-5000
-                data.spending+=5000
+            elif arg=="R" and wallet>=3000:
+                cash=-3000
+                data.spending+=3000
             else:return "Не хватает выбранной валюты"
             a.candidate=p
             data.spin+=1
