@@ -1,8 +1,9 @@
 extends Node
-## Short effects and four independently mixed loops, one player per cue.
+## Short effects and independently mixed loops, one player per cue.
 const LEVELS := {
     "city":-21.0,"traffic":-16.0,"engine":-12.0,"horn":-10.0,
-    "steam":-8.0,"impact":-6.0,"fit":-6.0,"search":-8.0,"buy":-10.0,"sell":-10.0
+    "yard":-17.0,"market":-19.0,"brake":-17.0,"drift":-15.0,
+    "bump":-8.0,"splash":-6.0,"steam":-8.0,"impact":-4.0,"fit":-6.0,"search":-8.0,"buy":-10.0,"sell":-10.0
 }
 @onready var world := get_parent()
 @onready var story := get_node("../Story")
@@ -23,11 +24,14 @@ func _ready() -> void:
 
 func _effect(cue: String) -> void:
     if not is_processing() or not story.sound_enabled:return
+    if cue=="impact" and story.chassis.impact_speed<5.2:cue = "bump"
     var voice: AudioStreamPlayer = voices[cue]
+    if cue in ["impact","bump"]:
+        voice.volume_db = LEVELS[cue]-clampf(10.0-story.chassis.impact_speed,0.0,8.0)
     if cue=="horn":
         horn_time = .19
         if voice.playing:return
-    if cue in ["search","fit","impact"]:
+    if cue in ["search","fit","impact","bump"]:
         voice.pitch_scale = randf_range(.94,1.06)
     voice.play()
 
@@ -43,8 +47,20 @@ func silence() -> void:
 func _process(delta: float) -> void:
     if not story.sound_enabled:return
     var car = story.chassis
-    var driving: bool = car.driving
-    var in_city: bool = story.location=="town" or driving
+    var driving: bool = car.driving and not car.water.active
+    var in_city: bool = story.location=="town" or car.driving
+    _loop("yard",story.location=="yard")
+    _loop("market",story.location=="market")
+    var slip: float = absf(car.lateral_speed)
+    var drifting: bool = driving and car.drift_left>0 and car.speed>2 and slip>.55
+    var braking: bool = driving and not drifting and ((car.speed>.6 and car._held("car_brake")) or (absf(car.speed)>.6 and car._held("car_handbrake")))
+    _loop("brake",braking)
+    _loop("drift",drifting)
+    if braking or drifting:
+        var cue := "drift" if drifting else "brake"
+        var intensity := clampf((slip/5.0 if drifting else absf(car.speed)/10.0),0.0,1.0)
+        voices[cue].pitch_scale = .81+.32*intensity
+        voices[cue].volume_db = LEVELS[cue]-7.0+7.0*intensity
     _loop("city",in_city)
     _loop("traffic",in_city)
     if in_city:

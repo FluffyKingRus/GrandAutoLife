@@ -90,6 +90,13 @@ func _ready() -> void:
             var material := ShaderMaterial.new()
             material.shader = SEA_SHADER if key == "water" else LAND_SHADER
             if key == "water":
+                var sea := StaticBody3D.new()
+                sea.collision_layer = 32
+                sea.collision_mask = 0
+                var shape := CollisionShape3D.new()
+                shape.shape = instance.mesh.create_trimesh_shape()
+                instance.add_child(sea)
+                sea.add_child(shape)
                 material.set_shader_parameter("wavelets",Surfaces.WAVELETS)
             else:
                 material.set_shader_parameter("meadow_tile",Surfaces.MEADOW)
@@ -131,7 +138,9 @@ func _draw_camera() -> void:
     if is_instance_valid(_compass):
         _compass.text = ""
         _compass.tooltip_text = "Вернуть исходный ракурс"
-    camera.position = Vector3(_display_focus.x, 0.0, _display_focus.y) + camera.basis.z * _display_distance
+    var height := 0.0
+    if $Player.in_car and $Story.chassis.water.active:height = $Story.chassis.global_position.y
+    camera.position = Vector3(_display_focus.x, height, _display_focus.y) + camera.basis.z * _display_distance
 
 func _process(delta: float) -> void:
     if $Player.in_car:

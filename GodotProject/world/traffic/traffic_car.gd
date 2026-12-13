@@ -7,6 +7,8 @@ var asset_id := ""
 var radius := .30
 const MASSES := {"sedan":1250,"hatchback":1000,"convertible":1300,"crossover":1550,"offroad":1900,"sportcoupe":1250}
 var mass_kg := 1250.0
+const Water = preload("res://world/water_recovery.gd")
+var water := Water.new()
 var recovering := false
 var coast_left := 0.0
 
@@ -16,12 +18,17 @@ func emergency_brake() -> void:
     recovering = true
 
 func receive_impulse(impulse: Vector3) -> void:
-    if impulse.is_zero_approx():return
+    if water.active or impulse.is_zero_approx():return
     velocity += impulse/mass_kg
     coast_left = .8
     recovering = true
 
 func _physics_process(delta: float) -> void:
+    if water.active:
+        if water.tick(self,delta,get_parent().get_parent()) and get_parent().return_to_road(self):
+            water.active = false
+            recovering = false
+        return
     if coast_left <= 0.0:return
     coast_left = maxf(0.0,coast_left-delta)
     var motion := velocity*delta
@@ -40,6 +47,10 @@ func _physics_process(delta: float) -> void:
             else:
                 velocity = velocity.slide(normal)
         roll((position-prior).dot(-global_basis.z))
+        if Water.over_sea(self,global_position):
+            water.begin(self,velocity)
+            coast_left = 0.0
+            return
     velocity = velocity.move_toward(Vector3.ZERO,delta*6.0)
 
 static func contact_impulse(relative: Vector3, normal: Vector3, mass_a: float, mass_b: float) -> Vector3:

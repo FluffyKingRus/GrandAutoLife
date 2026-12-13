@@ -1,8 +1,14 @@
 extends RefCounted
 ## Local alpha balance; all amounts are integer rubles. No real-money transactions.
 const DAY_SECONDS:=240.0
-const CATALOG={"engine":1800,"suspension":950,"wheel":420,"seat":550,"battery":450,"starter":380,"radiator":550,"doors":700}
-const LIMITS={"engine":2,"suspension":2,"wheel":8,"seat":2,"battery":2,"starter":2,"radiator":2,"doors":2}
+const CATALOG={"engine":1800,"suspension":950,"wheel":420,"seat":550,"battery":450,"starter":380,"radiator":550,"doors":700,
+    "metal":100,"radio":310,"drill":640,"tv":850,"ring":460,"chain":920,"cap":180,"jacket":590}
+const LIMITS={"engine":2,"suspension":2,"wheel":8,"seat":2,"battery":2,"starter":2,"radiator":2,"doors":2,
+    "metal":8,"radio":3,"drill":2,"tv":2,"ring":3,"chain":2,"cap":4,"jacket":3}
+const STALLS := [
+    ["engine","suspension","wheel","seat","battery","starter","radiator","doors"],
+    ["metal"],["radio","drill","tv"],["ring","chain"],["cap","jacket"]
+]
 var seconds:=0.0
 var speed:=1
 var bought: Dictionary={}

@@ -2,6 +2,8 @@ extends Control
 const TouchScroll = preload("res://ui/touch_scroll.gd")
 const Yard = preload("res://locations/scrapyard/yard_view.gd")
 const Business = preload("res://locations/scrapyard/business.gd")
+const Market = preload("res://locations/market/market_view.gd")
+var selling := false
 const FRAME := Vector2(640,960)
 @onready var world := get_parent().get_parent() as Node3D
 @onready var story = world.get_node("Story")
@@ -120,6 +122,7 @@ func _layout() -> void:
             child.position.y = y + extra * clampf((y-450.0)/360.0,0,1)
 
     if page == "town":_place_markers()
+    elif page == "market":Market.layout(self,extra)
 
 func _clear() -> void:
     heaps.clear()
@@ -144,6 +147,7 @@ func go(next: String) -> void:
         selected_items.clear()
         if next in ["tasks","storage","profile"]:previous = page if page in ["town","yard","garage","business"] else previous
         result = ""
+    if next!=page:story.market_stall = -1
     page = next
     player.hide()
     player.collision_layer = 0
@@ -193,6 +197,7 @@ func _render() -> void:
     match page:
         "title":_title()
         "town":_town()
+        "market":Market.build(self)
         "yard":_yard()
         "dialog":_dialog()
         "storage":_storage()
@@ -202,7 +207,7 @@ func _render() -> void:
         "business":_business()
         "sale":_sale()
         "tasks":_tasks()
-    if page in ["town","garage","business","storage","tasks","yard"]:_navigation()
+    if page in ["town","garage","business","storage","tasks","yard","market"]:_navigation()
     _layout()
     _wallet()
     var first := frame.find_children("*","Button",true,false)
@@ -246,8 +251,8 @@ func _card(rect: Rect2, title: String) -> void:
     sheet.add_child(list)
     _text(list,title,31).modulate = Color("#f0c65c")
 
-func _head(back: String, next: String) -> void:
-    var action := go.bind(next)
+func _head(back: String, next: String, override_back := Callable()) -> void:
+    var action := override_back if override_back.is_valid() else go.bind(next)
     if page=="town":
         back = "Ур. %d" % player.level
         action = go.bind("profile")
@@ -497,7 +502,10 @@ func _toggle_goal() -> void:
 
 func _refresh_daily_stock() -> void:
     if not visible or external or busy:return
-    if page=="yard":_render()
+    if page=="market" and story.market_stall>=0:
+        story.trade_feedback = "Наступил новый день. Цены и запасы обновились."
+        _render()
+    elif page=="yard":_render()
     elif page=="storage":
         selected_items.clear()
         _render()
@@ -904,13 +912,27 @@ func _sell_stock() -> void:
     _notice("Продано" if success else "Проверь цену и повтори продажу")
 
 func _market() -> void:
-    _open_external("Рынок запчастей","market",page)
-    _clear()
-    background.hide()
-    mouse_filter = MOUSE_FILTER_IGNORE
-    _navigation()
-    _layout()
-    show()
+    market_return = page
+    go("market")
+
+func _stall(index: int) -> void:
+    if index==5:
+        _notice("Особые товары появятся позже")
+        return
+    story.market_stall = index
+    _trade_mode(false)
+
+func _trade_mode(sell: bool) -> void:
+    selling = sell
+    story.trade_feedback = ""
+    _render()
+
+func _trade(key: String, price: int) -> void:
+    var offset := sheet.scroll_vertical
+    if selling:story.sell_part(key,price)
+    else:story.buy_part(key,price)
+    _render()
+    sheet.set_deferred("scroll_vertical",offset)
 
 func _open_external(title: String, place: String, return_to: String) -> void:
     market_return = return_to
@@ -960,6 +982,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
     if external or not is_visible_in_tree() or not event.is_action_pressed("ui_cancel"):return
     match page:
         "town":go("title")
+        "market":
+            if story.market_stall>=0:_stall(-1)
+            else:go(market_return)
         "yard","dialog":go("town")
         "storage","tasks","profile":go(previous)
         "mentor","business","garage":go("yard")

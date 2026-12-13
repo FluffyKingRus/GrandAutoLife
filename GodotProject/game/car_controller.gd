@@ -5,6 +5,9 @@ const MAX_REVERSE:=4.0
 const WHEELBASE := 2.5
 const MASS_KG := 1150.0
 const TrafficCar := preload("res://world/traffic/traffic_car.gd")
+const Water = preload("res://world/water_recovery.gd")
+var water := Water.new()
+var impact_speed := 0.0
 var lateral_speed := 0.0
 var drift_left := 0.0
 var brake_window := 0.0
@@ -37,7 +40,7 @@ func setup(owner_story: Node,hero: CharacterBody3D,root: Node3D) -> void:
     collision_mask=17
     original_layer=driver.collision_layer
     original_mask=driver.collision_mask
-    var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F],"car_horn":[KEY_H]}
+    var actions: Dictionary={"car_gas":[KEY_W,KEY_UP],"car_brake":[KEY_S,KEY_DOWN],"car_left":[KEY_A,KEY_LEFT],"car_right":[KEY_D,KEY_RIGHT],"car_exit":[KEY_F],"car_horn":[KEY_H],"car_handbrake":[KEY_SPACE]}
     for id in actions:
         if not InputMap.has_action(id):
             InputMap.add_action(id)
@@ -73,12 +76,13 @@ func enter() -> bool:
     if label:label.hide()
     return true
 func set_hold(id: String,value: bool) -> void:
+    if water.active:return
     if id=="car_horn" and driving and value:story.sound_requested.emit("horn")
     touch[id]=value
 func clear_input() -> void:
     touch.clear()
 func request_exit() -> void:
-    if driving:
+    if driving and not water.active:
         exit_requested=true
         touch.clear()
 func _held(id: String) -> bool:
@@ -151,6 +155,7 @@ func _impact_wear(closing: float) -> void:
     if closing <= 2.0 or impact_timer > 0:return
     story.call("damage_car",maxi(1,roundi(closing*.55)))
     story.call("_save")
+    impact_speed = closing
     story.sound_requested.emit("impact")
     impact_timer = .75
     status_text = "Удар — состояние деталей ухудшилось"
@@ -164,15 +169,17 @@ func _steering_motion(delta: float, brake: bool, gas: bool) -> Vector3:
         drift_left = .85
         brake_window = 0.0
     drift_left = maxf(0.0,drift_left-delta)
+    var locked := _held("car_handbrake") and speed>2.8 and absf(steering)>.16
+    if locked:drift_left = .65
     var sliding := drift_left > 0 and speed > 2.0 and not exit_requested
-    var slip_target := speed * steering * .42 if sliding else 0.0
+    var slip_target := speed * steering * (.62 if locked else .42) if sliding else 0.0
     lateral_speed = move_toward(lateral_speed,slip_target,delta*(10.0 if sliding else 7.5))
     # Bicycle model: advance the rear axle, then place the body half a wheelbase ahead.
     wheel_steer = steering * lerpf(.53,.27,clampf(absf(speed)/MAX_FORWARD,0,1))
     var old_forward := -global_basis.z
     var turn := speed / WHEELBASE * tan(wheel_steer) * delta
     var old_yaw := rotation.y
-    rotation.y += turn * (1.38 if sliding else 1.0)
+    rotation.y += turn * (1.62 if locked else (1.38 if sliding else 1.0))
     if test_move(global_transform,Vector3.ZERO):rotation.y = old_yaw
     var forward := -global_basis.z
     var rear_step := (old_forward+forward)*(.5*speed*delta)
@@ -185,6 +192,18 @@ func _physics_process(delta: float) -> void:
         temperature=move_toward(temperature,25.0,delta*1.6)
         if temperature<85.0:overheated=false
         return
+    if water.active:
+        var ready := water.tick(self,delta,world)
+        status_text = "Падение в воду…" if water.elapsed<Water.FALL else "Возврат на дорогу через %d с" % maxi(0,ceili(Water.DELAY+Water.FALL-water.elapsed))
+        if ready and world.get_node("Traffic").return_to_road(self):
+            water.active = false
+            driver.global_position = global_position
+            status_text = "Снова на дороге"
+            world._focus = Vector2(global_position.x,global_position.z)
+            world._yaw = global_rotation.y
+            world._apply_camera()
+            story._save()
+        return
     if Input.is_action_just_pressed("car_exit"):request_exit()
     var brake := _held("car_brake")
     var powered := assembly_ready and not exit_requested and not overheated and int(story.call("component_condition","engine")) > 0
@@ -196,6 +215,10 @@ func _physics_process(delta: float) -> void:
     if int(story.call("component_condition","doors"))<=0:max_speed=minf(max_speed,7.0)
     if exit_requested:
         speed=move_toward(speed,0.0,delta*9.0)
+    elif _held("car_handbrake"):
+        # Gas can sustain a slide, but the handbrake alone always stops at zero.
+        var power_slide := gas and speed>2.8 and absf(steering)>.16
+        speed = move_toward(speed,max_speed*.73 if power_slide else 0.0,delta*(1.4 if power_slide else 7.0))
     elif brake:
         if speed > 0.0:
             speed = move_toward(speed,0.0,delta*9.0)
@@ -209,13 +232,20 @@ func _physics_process(delta: float) -> void:
     var motion := _steering_motion(delta,brake,gas)
     if motion.length_squared() > 0.00000001:
         var next_pos:=global_position+motion
-        var supported:=_ground_ok(next_pos)
-        # Keep the entire footprint on walkable terrain; water and map edges are not roads.
-        for corner in [Vector3(-.72,0,-1.55),Vector3(.72,0,-1.55),Vector3(-.72,0,1.55),Vector3(.72,0,1.55)]:
-            if not _ground_ok(next_pos+global_basis*corner):supported=false
-        if supported:
+        var supported := _ground_ok(next_pos)
+        if supported or Water.over_sea(self,next_pos):
             var prior := global_position
             var hit := move_and_collide(motion)
+            if not supported and Water.over_sea(self,global_position):
+                water.begin(self,motion/delta)
+                speed = 0.0
+                lateral_speed = 0.0
+                drift_left = 0.0
+                brake_window = 0.0
+                steering = 0.0
+                exit_requested = false
+                clear_input()
+                return
             if assembly_ready and engine_quality>0.0:
                 story.record_trip(minf(prior.distance_to(global_position),absf(speed)*delta))
             if hit:
@@ -259,7 +289,8 @@ func _physics_process(delta: float) -> void:
     driver.global_position=global_position
     if exit_requested and absf(speed)<.15:_leave()
 func snapshot() -> Dictionary:
-    return {"position":[global_position.x,global_position.y,global_position.z],"yaw":rotation.y,"temperature":temperature,"overheated":overheated,"was_driving":driving}
+    var safe := initial_transform if water.active else global_transform
+    return {"position":[safe.origin.x,safe.origin.y,safe.origin.z],"yaw":safe.basis.get_euler().y,"temperature":temperature,"overheated":overheated,"was_driving":driving}
 func restore(data: Dictionary) -> void:
     var pos: Variant=data.get("position",[])
     if pos is Array and pos.size()==3:
@@ -273,6 +304,7 @@ func restore(data: Dictionary) -> void:
         driver.global_position=to_global(Vector3(3,.03,0))
         driver.set("last_safe",driver.global_position)
 func reset_car() -> void:
+    water.active = false
     global_transform=initial_transform
     speed=0.0
     steering=0.0

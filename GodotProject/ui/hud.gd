@@ -10,7 +10,8 @@ const LIGHT=Color("#f3f0e7")
 const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
- "horn":"<path d='M3 9h4l9-5v16l-9-5H3zM7 9v6M19 9q3 3 0 6M21 6q5 6 0 12'/>",
+ "horn":"<g transform='rotate(-25 12 12)'><circle cx='5' cy='12' r='3.7'/><path d='M9 11h3q4 0 7-5v12q-3-5-7-5H9M22 9v6'/></g>",
+ "handbrake":"<circle cx='12' cy='12' r='7.4'/><path d='M4 5a10.7 10.7 0 0 0 0 14M20 5a10.7 10.7 0 0 1 0 14M10 16V8h2.5a2.4 2.4 0 0 1 0 4.8H10'/>",
  "search":"<circle cx='10' cy='10' r='7'/><path d='M15 15l6 6'/>",
  "map":"<path d='M4 5l5-2 6 3 5-2v15l-5 2-6-3-5 2zM9 3v15M15 6v15'/>",
  "bag":"<rect x='5' y='7' width='14' height='14' rx='2'/><path d='M9 7V5a3 3 0 016 0v2M5 12h14M10 15h4'/>",
@@ -399,17 +400,19 @@ func _make_drive() -> void:
         var container: BoxContainer=spec[2]
         container.add_child(b)
         drive_buttons[spec[0]]=b
-    var horn := Button.new()
-    horn.name = "car_horn"
-    horn.icon = _icon("horn",GOLD)
-    horn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    horn.focus_mode = Control.FOCUS_NONE
-    horn.tooltip_text = "Клаксон · H"
-    horn.accessibility_name = "Клаксон"
-    horn.size = Vector2(94,90)
-    horn.add_theme_stylebox_override("normal",_box(Color("#233847"),GOLD,2,28))
-    drive_group.add_child(horn)
-    drive_buttons.car_horn = horn
+    for spec in [["horn","Клаксон","H",GOLD],["handbrake","Ручник","Пробел",Color("#ff976b")]]:
+        var control := Button.new()
+        control.name = "car_"+spec[0]
+        control.icon = _icon(spec[0],spec[3])
+        control.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        control.focus_mode = Control.FOCUS_NONE
+        control.tooltip_text = spec[1]+" · "+spec[2]
+        control.accessibility_name = spec[1]
+        control.size = Vector2(94,90)
+        control.add_theme_stylebox_override("normal",_box(Color("#233847"),spec[3],2,28))
+        control.add_theme_stylebox_override("pressed",_box(Color("#694931"),spec[3],4,28))
+        drive_group.add_child(control)
+        drive_buttons[String(control.name)] = control
     drive_group.hide()
 func set_driving(value: bool) -> void:
     drive_fingers.clear()
@@ -434,7 +437,8 @@ func _process(delta: float) -> void:
     drive_speed.text=str(roundi(absf(speed)*3.6))+" км/ч"+(" · R" if speed<-.1 else "")
     drive_temp.text="Мотор "+str(roundi(float(car.get("temperature"))))+"° · "+str(story.call("car_condition"))+"%"
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
-    drive_notice.text=str(car.get("status_text"))
+    drive_exit.disabled = car.water.active
+    drive_notice.text = "Дрифт" if car.drift_left>0 and absf(car.lateral_speed)>.9 else str(car.get("status_text"))
     if story.location=="drive" and car.assembly_ready and not story.claimed.has("trial"):
         drive_notice.text += "\nОбкатка · %d / 50 м" % story.trial_meters
 func _drive_press(id: int, action: String) -> void:
@@ -1067,7 +1071,9 @@ func _layout() -> void:
         drive_left.position=Vector2(margin,h-margin-drive_left.size.y)
         drive_right.position=Vector2(w-margin-drive_right.size.x,h-margin-drive_right.size.y)
         var horn: Button = drive_buttons.car_horn
-        horn.position = drive_right.position + Vector2((drive_right.size.x-horn.size.x)*.5,-horn.size.y-74)
+        var handbrake: Button = drive_buttons.car_handbrake
+        handbrake.position = drive_right.position + Vector2((drive_right.size.x-handbrake.size.x)*.5,-handbrake.size.y-74)
+        horn.position = handbrake.position - Vector2(0,horn.size.y+28)
     var top_width:=w-2*margin
     top.size=Vector2(top_width,0)
     top.position=Vector2(margin,margin)

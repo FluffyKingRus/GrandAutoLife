@@ -44,10 +44,11 @@ func _initialize() -> void:
     var audio = world.get_node("GameAudio")
     audio.set_process(true)
     for cue in audio.voices:
-        check(audio.voices[cue].stream.loop==(cue in ["city","engine","traffic","horn"]),"Loop mode for "+cue)
+        check(audio.voices[cue].stream.loop==(cue in ["city","engine","traffic","horn","yard","market","drift","brake"]),"Loop mode for "+cue)
     var cues: Array[String] = []
     story.sound_requested.connect(func(cue):cues.append(cue))
     check(pedals.car_horn.get_global_rect().end.y+60<pedals.car_gas.get_global_rect().position.y,"Separate horn above gas")
+    check(pedals.car_handbrake.get_global_rect().end.y+60<pedals.car_gas.get_global_rect().position.y and pedals.car_horn.get_global_rect().end.y<pedals.car_handbrake.get_global_rect().position.y,"Handbrake between horn and pedals")
     var press := InputEventScreenTouch.new()
     press.pressed=true
     press.position=pedals.car_horn.get_global_rect().get_center()
@@ -81,6 +82,21 @@ func _initialize() -> void:
     car._steering_motion(1.0/60,true,false)
     car._steering_motion(1.0/60,false,true)
     check(is_zero_approx(car.drift_left),"Braking on a straight does not initiate drift")
+    press.position = pedals.car_handbrake.get_global_rect().get_center()
+    press.pressed = true
+    root.push_input(press,true)
+    car.steering = .9
+    for tick in 12:car._steering_motion(1.0/60,false,false)
+    audio._process(.02)
+    check(car.drift_left>0 and car.lateral_speed>1.5 and audio.voices.drift.playing,"Handbrake starts slide with tyre squeal")
+    press.pressed = false
+    root.push_input(press,true)
+    car.steering = 0
+    for tick in 55:car._steering_motion(1.0/60,false,false)
+    car.set_hold("car_brake",true)
+    audio._process(.02)
+    check(audio.voices.brake.playing and not audio.voices.drift.playing,"Brake sound replaces skid after release")
+    car.set_hold("car_brake",false)
     car.global_basis=basis_before
     car.speed=0.0
     var parked := car.global_position

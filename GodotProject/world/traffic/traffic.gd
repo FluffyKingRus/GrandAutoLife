@@ -99,17 +99,20 @@ func advance(delta: float) -> void:
     for i in cars.size():
         var state := states[i]
         var pose := _pose(state.journey,float(state.progress))
-        if cars[i].recovering:
+        if cars[i].water.active:
+            pose.visible = false
+        elif cars[i].recovering:
             pose.p = cars[i].position
             pose.forward = -cars[i].basis.z
         poses.append(pose)
     var player_car := get_node_or_null("../Story/BareChassis") as Node3D
-    var player_pose := {"visible":is_instance_valid(player_car) and player_car.visible}
+    var player_pose := {"visible":is_instance_valid(player_car) and player_car.visible and not player_car.water.active}
     if player_pose.visible:
         player_pose.p = player_car.global_position
         player_pose.forward = -player_car.global_basis.z
     for i in range(cars.size()):
         var car := cars[i] as Car
+        if car.water.active:continue
         var state: Dictionary=states[i]
         var route: Dictionary=state.journey
         var length: float=route["length"]
@@ -193,3 +196,33 @@ func advance(delta: float) -> void:
         var tangent: Vector3=poses[i]["forward"]
         car.rotation.y=atan2(-tangent.x,-tangent.z)
         car.call("roll",displacement.dot(tangent) if displacement.length_squared()<1.0 else 0.0)
+
+# Find a clear stretch of road. Visitors restart on their own lane, outside a business.
+func return_to_road(body: CharacterBody3D) -> bool:
+    var index := cars.find(body)
+    var route: Dictionary = states[index].journey if index>=0 else routes[0]
+    var box := BoxShape3D.new()
+    box.size = Vector3(2.2,1.3,6.0)
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = box
+    query.collision_mask = 17
+    var space := get_world_3d().direct_space_state
+    var start := float(states[index].progress) if index>=0 else 0.0
+    for step in ceili(route.length/4.0):
+        var offset := fposmod(start+step*4.0,route.length)
+        if route.has("visit_start") and offset>=route.visit_start and offset<=route.visit_end:continue
+        var pose := _pose(route,offset)
+        if not pose.visible or absf(pose.p.x)>105 or absf(pose.p.z)>80:continue
+        var transform_on_road := Transform3D(Basis.looking_at(pose.forward),pose.p)
+        query.transform = transform_on_road.translated(Vector3.UP*.84)
+        if not space.intersect_shape(query,1).is_empty():continue
+        if index>=0:
+            states[index].progress = offset
+            states[index].wait = 0.0
+        body.global_transform = transform_on_road
+        body.reset_physics_interpolation()
+        body.velocity = Vector3.ZERO
+        body.collision_layer = 16 if index>=0 else 1
+        body.show()
+        return true
+    return false

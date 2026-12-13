@@ -17,9 +17,11 @@ var business := Business.new()
 var location := ""
 signal business_changed
 var market_ready:=false
+var market_stall := -1
 const SAVE_PATH="user://gal_progress_v1.json"
 const DIALOGUE=[{"id":"intro_1","speaker":"Владелец свалки","text":"Ну чего стоишь? Работу ищешь?"},{"id":"intro_2","speaker":"Герой","text":"Скорее возможность начать. В кармане пусто, а пешком всю жизнь ходить не хочется."},{"id":"intro_3","speaker":"Владелец свалки","text":"Знакомая история. Я в твои годы тоже с голой задницей начинал. Один хороший человек тогда мне помог. Отблагодарить его так и не успел… Считай, пришло время вернуть кармический долг."},{"id":"intro_4","speaker":"Владелец свалки","text":"Видишь вон тот голый кузов у забора? Покопайся в кучах, может, чего путного найдёшь. Соберёшь машину — твоя."},{"id":"intro_5","speaker":"Герой","text":"И сколько я буду вам должен?"},{"id":"intro_6","speaker":"Владелец свалки","text":"Мне? Ничего. Когда сам на ноги встанешь, поможешь кому-нибудь другому."},{"id":"intro_7","speaker":"Владелец свалки","text":"И запомни одну вещь. В этой жизни можно заработать состояние, играя не по правилам. Только деньги иногда приходят быстрее, чем понимание их настоящей цены. А время, проведённое за решёткой, даже за миллиарды обратно не купишь."},{"id":"intro_8","speaker":"Владелец свалки","text":"Ладно, хватит философии. Вон первая куча. Дерзай, будущий миллионер!"}]
-const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей"}
+const PARTS={"engine":"Двигатель","suspension":"Подвеска","wheel":"Колесо","seat":"Сиденье","battery":"Аккумулятор","metal":"Металлолом","starter":"Стартер","radiator":"Радиатор","doors":"Комплект дверей",
+    "radio":"Радиоприёмник","drill":"Дрель","tv":"Телевизор","ring":"Кольцо","chain":"Цепочка","cap":"Кепка","jacket":"Куртка"}
 # Each pile has finite stock. Essential prototype parts are guaranteed across the three piles,
 # but search order, condition and bonus scrap are randomized. Radiator and doors are market stock.
 const LOOT=[["engine","wheel","metal"],["suspension","wheel","wheel","battery"],["seat","wheel","starter"]]
@@ -227,9 +229,14 @@ func set_time_speed(value: int) -> void:
     if value in [1,2,4]:
         economy.speed=value
         _save()
+func stall_accepts(id: String) -> bool:
+    if location!="market":return true
+    return market_stall>=0 and market_stall<Economy.STALLS.size() and id in Economy.STALLS[market_stall]
+
 func market_catalog() -> Array:
     var rows: Array=[]
     for id in Economy.CATALOG:
+        if not stall_accepts(id):continue
         rows.append({"id":id,"name":PARTS[id],"price":economy.buy_price(id),"condition":economy.condition(id),"stock":economy.available(id)})
     return rows
 func market_sale_price(item: Dictionary) -> int:
@@ -247,6 +254,9 @@ func _trade_allowed() -> bool:
     return true
 func buy_part(id: String,quoted_price: int) -> bool:
     if not _trade_allowed():return false
+    if not stall_accepts(id):
+        trade_feedback="Этот товар продают за другим прилавком."
+        return false
     var price:=economy.buy_price(id)
     var balance:=int(player.get("rubles"))
     if price<=0 or price!=quoted_price or economy.available(id)<=0:
@@ -278,6 +288,9 @@ func sell_part(uid: String,quoted_price: int) -> bool:
     for i in range(items.size()):
         var item: Dictionary=items[i]
         if str(item.get("uid",""))!=uid:continue
+        if not stall_accepts(item.id):
+            trade_feedback="Здесь не принимают этот товар."
+            return false
         var price:=economy.sell_price(item)
         if price<=0 or quoted_price!=price:
             trade_feedback="Цена изменилась."
