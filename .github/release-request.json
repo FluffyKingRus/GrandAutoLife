@@ -1,6 +1,6 @@
 {
-  "build": "035",
+  "build": "036",
   "map": "portrait-scrapyard",
-  "reason": "Complete car sales, guided parts, ranks, daily goals and five-level company management",
-  "source_commit": "9ce39c270e52f54efc74a23aa81022fcb21f3591"
+  "reason": "Twelve businesses with five visible levels, level-one starting city and building checks",
+  "source_commit": "4f00602b685dc62667fb93ca05cceae4c6d999b3"
 }
