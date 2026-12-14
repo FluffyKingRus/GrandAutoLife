@@ -5,7 +5,11 @@ const Car = preload("res://world/traffic/traffic_car.gd")
 const ROUTES_FILE := "res://world/traffic/routes.json"
 # Eastbound and returning lanes cross in a tight turn at the east_right junction.
 const EAST_CROSSING := Vector3(94,.071,-6)
-const CROSSING_RADIUS_SQ := 110.25
+# Shared junctions and narrow customer entrances. Negative lane means every route.
+const BOTTLENECKS := [
+    [Vector3(-18.63,0,-13.3),110.25,-1],[EAST_CROSSING,110.25,-1],
+    [Vector3(-49,0,-24),49.,-1],[Vector3(-27,0,15),110.25,0],[Vector3(-62,0,31),110.25,1]
+]
 const MODELS := ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]
 var cars: Array[Node3D] = []
 var routes: Array[Dictionary] = []
@@ -189,6 +193,8 @@ func advance(delta: float) -> void:
         var speed: float=route["speed"]
         var old:=float(state["progress"])
         var pause := 0.0
+        var civic=get_parent().get_node_or_null("Civic")
+        var crossing: bool = civic!=null and civic.stop_for(car)
         var red := _red(poses[i].p,poses[i].forward)
         var waiting: bool = state.wait > 0.0
         var passing: bool = state.delay >= state.patience or state.pass_left>0.
@@ -223,8 +229,7 @@ func advance(delta: float) -> void:
                 var ahead := _pose(route,fposmod(old+stopping_distance,length))
                 if _overlaps(ahead,player_pose):
                     speed = minf(speed,maxf(0.0,car.velocity.length()-6.0*delta))
-            var civic=get_parent().get_node_or_null("Civic")
-            if civic and civic.stop_for(car):speed=0.
+            if crossing:speed=0.
             if red:speed=0.
             if passing or old_offset!=0.:speed=minf(speed,3.)
             next = fposmod(old+speed*maxf(delta,0.0),length)
@@ -246,17 +251,29 @@ func advance(delta: float) -> void:
         if blocked and player_car.driving and not car.recovering:
             car.emergency_brake()
             if car.coast_left > 0.0:continue
-        # Serialize the two tight turns where opposing routes share the same space.
+        # Yield before the bend, leaving enough space for the lead car to turn.
         var yielding := false
-        for center in [JUNCTIONS[1],EAST_CROSSING]:
-            if candidate.p.distance_squared_to(center)>=CROSSING_RADIUS_SQ or poses[i].p.distance_squared_to(center)<CROSSING_RADIUS_SQ:continue
+        for zone in BOTTLENECKS:
+            var center: Vector3=zone[0]
+            var radius_sq: float=zone[1]
+            var lane: int=zone[2]
+            if lane>=0 and state.route!=lane:continue
+            if candidate.p.distance_squared_to(center)>=radius_sq or poses[i].p.distance_squared_to(center)<radius_sq:continue
             for j in poses.size():
-                if i!=j and poses[j].visible and poses[j].p.distance_squared_to(center)<CROSSING_RADIUS_SQ:
+                if lane>=0 and states[j].route!=lane:continue
+                if i!=j and poses[j].visible and poses[j].p.distance_squared_to(center)<radius_sq:
                     yielding=true
                     blocked=true
                     break
         for j in range(poses.size()):
-            if i!=j and _overlaps(candidate,poses[j]):
+            if i==j:continue
+            if candidate.visible and poses[j].visible and candidate.p.distance_squared_to(poses[j].p)<26.:
+                var gap: Vector3 = poses[j].p-candidate.p
+                if gap.dot(candidate.forward)>3. and absf(gap.dot(candidate.forward.cross(Vector3.UP)))<1.6 and candidate.forward.dot(poses[j].forward)>.8 and not passing:
+                    yielding=true
+                    blocked=true
+                    break
+            if _overlaps(candidate,poses[j]):
                 # Allow an initially overlapping pair to separate, never to move closer.
                 if _overlaps(poses[i],poses[j]):
                     var prior: Vector3=poses[i]["p"]
@@ -267,7 +284,7 @@ func advance(delta: float) -> void:
                 break
         if (offset!=0. or old_offset!=0.) and not blocked:
             blocked = not _clear_shoulder(candidate)
-        if not waiting and not yielding and not red and not car.recovering and (blocked or next==old):
+        if not waiting and not yielding and not crossing and not red and not car.recovering and (blocked or next==old):
             var previous: float = state.delay
             state.delay += delta
             if previous<5. and state.delay>=5. and state.patience<14.:
