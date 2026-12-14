@@ -1033,12 +1033,20 @@ func _profile_form() -> void:
     wheel.name="RegionWheel"
     right.add_child(wheel)
     wheel.call("select_code",str(data.get("region","")))
-    var code:=LineEdit.new()
+    var code:=TouchName.new() as LineEdit
+    code.name="RegionCode"
     code.placeholder_text="Код вручную"
     code.max_length=3
     code.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
     code.custom_minimum_size.y=54
     right.add_child(code)
+    wheel.changed.connect(func(value):code.text=value)
+    if OS.has_feature("web"):
+        right.add_child(_button("Ввести код",func():
+            var answer: Variant=JavaScriptBridge.eval("window.prompt('Код региона')",true)
+            if answer is String:
+                code.text=answer.strip_edges()
+                code.text_changed.emit(code.text),"person"))
     code.text_changed.connect(func(value):
         if Regions.canonical(value)!="":wheel.call("select_code",Regions.canonical(value)))
 
@@ -1130,7 +1138,7 @@ func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed and sheet_finger<0:
             # Leave region wheel and name editor to their own gesture handlers.
-            for id in ["RegionWheel","CharacterName"]:
+            for id in ["RegionWheel","CharacterName","RegionCode"]:
                 var c:=overlay.find_child(id,true,false) as Control
                 if c and c.get_global_rect().has_point(event.position):return
             var header_area:=Rect2(overlay.global_position,Vector2(overlay.size.x,overlay_header.get_global_rect().end.y-overlay.global_position.y))

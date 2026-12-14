@@ -11,6 +11,8 @@ var east
 var towing := false
 var clock := 0.0
 var residents := []
+var boats := []
+var slider: Node3D
 
 func setup(view) -> void:
     ui = view
@@ -18,6 +20,7 @@ func setup(view) -> void:
     name = "Waterfront"
     ui.world.add_child(self)
     _beach()
+    _rides()
     _park()
     preload("res://world/prison_yard.gd").new().build(view)
 
@@ -52,9 +55,28 @@ func _beach() -> void:
             var post := Vector3(-105-1.8*sin((z-29)*.122)+side*3.65,height+.45,z)
             _box(self,post,Vector3(.14,.9,.14),STEEL)
             _box(self,post+Vector3.UP*.35,Vector3(.16,.15,.16),SUN)
-    for i in 3:
-        var shop := _group(Vector3([-124,-117,-87][i],-5.7,58))
-        var tint: String = ["#138f92","#cf543a","#e09a25"][i]
+    var sites := [Vector2(-124,58),Vector2(-117,58),Vector2(-87,58),Vector2(-141,58),Vector2(-172,58),Vector2(-201,58),
+        Vector2(22,11),Vector2(29,11),Vector2(25,19),Vector2(19,27),Vector2(28,27)]
+    var types := ["БАР","ШАУРМА","ХОТ-ДОГИ","МОРОЖЕНОЕ","КАФЕ","ЛИМОНАД","БАР","КАФЕ","ПИЦЦА","КОФЕ","КАРАОКЕ"]
+    var ids: Array = ui.story.district.FOOD.keys()
+    for i in sites.size():
+        var pos: Vector2=sites[i]
+        var shop := _group(Vector3(pos.x,-5.7 if i<6 else 0.,pos.y))
+        shop.name=ids[i]
+        var tint: String = ["#138f92","#cf543a","#e09a25","#cc5680","#38759d","#78a440"][i%6]
+        if i>=6:_box(shop,Vector3(0,.045,1.35),Vector3(6,.09,6.1),"#9c9284")
+        var point := shop.position+Vector3.UP*2.35
+        ui.story.trade.sites[ids[i]]=point
+        ui.places.append({"caption":ids[i],"target":shop,"center":point,"corners":PackedVector3Array([point+Vector3.UP*(3. if i==3 else .4)])})
+        if i==3:
+            _round(shop,Vector3(0,3.17,0),.09,1.65,"#d68738",.78)
+            for k in 3:
+                _round(shop,Vector3(0,4.1+k*.31,0),.85-.18*k,.4,["#fa8da9","#ffefcd","#9be0ca"][k],.68-.19*k)
+        _round(shop,Vector3(-1.3,.46,3.26),.09,.92,STEEL)
+        _round(shop,Vector3(-1.3,.94,3.26),.73,.11,WOOD)
+        for side in [-1,1]:
+            _round(shop,Vector3(-1.3+side,.29,3.26),.32,.58,tint)
+        _person(shop.position+Vector3(1,.08,2.52),"guest",["#427da1","#dc6943",SUN][i%3])
         _box(shop,Vector3(0,1,0),Vector3(5,2,2.6),tint)
         _box(shop,Vector3(0,1.43,1.31),Vector3(4.4,.95,.1),STEEL)
         _box(shop,Vector3(0,.98,1.52),Vector3(5,.12,.58),WOOD)
@@ -62,11 +84,11 @@ func _beach() -> void:
         for k in 10:
             _box(shop,Vector3(-2.25+k*.5,2,1.93),Vector3(.5,.12,1),tint if k%2 else "#fff2cd").rotation.x=.22
         var sign := Label3D.new()
-        sign.text = ["БАР","ШАУРМА","ХОТ-ДОГИ"][i]
-        sign.pixel_size = .008
+        sign.text = types[i]+" · "+str(ids[i]).to_upper()
+        sign.pixel_size = .006
         sign.position = Vector3(0,2.28,1.52)
         shop.add_child(sign)
-        east._solid(shop,Vector3(0,1,0),Vector3(5,2,2.6))
+        east._solid(shop,Vector3(0,1.24,0),Vector3(5.4,2.48,3))
     for i in 3:
         var booth := _group(Vector3(-97+i*1.9,-5.7,58))
         _box(booth,Vector3(0,1.1,0),Vector3(1.7,2.2,1.6),"#e2efe9")
@@ -136,6 +158,7 @@ func _person(at: Vector3, action: String, tint: String) -> void:
 func _process(delta: float) -> void:
     if not is_visible_in_tree():return
     clock += delta
+    _sail()
     for person in residents:
         var t: float = clock + person.origin.x
         var body: Node3D = person.body
@@ -144,6 +167,9 @@ func _process(delta: float) -> void:
             body.rotation.y = PI*.5*signf(cos(t*.5))
             person.legs[0].rotation.x = .42*sin(t*5)
             person.legs[1].rotation.x = -.42*sin(t*5)
+        elif person.action=="guest":
+            body.position.z=person.origin.z+1.35*smoothstep(.15,.95,sin(t*.45))
+            body.rotation.y=PI if cos(t*.45)<0 else 0.
         else:
             body.position.y = person.origin.y + .2*(1+sin(t*3))
 
@@ -202,3 +228,67 @@ func _rescue(price: int) -> void:
         ui.player.rubles += cost
     towing = false
     ui._leave_bay()
+
+func _rider(parent: Node3D, at: Vector3, color: String) -> Node3D:
+    _person(Vector3.ZERO,"rider",color)
+    var person = residents.pop_back()
+    var rider: Node3D = person.body
+    rider.reparent(parent,false)
+    rider.position=at
+    rider.scale=Vector3.ONE*.85
+    return rider
+
+func _rides() -> void:
+    var slide := _group(Vector3(-156,-7.12,78))
+    _box(slide,Vector3(0,.42,0),Vector3(4,.9,11),"#18bcb1")
+    _box(slide,Vector3(0,2.5,-3.9),Vector3(3.9,5,2.3),SUN)
+    for k in 10:
+        _box(slide,Vector3(0,.5+k*.46,-5.1),Vector3(1.7,.14,.42),STEEL)
+    _box(slide,Vector3(0,2.86,.8),Vector3(3.1,.4,8.35),"#469ee5").rotation.x=.53
+    for side in [-1,1]:
+        _box(slide,Vector3(side*1.63,3.25,.8),Vector3(.58,.94,8.5),"#eb5545").rotation.x=.53
+        _round(slide,Vector3(side*1.57,5.25,-3.74),.44,2.38,"#ffdf40")
+    _box(slide,Vector3(0,6.44,-3.74),Vector3(4,.51,1.1),"#ed5247")
+    slider=_rider(slide,Vector3.ZERO,"#663780")
+    slider.rotation.x=-1.05
+    for i in 2:
+        var dock := _group(Vector3(-191+64*i,-7.12,85))
+        _box(dock,Vector3(0,.51,-8),Vector3(2,.32,19),WOOD)
+        for k in 7:
+            _round(dock,Vector3(-.84,.5,-16+k*2.8),.13,1.84,STEEL)
+        var boat := _group(dock.position)
+        var tint: String = ["#ee4935","#1bbacf"][i]
+        _box(boat,Vector3(0,.35,0),Vector3(2.15,.85,4.35),"#f9f1dc")
+        _box(boat,Vector3(0,.6,0),Vector3(2.24,.24,4.42),tint)
+        _box(boat,Vector3(0,1.12,-.84),Vector3(1.88,.75,.22),STEEL).rotation.x=.43
+        _rider(boat,Vector3(0,.34,0),tint)
+        var tow := Node3D.new()
+        boat.add_child(tow)
+        _box(tow,Vector3(0,.53,4.8),Vector3(.055,.055,5.6),"#eeeadd")
+        for side in [-1,1]:
+            _box(tow,Vector3(side*1.65,.095,4),Vector3(.32,.08,5),"#c9faf3").rotation.y=side*.28
+        if i==0:
+            _box(tow,Vector3(0,.18,7.8),Vector3(1.93,.15,.61),"#ef5936")
+            _rider(tow,Vector3(0,.24,7.8),"#53c7fb").rotation.x=.27
+        else:
+            _round(tow,Vector3(0,.48,9.7),.56,4.7,"#ffdc1c").rotation.x=PI*.5
+            _round(tow,Vector3(0,.77,7.31),.48,1.1,SUN,.24).rotation.x=-.5
+            for j in 4:
+                _rider(tow,Vector3(0,.6,8.23+j),"#e26837" if j%2 else STEEL)
+        boats.append({"boat":boat,"tow":tow,"dock":dock,"guest":_rider(dock,Vector3.ZERO,tint)})
+    _sail()
+
+func _sail() -> void:
+    var u := fmod(clock,8.)/3.
+    slider.visible=u<1.
+    slider.position=Vector3(0,5.56-4.1*u*u,-2.62+7.13*u*u)
+    for i in boats.size():
+        var trip: Dictionary=boats[i]
+        var time := fmod(clock+i*24.,54.)
+        var angle := TAU*clampf((time-10.)/40.,0.,1.)
+        var boat: Node3D=trip.boat
+        boat.position=trip.dock.position+Vector3(23*sin(angle),.08*sin(clock*3.),2+19*(1-cos(angle)))
+        boat.rotation.y=atan2(-23*cos(angle),-19*sin(angle))
+        trip.tow.visible=time>=10. and time<50.
+        trip.guest.visible=not trip.tow.visible
+        trip.guest.position=Vector3(0,.67,1.-8.*(1.-smoothstep(0.,10.,time)) if time<10. else 1.-2.*(time-50.))

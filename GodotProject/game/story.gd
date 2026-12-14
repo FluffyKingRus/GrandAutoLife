@@ -227,6 +227,7 @@ func _process(delta: float) -> void:
     if str(profile.get("name","")).is_empty():return
     if location.is_empty() and not bool(player.get("controls_enabled")):return
     firms.tick(self,delta*economy.speed)
+    district.food_tick(delta*economy.speed)
     var before:=economy.day()
     var changed_day:=economy.advance(delta)
     if changed_day:

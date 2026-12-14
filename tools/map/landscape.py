@@ -21,7 +21,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
     if raw[-1][0]!=extent:raw.append((extent,outer(extent,right)))
     raw.sort()
     # Variable resolution: 3.5 m around the town, coarser beyond.
-    xs=sorted(set([p[0] for p in raw]+[float(x) for x in range(-180,181,4)]+[-2000.,2000.]))
+    xs=sorted(set([p[0] for p in raw]+[float(x) for x in range(-180,181,4)]+[float(x) for x in range(-92,-59)]+[-2000.,2000.]))
     rx=[p[0] for p in raw]
     def shore(x):
         i=max(0,min(len(raw)-2,bisect.bisect_right(rx,x)-1))
@@ -29,7 +29,8 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])
     # The western beach occupies 138 m. Blend back into the cliff beyond its ends.
     def beach(x):
-        return max(0.,min(1.,(x+244)/24,(-72-x)/10))
+        t=max(0.,min(1.,(x+244)/24,(-61-x)/24))
+        return t*t*(3-2*t)
     original_shore=shore
     def shore(x):
         weight=beach(x)
@@ -62,10 +63,10 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         outside=max(abs(x)-111.,-64.-z,0.)
         gate=smooth(0.,38.,outside)
         coastmask=smooth(8.,42.,shore(x)-z)
-        if -244<x<-72 and z>0:
+        if -244<x<-61 and z>0:
             # Descend from the town road to the dry shelf, then the wet tide line.
             drop=5.7*smooth(29.,55.,z)+1.55*(1-smooth(0.,10.,shore(x)-z))
-            return -drop*beach(x)
+            return -drop*beach(x)*(1-smooth(-86.,-78.,x)*(1-smooth(42.,56.,z)))
         if z>-65 and 95<x<133:return 0.
         if gate==0 or coastmask==0:return 0.
         ridge=max(a*exp(-((x-cx)/sx)**2-((z-cz)/sz)**2) for cx,cz,a,sx,sz in peaks)
@@ -77,7 +78,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         # Cut ridges into the mesh itself. Keep road approaches and low hills smooth.
         ridge_detail=abs(sin(x*.119+z*.051+sin(z*.093)))+.45*abs(cos(z*.19-x*.081))
         h += smooth(12,65,h)*(ridge_detail-.8)*13
-        if -244<x<-72: h *= smooth(0.,25.,-z)
+        if -244<x<-61: h *= smooth(0.,25.,-z)
         return h
     ds=[0.,2.,4.,8.,12.]+[float(x) for x in range(16,261,4)]+[float(x) for x in range(272,601,12)]+[float(x) for x in range(624,3300,36)]+[depth]
     ds=sorted(set(ds+list(range(0,61,2))))
@@ -206,7 +207,7 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
     # Shore boulders: asymmetrical rock rings with partially submerged bases.
     rock_rng=random.Random(608)
     for x in range(-150,151,7):
-        if rock_rng.random()>.70:continue
+        if rock_rng.random()>.70 or -251<x<-55:continue
         z=shore(x)+rock_rng.uniform(2.4,5.8)
         x+=rock_rng.uniform(-2.2,2.2)
         r=rock_rng.uniform(.8,2.2);h=rock_rng.uniform(1.2,3.8);a=rock_rng.uniform(0,2*pi)

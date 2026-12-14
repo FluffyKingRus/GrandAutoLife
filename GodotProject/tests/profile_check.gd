@@ -28,6 +28,18 @@ func _initialize() -> void:
         check(wheel.call("selected")=="124","Wheel selection")
         wheel.call("step",1)
         check(wheel.call("selected")!="124","Wheel scroll")
+    var code:=h.find_child("RegionCode",true,false) as LineEdit
+    if code:
+        var touch:=InputEventScreenTouch.new()
+        touch.pressed=true
+        code.call("_gui_input",touch)
+        check(code.has_focus() and code.is_editing() and code.virtual_keyboard_enabled,"Tap opens numeric region editor")
+        code.text="124"
+        code.text_changed.emit(code.text)
+        check(wheel.call("selected")=="124","Manual code updates wheel")
+        wheel.call("step",1)
+        check(code.text==wheel.call("selected"),"Wheel replaces typed value")
+    else:check(false,"Manual code field")
     var name_field:=h.find_child("CharacterName",true,false) as LineEdit
     check(name_field!=null and name_field.virtual_keyboard_enabled,"Touch name input")
     if name_field:

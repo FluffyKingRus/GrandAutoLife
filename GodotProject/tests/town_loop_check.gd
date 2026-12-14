@@ -27,7 +27,14 @@ func run_loop() -> bool:
     ui.hud._close()
     check(ui.page=="intro","First profile gets flyover")
     ui._finish_intro()
+    check(ui.page=="intro","Wait for explicit tap")
+    ui.frame.get_node("YardTarget").pressed.emit()
     check(ui.page=="dialog","Skip keeps mentor introduction")
+    ui.go("intro")
+    ui.tour.custom_step(49.)
+    var focus_yard: Vector3=ui._yard_center()
+    check(ui.page=="intro" and town._focus.distance_to(Vector2(focus_yard.x,focus_yard.z))<.01,"Completed tour centers the yard and waits")
+    ui.frame.get_node("YardTarget").pressed.emit()
     ui._initial_view()
     ui._start()
     check(ui.page=="town" and not ui.external,"Returning profile starts directly in town")
@@ -57,7 +64,7 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
-    check(ui.pins.size()==20,"Each additional building has a sign")
+    check(ui.pins.size()==20+story.district.FOOD.size(),"Each additional building has a sign")
     for i in ui.places.size():
         var place: Dictionary = ui.places[i]
         ui.pins[i].pressed.emit()
@@ -78,6 +85,22 @@ func run_loop() -> bool:
         ui.go("town")
     town._yaw = initial_yaw
     ui._initial_view()
+    var area=story.district
+    var prior=story.capture().duplicate(true)
+    player.rubles=25000
+    for action in ["open","serve","hire","stock","expand"]:
+        var row=area.offers(story,"Холодок").filter(func(r):return r[0]==action)
+        check(row.size()==1 and area.act(story,"Холодок",row[0]).begins_with("Готово"),"Kiosk "+action)
+    area.food_tick(30.)
+    check(area.state.food["Холодок"].cash==40,"Employee revenue after commission")
+    var file="user://food-test.json"
+    check(Store.write(file,story.capture())==OK,"Save kiosk")
+    var loaded=preload("res://game/district.gd").new()
+    loaded.restore(Store.read(file).district)
+    check(loaded.state.food["Холодок"].sold==2,"Saved manual and automatic sales")
+    area.restore(prior.district)
+    player.rubles=prior.stats.rubles
+    story.economy.restore(prior.economy)
     ui.market_marker.pressed.emit()
     check(story.location == "market","Market sign opens the shop")
     ui.go(ui.market_return)

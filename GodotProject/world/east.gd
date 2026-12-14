@@ -114,7 +114,7 @@ const SITES = [
 
 func _paving() -> void:
     var lots = JSON.parse_string(FileAccess.get_file_as_string("res://world/east_lots.json"))
-    for i in [0,1,2,3,5,6,7]:
+    for i in [0,1,2,3,5,6,7,8,9,10]:
         var outline := PackedVector2Array()
         for v in lots[i]:outline.append(Vector2(v[0],v[1]))
         var surface := SurfaceTool.new()
@@ -189,6 +189,7 @@ func _building(spec: Array) -> void:
     if node.name=="Банк":
         for x in [-3.72,-1.34,1.34,3.72]:_box(node,Vector3(x,3.2,d*.5+.3),Vector3(.42,6.4,.46),"#fff0d6")
     if node.name=="Дом игрока":
+        _garden(node)
         for side in [-1,1]:_box(node,Vector3(0,height+.96,side*1.13),Vector3(w+.44,.2,2.62),"#b45a40").rotation.x = side*.48
     else:
         _box(node,Vector3(-w*.26,height+.62,0),Vector3(1.7,.73,1.35),dark)
@@ -198,7 +199,7 @@ func _street() -> void:
     _split_props(get_parent().get_node("ReferenceLayer/island_lv5"),"ParkingAndYard",[Vector2(-6.1,7.1),Vector2(5.1,8.35)],false)
     _split_props(get_parent().get_node("Districts/garage_coop_lv5"),"MeetingYard",[Vector2(-9,3),Vector2(-8,10),Vector2(15,9),Vector2(20,18),Vector2(5,24)],true)
     var story := get_parent().get_node("Story")
-    var points := [Vector2(46,17),Vector2(46,15),Vector2(54,16),Vector2(53,-12),Vector2(65,-13),Vector2(78,-14),Vector2(82,-11.8),Vector2(44,37.5),Vector2(58,31),Vector2(59,38),Vector2(70,38),Vector2(77,-.7),Vector2(-24,17),Vector2(-40,16),Vector2(-53,-1),Vector2(-30,4),Vector2(-65,28),Vector2(-11,24)]
+    var points := [Vector2(46,17),Vector2(46,15),Vector2(54,16),Vector2(53,-12),Vector2(65,-13),Vector2(78,-14),Vector2(82,-11.8),Vector2(44,37.5),Vector2(58,31),Vector2(59,38),Vector2(70,38),Vector2(77,-.7),Vector2(-23.42,16.11),Vector2(-37.48,18.92),Vector2(-53,-1),Vector2(-27.56,5.81),Vector2(-65,28),Vector2(-11,24)]
     for i in points.size():
         var prop := preload("res://world/road_prop.gd").new()
         add_child(prop)
@@ -258,3 +259,20 @@ func _obstacle(site: Node3D,at: Vector2,kind: int) -> StaticBody3D:
     prop.build(kind,to_local(site.to_global(Vector3(at.x,.07,at.y))))
     get_parent().get_node("Story").calendar_changed.connect(prop.reset_day)
     return prop
+
+func _garden(node: Node3D) -> void:
+    for i in 5:
+        _box(node,Vector3(0,.045,2.4+i*.63),Vector3(1.34,.08,.56),"#c6b9a2")
+    for x in [-2.7,-1.3]:
+        _box(node,Vector3(x,.3,3.55),Vector3(.1,.6,.54),"#324652")
+    for j in 3:
+        _box(node,Vector3(-2,.58,3.35+j*.21),Vector3(2,.1,.18),"#995732")
+    _box(node,Vector3(-2,.89,3.26),Vector3(2,.56,.11),"#ad6939")
+    for x in [-3.1,3.1]:
+        _box(node,Vector3(x,.17,2.9),Vector3(.69,.33,4.7),"#994836")
+        for j in 11:
+            _box(node,Vector3(x,.45,1+j*.38),Vector3(.6,.32,.41),"#508040")
+            _box(node,Vector3(x+.14*sin(j),.67,1+j*.38),Vector3(.22,.23,.22),["#fbbe30","#ec6072","#fff1d2"][j%3])
+    _box(node,Vector3(1.4,.7,5),Vector3(.11,1.4,.11),"#31445a")
+    _box(node,Vector3(1.4,1.4,5),Vector3(.64,.45,.54),"#bf4534")
+    _box(node,Vector3(1.4,1.46,5.28),Vector3(.51,.06,.04),"#202e34")

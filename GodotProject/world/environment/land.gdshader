@@ -34,7 +34,7 @@ void fragment() {
     float exposed = smoothstep(15.,52.,height+field*9.) * (.36+.64*smoothstep(.04,.31,slope));
     vec3 rock = grains * vec3(.5,.53,.58) * (.75+.4*field);
     col = mix(col,rock,max(exposed,smoothstep(42.,80.,height)));
-    if (world_p.y<.03 && p.x < -72. && p.y>26.) {
+    if (world_p.y<.03 && p.x < -61. && p.y>26.) {
         float depth = -world_p.y;
         vec3 sand = mix(vec3(.52,.38,.215),vec3(.28,.195,.112),smoothstep(5.45,7.15,depth+field*.25));
         sand *= .78 + grains.r*.55 + field*.12;

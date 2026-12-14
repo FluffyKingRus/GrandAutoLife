@@ -3,7 +3,17 @@ const BEDS = [0,2,4,8,12,20]
 const ROLES = ["Разборщик","Сборщик","Механик","Водитель","Продавец","Закупщик","Управляющий"]
 const PEOPLE = ["Семён","Катя","Борис","Роман","Лера","Максим","Дарья"]
 const SUMMARY = ["разбирает кузов","ставит деталь со склада","ремонтирует детали на 5%","везёт металл на завод","продаёт лишний металл","покупает 3 кузова за 450 ₽","приносит 100 ₽ за смену"]
-var state := {"fuel":100.0,"loan":0,"hostel":0,"workers":[],"cargo":0,"shipped":0,"shelf":[],"home":false,"shift":0.0,"payroll":0,"shifts":{}}
+# Product, price per serving, purchase price. These venues are independent of story unlocks.
+const FOOD := {
+    "Без комплексов":["Коктейль",95,5200],"Заверните меня":["Шаурма",110,3400],
+    "Горячий пёс":["Хот-дог",75,2600],"Холодок":["Мороженое",50,1800],
+    "У моря":["Обед",140,6200],"Жажда":["Лимонад",40,1600],
+    "На районе":["Квас",65,4600],"У Михалыча":["Обед",115,5400],
+    "Тесто и точка":["Пицца",130,5900],"Бодрячком":["Кофе",60,2300],
+    "После третьей":["Караоке",150,7000]
+}
+signal food_changed(site: String)
+var state := {"orders":{},"food":{},"fuel":100.0,"loan":0,"hostel":0,"workers":[],"cargo":0,"shipped":0,"shelf":[],"home":false,"shift":0.0,"payroll":0,"shifts":{}}
 
 func restore(data: Dictionary) -> void:
     for key in state:
@@ -22,6 +32,17 @@ func dispatch(story) -> void:
 func offers(story,site: String) -> Array:
     var b = story.business
     var rows := []
+    if FOOD.has(site):
+        var menu: Array=FOOD[site]
+        var shop: Dictionary=state.food.get(site,{})
+        if shop.is_empty():
+            return [["order",menu[0],-menu[1]],["open","Купить заведение",-menu[2]]]
+        if shop.level<5:rows.append(["expand","Улучшить до ур. %d" % (shop.level+1),-400*int(shop.level)])
+        if not shop.staff:rows.append(["hire","Нанять продавца", -650])
+        rows.append(["stock","Закупить 10 порций",-4*int(menu[1])])
+        if shop.stock>0 and shop.queue>0:rows.append(["serve","Обслужить гостя",int(menu[1])])
+        if shop.cash>0:rows.append(["collect","Забрать выручку",int(shop.cash)])
+        return rows
     match site:
         "Банк":
             if state.loan>0:rows.append(["repay","Погасить кредит",-int(state.loan)])
@@ -60,7 +81,18 @@ func act(story,site: String,row: Array) -> String:
     var before: Dictionary = story.capture().duplicate(true)
     var b = story.business
     var id: String = row[0]
+    var shop: Dictionary=state.food.get(site,{})
     match id:
+        "order":state.orders[site]=int(state.orders.get(site,0))+1
+        "open":state.food[site]={"level":1,"stock":10,"queue":1,"staff":false,"cash":0,"elapsed":0.,"sold":0}
+        "expand":shop.level+=1
+        "hire":shop.staff=true
+        "stock":shop.stock+=10
+        "collect":shop.cash=0
+        "serve":
+            shop.queue-=1
+            shop.stock-=1
+            shop.sold+=1
         "loan":state.loan = 2200
         "repay":state.loan = 0
         "fuel":state.fuel = 100.0
@@ -104,7 +136,26 @@ func act(story,site: String,row: Array) -> String:
     story.sound_requested.emit("fit" if row[2]==0 else "buy")
     return "Готово · "+str(row[1])
 
+func food_tick(seconds: float) -> void:
+    for id in state.food:
+        var shop: Dictionary=state.food[id]
+        shop.elapsed+=seconds
+        var interval := 33.-4.*int(shop.level)
+        if shop.elapsed<interval:continue
+        shop.elapsed=fmod(shop.elapsed,interval)
+        shop.queue=mini(5,int(shop.queue)+1)
+        if shop.staff and shop.stock>0:
+            shop.queue-=1
+            shop.stock-=1
+            shop.sold+=1
+            shop.cash+=roundi(FOOD[id][1]*.8)
+        food_changed.emit(id)
+
 func describe(story,site: String) -> String:
+    if FOOD.has(site):
+        var shop: Dictionary=state.food.get(site,{})
+        if shop.is_empty():return "Твоих заказов здесь · %d\nПри покупке в запасе 10 порций. Улучшения привлекают гостей быстрее." % int(state.orders.get(site,0))
+        return "Ур. %d · %s · %d ₽\nЗапас %d · Ждут %d · Продано %d · Касса %d ₽\n%s" % [shop.level,FOOD[site][0],FOOD[site][1],shop.stock,shop.queue,shop.sold,shop.cash,"Продавец получает 20% с продажи" if shop.staff else "Обслуживай гостей или найми продавца"]
     match site:
         "Хостел":return "Места · %d из %d. Нанимай в центре занятости с уровня 3." % [story.firms.workers.size(),story.firms.beds(story)]
         "Центр занятости":return "Выбери своё предприятие. Нужен уровень 3 и место в хостеле."

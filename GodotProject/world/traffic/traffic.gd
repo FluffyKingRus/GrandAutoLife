@@ -4,8 +4,8 @@ const Visits = preload("res://world/traffic/business_visits.gd")
 const Car = preload("res://world/traffic/traffic_car.gd")
 const ROUTES_FILE := "res://world/traffic/routes.json"
 # Eastbound and returning lanes cross in a tight turn at the east_right junction.
-const EAST_CROSSING := Vector3(87,.071,-6)
-const CROSSING_RADIUS_SQ := 56.25
+const EAST_CROSSING := Vector3(94,.071,-6)
+const CROSSING_RADIUS_SQ := 110.25
 const MODELS := ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]
 var cars: Array[Node3D] = []
 var routes: Array[Dictionary] = []
@@ -13,6 +13,68 @@ var states: Array[Dictionary] = []
 var reference_count := 0
 var original_count := 0
 var clock := 0.0
+const JUNCTIONS := [Vector3(-38.25,0,13),Vector3(-18.63,0,-13.3),Vector3(44,0,-6.3),Vector3(71.13,0,-6),EAST_CROSSING]
+var lights := []
+var phases := []
+var bypass_shape := BoxShape3D.new()
+
+func _signals() -> void:
+    bypass_shape.size = Vector3(1.82,1.3,4.0)
+    var east = get_parent().get_node("East")
+    # Points on the outer curb, sampled from the buffered asphalt outline.
+    var curbs := [[-34.3,19.8,-30.6,9.9],[-14.1,-6.9,-17.5,-20.4],[49.,-1.7,50.2,-11.5],[75.9,-1.3,76.1,-11.],[98.5,-.8,97.7,-11.5]]
+    for curb in curbs:
+        var pair := []
+        for axis in 2:
+            var head := Node3D.new()
+            add_child(head)
+            head.position = Vector3(curb[axis*2],0,curb[axis*2+1])
+            east._box(head,Vector3(0,1.5,0),Vector3(.13,3,.13),"#354352")
+            east._box(head,Vector3(0,3.35,0),Vector3(.55,1.48,.55),"#17232f")
+            var lamps := []
+            for n in 3:
+                var light = east._box(head,Vector3(0,3.82-.47*n,0),Vector3(.59,.32,.59),"#243440")
+                light.material_override = light.material_override.duplicate()
+                light.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+                lamps.append(light)
+            pair.append(lamps)
+        lights.append(pair)
+        phases.append(-1)
+
+func _update_signals() -> void:
+    for k in lights.size():
+        var time := fmod(clock+k*3.,18.)
+        var phase := int(time/9.)*2 + int(fmod(time,9.)>=7.5)
+        if phases[k]==phase:continue
+        phases[k]=phase
+        for axis in 2:
+            var active := 0 if phase/2!=axis else (2 if phase%2==0 else 1)
+            for n in 3:
+                lights[k][axis][n].material_override.albedo_color = Color(["#ff3933","#ffbf24","#40fa85"][n] if active==n else "#25333b")
+
+func _red(pos: Vector3, direction: Vector3) -> bool:
+    for k in JUNCTIONS.size():
+        var delta: Vector3 = JUNCTIONS[k]-pos
+        var radius := 10.5 if k in [1,4] else 6.
+        if delta.length()>radius and delta.length()<radius+1.6 and delta.dot(direction)>3.:
+            return phases[k] != (0 if absf(direction.x)>absf(direction.z) else 2)
+    return false
+
+func _clear_shoulder(pose: Dictionary) -> bool:
+    var space := get_world_3d().direct_space_state
+    var ray := PhysicsRayQueryParameters3D.create(pose.p+Vector3.UP,pose.p-Vector3.UP,8)
+    if space.intersect_ray(ray).is_empty():return false
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = bypass_shape
+    query.collision_mask = 1|64|128
+    query.transform = Transform3D(Basis.looking_at(pose.forward),pose.p+Vector3.UP*.85)
+    if not space.intersect_shape(query,1).is_empty():return false
+    var civic = get_parent().get_node_or_null("Civic")
+    if civic:
+        for walker in civic.walkers:
+            if walker.node.position.distance_squared_to(pose.p)<6.25:return false
+    return true
+
 func _ready() -> void:
     var file := FileAccess.open(ROUTES_FILE,FileAccess.READ)
     if file == null:
@@ -56,6 +118,12 @@ func _ready() -> void:
             var start := float(journey.length)*(float(i)+.33)/amount
             states.append({"route":ri,"journey":journey,"start":start,"progress":start,"wait":0.0})
         ri += 1
+    _signals()
+    for i in states.size():
+        states[i].delay = 0.
+        states[i].patience = 6.+(i*7)%15
+        states[i].offset = 0.
+        states[i].pass_left = 0.
     advance(0.0)
     print("TRAFFIC_READY cars=",cars.size()," routes=",routes.size()," local_bodies=",reference_count)
     print("ORIGINAL_TRAFFIC_READY cars=",original_count," types=",MODELS.size())
@@ -95,10 +163,12 @@ func _overlaps(a: Dictionary,b: Dictionary) -> bool:
     return true
 func advance(delta: float) -> void:
     clock+=maxf(delta,0.0)
+    _update_signals()
     var poses: Array[Dictionary]=[]
     for i in cars.size():
         var state := states[i]
         var pose := _pose(state.journey,float(state.progress))
+        if state.offset!=0.:pose.p=cars[i].position
         if cars[i].water.active:
             pose.visible = false
         elif cars[i].recovering:
@@ -119,6 +189,11 @@ func advance(delta: float) -> void:
         var speed: float=route["speed"]
         var old:=float(state["progress"])
         var pause := 0.0
+        var red := _red(poses[i].p,poses[i].forward)
+        var waiting: bool = state.wait > 0.0
+        var passing: bool = state.delay >= state.patience or state.pass_left>0.
+        var old_offset: float = state.offset
+        var offset := move_toward(old_offset,2.85 if passing else 0.,delta*1.65)
         var next := old
         if car.coast_left > 0.0:
             # Follow the forward component of the displacement along this leg, including stops.
@@ -150,6 +225,8 @@ func advance(delta: float) -> void:
                     speed = minf(speed,maxf(0.0,car.velocity.length()-6.0*delta))
             var civic=get_parent().get_node_or_null("Civic")
             if civic and civic.stop_for(car):speed=0.
+            if red:speed=0.
+            if passing or old_offset!=0.:speed=minf(speed,3.)
             next = fposmod(old+speed*maxf(delta,0.0),length)
             for stop: float in route.get("stops",[]):
                 if old < stop and next >= stop:
@@ -157,6 +234,9 @@ func advance(delta: float) -> void:
                     pause = 7.0 if stop == route.stops[0] else .6
                     break
         var candidate:=_pose(route,next)
+        if (offset!=0. or old_offset!=0.) and not car.recovering:
+            candidate.p += candidate.forward.cross(Vector3.UP)*offset
+            candidate.p = car.position.move_toward(candidate.p,delta*4.5)
         var target_position: Vector3 = candidate.p
         if car.recovering:
             candidate.p = car.position.move_toward(target_position,(speed+2.5)*delta)
@@ -166,11 +246,16 @@ func advance(delta: float) -> void:
         if blocked and player_car.driving and not car.recovering:
             car.emergency_brake()
             if car.coast_left > 0.0:continue
-        var entering_crossing: bool = candidate.visible and candidate.p.distance_squared_to(EAST_CROSSING)<CROSSING_RADIUS_SQ and poses[i].p.distance_squared_to(EAST_CROSSING)>=CROSSING_RADIUS_SQ
+        # Serialize the two tight turns where opposing routes share the same space.
+        var yielding := false
+        for center in [JUNCTIONS[1],EAST_CROSSING]:
+            if candidate.p.distance_squared_to(center)>=CROSSING_RADIUS_SQ or poses[i].p.distance_squared_to(center)<CROSSING_RADIUS_SQ:continue
+            for j in poses.size():
+                if i!=j and poses[j].visible and poses[j].p.distance_squared_to(center)<CROSSING_RADIUS_SQ:
+                    yielding=true
+                    blocked=true
+                    break
         for j in range(poses.size()):
-            if i!=j and entering_crossing and poses[j].visible and poses[j].p.distance_squared_to(EAST_CROSSING)<CROSSING_RADIUS_SQ:
-                blocked=true
-                break
             if i!=j and _overlaps(candidate,poses[j]):
                 # Allow an initially overlapping pair to separate, never to move closer.
                 if _overlaps(poses[i],poses[j]):
@@ -180,10 +265,35 @@ func advance(delta: float) -> void:
                     if proposed.distance_squared_to(other)>prior.distance_squared_to(other)+.0001:continue
                 blocked=true
                 break
+        if (offset!=0. or old_offset!=0.) and not blocked:
+            blocked = not _clear_shoulder(candidate)
+        if not waiting and not yielding and not red and not car.recovering and (blocked or next==old):
+            var previous: float = state.delay
+            state.delay += delta
+            if previous<5. and state.delay>=5. and state.patience<14.:
+                if Vector2(car.position.x,car.position.z).distance_to(get_parent()._display_focus)<26.:
+                    get_parent().get_node("Story").sound_requested.emit("horn")
+            if blocked and passing and offset>old_offset:
+                # Move sideways first when there is no forward gap.
+                var side := poses[i].duplicate()
+                side.p += side.forward.cross(Vector3.UP)*(offset-old_offset)
+                if _clear_shoulder(side) and not _overlaps(side,player_pose):
+                    var free := true
+                    for j in poses.size():
+                        if i!=j and _overlaps(side,poses[j]):free=false
+                    if free:
+                        poses[i]=side
+                        state.offset=offset
+                        state.pass_left=4.
+        elif not blocked and next!=old:
+            if state.delay>=state.patience:state.pass_left=4.
+            state.delay=0.
+            state.pass_left=maxf(0.,state.pass_left-delta)
         if car.recovering and not blocked:
             var correction: Vector3 = candidate.p-car.position
             blocked = not correction.is_zero_approx() and car.test_move(car.global_transform,correction)
         if not blocked:
+            state.offset=offset if not car.recovering else 0.
             if pause > 0.0:
                 state.wait = pause
                 if pause>1.0 and i<4:

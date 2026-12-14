@@ -120,6 +120,7 @@ func _ready() -> void:
     player.stats_changed.connect(_wallet)
     story.calendar_changed.connect(_refresh_daily_stock)
     story.business_changed.connect(_business_changed)
+    story.district.food_changed.connect(_food_updated)
     resized.connect(_layout)
     # Frame the business district once, then retain the player's camera on every visit.
     _initial_view.call_deferred()
@@ -389,25 +390,37 @@ func _speak(line: String) -> void:
 func _intro() -> void:
     var subtitle := _text(_panel(Rect2(24,714,592,154)),"",24)
     _at("Пропустить",Rect2(418,24,198,62),_finish_intro)
-    var stops := [places[0].center,market_site.global_position,yard_roof[0]]
-    var lines := ["Городок хоть и маленький, но насыщен разными видами бизнеса.",
-        "Люди здесь очень инициативные и стремятся переехать в город побольше.",
-        "Ну а ты пока никто, у тебя ничего нет и место тебе на свалке."]
+    var stops := [places[0].center,places[1].center,places[3].center,places[4].center,
+        places[5].center,story.trade.sites["АЗС"],market_site.global_position,_yard_center()]
+    var lines := ["На мойке можно привести машину в порядок перед продажей.",
+        "Здесь автосервис и шиномонтаж. За ремонтом и колёсами приезжай сюда.",
+        "Это гаражи. Здесь собираются местные автолюбители.",
+        "На заводе принимают металл со свалки и отправляют его поездом.",
+        "В автосалоне присмотришь себе новую машину.",
+        "Запомни, где заправка. До неё ещё надо доехать!",
+        "За деталями загляни на рынок. Здесь всегда есть чем поживиться.",
+        "А вот и свалка. Хозяину как раз нужен помощник."]
     tour = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     for i in stops.size():
         tour.tween_callback(subtitle.set_text.bind(lines[i]))
         tour.tween_callback(_speak.bind(lines[i]))
         var stop: Vector3 = stops[i]
-        tour.tween_method(_tour_focus,world._focus if i==0 else Vector2(stops[i-1].x,stops[i-1].z),Vector2(stop.x,stop.z),8.0)
-    tour.tween_callback(_highlight_yard)
-    tour.tween_callback(subtitle.set_text.bind("ТВОЯ ПЕРВАЯ ЛОКАЦИЯ  ·  СВАЛКА"))
-    tour.tween_interval(2.0)
+        tour.tween_method(_tour_focus,world._focus if i==0 else Vector2(stops[i-1].x,stops[i-1].z),Vector2(stop.x,stop.z),4.3)
+        tour.parallel().tween_method(_zoom_tour,world._distance if i==0 else 89.,_yard_zoom() if i==stops.size()-1 else 89.,4.3)
+        tour.tween_interval(1.7)
     tour.tween_callback(_finish_intro)
 
-func _highlight_yard() -> void:
-    var sign := _map_sign("Свалка",_finish_intro)
-    sign.add_theme_stylebox_override("normal",hud._box(Color("#553711"),Color("#ffce64"),3,12))
-    _project(sign,yard_roof)
+func _zoom_tour(distance: float) -> void:
+    world._distance=distance
+    world._apply_camera()
+
+func _yard_zoom() -> float:
+    return clampf(40.*size.y/maxf(1.,size.x),46.,110.)
+
+func _yard_center() -> Vector3:
+    var floor_mesh := yard_site.find_child("Garage_Floor",true,false) as MeshInstance3D
+    var yard := yard_site.find_child("Yard",true,false) as MeshInstance3D
+    return floor_mesh.to_global(floor_mesh.get_aabb().get_center()).lerp(yard.to_global(yard.get_aabb().get_center()),.65)
 
 func _move_preview() -> void:
     _head("‹ Назад","drive",_leave_bay)
@@ -435,14 +448,31 @@ func _finish_intro() -> void:
     if speaking_intro:
         DisplayServer.tts_stop()
         speaking_intro = false
-    enter_yard()
+    _clear()
+    var center := _yard_center()
+    world._focus=Vector2(center.x,center.z)
+    _zoom_tour(_yard_zoom())
+    var target := _at("",Rect2(64,290,512,380),enter_yard)
+    target.name="YardTarget"
+    target.modulate.a=0.
+    target.set_meta("anchor",.5)
+    var sign := _at("Свалка  ↓",Rect2(215,230,210,60),enter_yard,true)
+    sign.set_meta("anchor",.5)
+    var pulse := sign.create_tween().set_loops()
+    pulse.tween_property(sign,"modulate:a",.68,.7)
+    pulse.tween_property(sign,"modulate:a",1.,.7)
+    _at("Нажми на свалку",Rect2(70,822,500,78),enter_yard,true).set_meta("anchor",1.)
+    _layout()
+
+func site_title(id: String) -> String:
+    return "Мой дом" if id=="Дом игрока" and story.district.state.home else id
 
 func _town() -> void:
     _head("Меню","town")
     marker = _map_sign("Свалка",enter_yard)
     market_marker = _map_sign("Рынок",_market)
     for place in places:
-        pins.append(_map_sign(place.caption,_focus_place.bind(place)))
+        pins.append(_map_sign(site_title(place.caption),_focus_place.bind(place)))
     if story.stage>0 and not story.business.needs_shell:
         car_pin = _map_sign("Моё авто",_car_action)
         car_pin.add_theme_stylebox_override("normal",hud._box(Color("#073f43"),Color("#63ffce"),3,16))
@@ -824,8 +854,10 @@ func _yard() -> void:
 
 func _mentor() -> void:
     _head("‹ Во двор","yard")
-    _card(Rect2(22,213,596,460),"Владелец свалки")
-    var face := Yard.sprite(list,"owner",Rect2(0,0,110,110))
+    _card(Rect2(16,525,608,415),"Владелец свалки")
+    sheet.get_parent().set_meta("anchor",1.)
+    var face := Yard.sprite(frame,"owner",Rect2(28,366,168,168))
+    face.set_meta("anchor",1.)
     face.custom_minimum_size.y=125
     face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     if not story.trade.sellable(story):
@@ -838,18 +870,32 @@ func _mentor() -> void:
 func _dialog() -> void:
     _head("‹ В город","town")
     var line: Dictionary = story.DIALOGUE[dialog_line]
-    _card(Rect2(16,99,608,369),str(line.speaker) if line.speaker != "Герой" else str(story.profile.name))
-    var row := HBoxContainer.new()
-    list.add_child(row)
-    if line.speaker != "Герой":
-        var face := Yard.sprite(row,"owner",Rect2(0,0,112,120))
-        face.custom_minimum_size = Vector2(112,120)
-        face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    var speech := _text(row,str(line.text),22)
-    speech.size_flags_horizontal = SIZE_EXPAND_FILL
-    _button(list,"Далее" if dialog_line < story.DIALOGUE.size()-1 else "Осмотреть двор",_advance_dialog,true)
-
-    _at("Пропустить",Rect2(201,482,238,62),_skip_dialog)
+    var hero: bool = line.speaker=="Герой"
+    _card(Rect2(16,651,608,202),str(story.profile.name) if hero else str(line.speaker))
+    sheet.get_parent().set_meta("anchor",1.)
+    _text(list,str(line.text),24)
+    var face: Control
+    if hero:
+        var avatar := preload("res://ui/hero_preview.gd").new()
+        frame.add_child(avatar)
+        avatar.setup(player.visual)
+        avatar.apply(story.profile.outfit,story.profile.hair)
+        avatar.viewport.transparent_bg=true
+        avatar.custom_minimum_size=Vector2.ZERO
+        var camera := avatar.viewport.get_camera_3d()
+        camera.size=1.04
+        camera.position.y=1.47
+        avatar.position=Vector2(446,492)
+        avatar.size=Vector2(168,168)
+        face=avatar
+    else:
+        face=Yard.sprite(frame,"owner",Rect2(28,492,168,168))
+        face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    face.set_meta("anchor",1.)
+    face.modulate.a=0.
+    face.create_tween().tween_property(face,"modulate:a",1.,.16)
+    _at("Далее" if dialog_line < story.DIALOGUE.size()-1 else "Осмотреть двор",Rect2(16,864,608,76),_advance_dialog,true).set_meta("anchor",1.)
+    _at("Пропустить",Rect2(396,99,228,60),_skip_dialog)
 
 func _skip_dialog() -> void:
     dialog_line = story.DIALOGUE.size()-1
@@ -1452,6 +1498,12 @@ func _leave_bay() -> void:
     hud.show()
     story.chassis.clear_input()
     story.chassis.set_physics_process(true)
+
+func _food_updated(site: String) -> void:
+    if page!="site" or site_id!=site:return
+    var offset := sheet.scroll_vertical
+    _render()
+    sheet.set_deferred("scroll_vertical",offset)
 
 func _district_action(row: Array) -> void:
     result = story.district.act(story,site_id,row)

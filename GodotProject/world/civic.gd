@@ -95,7 +95,7 @@ func _office(id,pos,prison):
     var trim:=INK if prison else BLUE
     block(n,Vector3(0,3.1,0),Vector3(w,6.2,5.4),paint)
     east._solid(n,Vector3(0,3,0),Vector3(w,6,5.4))
-    block(n,Vector3(0,.1,3.5),Vector3(w+.5,.12,2.1),"#b9b29f")
+    block(n,Vector3(0,.1,3.35),Vector3(3.2,.12,1.8),"#b9b29f")
     for h in [1.7,4.7]:
         for x in [-3,-1,1,3]:
             if abs(x)==1 and h<2:continue
@@ -115,11 +115,20 @@ func _office(id,pos,prison):
             block(n,Vector3(x,7,1.6),Vector3(1.45,1.44,1.5),INK)
             block(n,Vector3(x,7.44,1.6),Vector3(1.62,.62,1.63),GOLD)
             block(n,Vector3(x,7.85,1.6),Vector3(1.9,.2,1.95),INK)
-        for i in range(-8,9):
-            if abs(i)>2:block(n,Vector3(i*.54,1.26,5.34),Vector3(.09,2.52,.1),INK)
-        for x in [-3,3]:
-            block(n,Vector3(x,2.22,5.34),Vector3(3.3,.12,.1),INK)
-            east._solid(n,Vector3(x,1,5.34),Vector3(3.3,2,.1))
+        var lots = JSON.parse_string(FileAccess.get_file_as_string("res://world/east_lots.json"))
+        var rim: Array = lots[8]
+        for j in range(2,rim.size()-1):
+            var a := Vector3(rim[j][0]+.28,0,rim[j][1])
+            var b := Vector3(rim[j+1][0]+.28,0,rim[j+1][1])
+            if absf((a.z+b.z)*.5-pos.z)<1.55:continue
+            var rail := Node3D.new()
+            add_child(rail)
+            rail.position=(a+b)*.5
+            rail.rotation.y=-atan2(b.z-a.z,b.x-a.x)
+            var length := a.distance_to(b)
+            for k in 4:block(rail,Vector3(length*(k*.25-.5),1.26,0),Vector3(.09,2.52,.1),INK)
+            block(rail,Vector3(0,2.22,0),Vector3(length,.12,.1),INK)
+            east._solid(rail,Vector3(0,1,0),Vector3(length,2,.1))
     else:
         for z in [-1.45,1.45]:
             for x in [-2,2]:block(self,DRIVE+Vector3(x,1.65,z),Vector3(.14,3.3,.14),BLUE)
@@ -149,7 +158,7 @@ func _lot():
     n.get_node("Roof").hide()
     east._solid(n,Vector3(0,.1,0),Vector3(12,.1,6))
     n.get_child(-1).collision_layer=128
-    block(n,Vector3(0,.047,0),Vector3(12.7,.07,6.24),"#72767a")
+
     for i in 5:block(n,Vector3(-6+i*3,.095,0),Vector3(.1,.02,5),IVORY)
     for x in [-6.1,6.1]:
         block(n,Vector3(x,1,0),Vector3(.12,2,6),INK)

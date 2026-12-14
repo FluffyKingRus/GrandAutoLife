@@ -2,7 +2,8 @@ extends Node
 ## Short effects and independently mixed loops, one player per cue.
 const LEVELS := {
     "siren":-13.0,"reel":-12.0,"container":-10.0,
-    "city":-21.0,"traffic":-16.0,"engine":-12.0,"horn":-10.0,
+    "birds":-24.,"surf":-19.,"counter":-19.,
+    "city":-36.0,"traffic":-20.0,"engine":-12.0,"horn":-10.0,
     "yard":-17.0,"market":-19.0,"brake":-17.0,"drift":-15.0,
     "bump":-8.0,"splash":-6.0,"steam":-8.0,"impact":-4.0,"fit":-6.0,"search":-8.0,"buy":-10.0,"sell":-10.0
 }
@@ -73,10 +74,14 @@ func _process(delta: float) -> void:
         var intensity := clampf((slip/5.0 if drifting else absf(car.speed)/10.0),0.0,1.0)
         voices[cue].pitch_scale = .81+.32*intensity
         voices[cue].volume_db = LEVELS[cue]-7.0+7.0*intensity
+    if not in_city:
+        for cue in ["surf","birds","counter"]:
+            if voices[cue].playing:voices[cue].stop()
     _loop("city",in_city)
     _loop("traffic",in_city)
     if in_city:
         var listener: Vector2 = world._display_focus
+        _neighborhood(listener,delta)
         var distance := 42.0
         for other in world.get_node("Traffic").cars:
             if other.visible and other.velocity.length_squared()>1.0:
@@ -93,4 +98,49 @@ func _process(delta: float) -> void:
         engine.pitch_scale = lerpf(engine.pitch_scale,.80+revs*1.35+load_factor,1.0-exp(-delta*8))
         engine.volume_db = LEVELS.engine-6.0+revs*5.0+load_factor*11.0
     horn_time = maxf(0.0,horn_time-delta)
-    _loop("horn",driving and (horn_time>0 or car._held("car_horn")))
+    _loop("horn",(in_city and horn_time>0) or (driving and car._held("car_horn")))
+
+var calls := 2.
+var swell := 0.
+var nearby := 1.
+var reply := 0.
+
+func _neighborhood(listener: Vector2, delta: float) -> void:
+    calls-=delta
+    swell-=delta
+    nearby-=delta
+    reply-=delta
+    if calls<=0.:
+        calls=randf_range(10.,23.)
+        voices.birds.pitch_scale=randf_range(.85,1.14)
+        _effect("birds")
+    var coast := 76. if listener.x < -78. else 49.
+    var distance := absf(listener.y-coast)
+    voices.surf.volume_db=LEVELS.surf-minf(50.,distance*.87)
+    if distance<22. and swell<=0.:
+        swell=randf_range(7.,13.)
+        _effect("surf")
+    if nearby>0.:return
+    nearby=1.
+    for id in story.trade.sites:
+        var pos: Vector3=story.trade.sites[id]
+        var d := listener.distance_to(Vector2(pos.x,pos.z))
+        if d>13.:continue
+        if id in story.district.FOOD or id=="Банк":
+            voices.counter.volume_db=LEVELS.counter-d*.8
+            _effect("counter")
+        elif id in ["Автосервис","Шиномонтаж","Гаражи","Переработка"]:
+            _effect("fit")
+        else:continue
+        nearby=randf_range(7.,14.)
+        break
+    var civic := world.get_node_or_null("Civic")
+    if not civic or reply>0. or not story.chassis.driving or not OS.has_feature("web"):return
+    for person in civic.walkers:
+        var at: Vector3=person.node.global_position
+        if listener.distance_to(Vector2(at.x,at.z))>7.:continue
+        reply=randf_range(19.,35.)
+        var languages := DisplayServer.tts_get_voices_for_language("ru")
+        if not languages.is_empty() and not DisplayServer.tts_is_speaking():
+            DisplayServer.tts_speak(["Эй, полегче!","Ты куда прёшь?","Глаза разуй!"].pick_random(),languages[0],52,randf_range(.85,1.16),1.1)
+        break

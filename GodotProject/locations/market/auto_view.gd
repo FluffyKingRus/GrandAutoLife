@@ -16,7 +16,7 @@ static func show_site(ui) -> void:
     ui.list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     ui.list.add_theme_constant_override("separation",10)
     ui.sheet.add_child(ui.list)
-    ui._text(ui.list,id,30).modulate = Color("#ffcd68")
+    ui._text(ui.list,ui.site_title(id),30).modulate = Color("#ffcd68")
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
     if id in ["Тюрьма","МРЭО","Штрафстоянка","Мои гаражи"]:
         ui.Park.show(ui)

@@ -12,6 +12,6 @@ void fragment() {
     vec2 joint = abs(fract(p/2.5)-.5);
     float wear = 1.-smoothstep(2.,6.,length((p-vec2(18.,43.))*vec2(.45,1.)) + grit.r);
     float seams = smoothstep(.49,.50,max(joint.x,joint.y));
-    ALBEDO = mix(slab*vec3(.89,.84,.76)*(1.-.24*seams),grit*vec3(1.17,.82,.51),wear);
+    ALBEDO = mix(slab*vec3(.63,.61,.56)*(1.-.10*seams),grit*vec3(.86,.68,.49),wear);
     ROUGHNESS = 1.;
 }
