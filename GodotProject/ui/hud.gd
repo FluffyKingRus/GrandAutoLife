@@ -11,6 +11,9 @@ const LIGHT=Color("#f3f0e7")
 const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
+ "phone":"<rect x='6' y='2' width='12' height='20' rx='2' transform='rotate(12 12 12)'/><path d='M9 18h2'/>",
+ "exit":"<path d='M1 15v-4l3-6h10l3 6M2 11h11M4 14h2M3 16v2M14 18h9m-3-3 3 3-3 3'/><circle cx='19' cy='6' r='2'/><path d='M18 10l-5 3 4 2'/>",
+ "lamp":"<path d='M12 5Q22 4 22 12T12 19ZM2 6h7M1 10h8M1 14h8M2 18h7'/>",
  "steer":"<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='2'/><path d='M2 10q10 -4 20 0M3 11q8 1 8 11m10-11q-8 1-8 11'/>",
  "city":"<path d='M2 21h20M4 20V9h5m0 11V3h7v17m0-9h4v9M12 7h1m-1 4h1m-1 4h1'/>",
  "shield":"<path d='M12 2l9 4v7q0 6-9 9-9-3-9-9V6zM8 11l3 3 5-6'/>",
@@ -61,6 +64,7 @@ var overlay_scroll: ScrollContainer
 var nav_shell: PanelContainer
 var overlay: PanelContainer
 var drive_group: Control
+var cockpit
 var drive_info: PanelContainer
 var drive_speed: Label
 var drive_temp: Label
@@ -426,6 +430,8 @@ func _make_drive() -> void:
         control.add_theme_stylebox_override("pressed",_box(Color("#694931"),spec[3],4,28))
         drive_group.add_child(control)
         drive_buttons[String(control.name)] = control
+    cockpit=preload("res://ui/studio/cockpit.gd").new()
+    cockpit.attach(self)
     drive_group.hide()
 func set_driving(value: bool) -> void:
     drive_fingers.clear()
@@ -446,7 +452,7 @@ func _process(delta: float) -> void:
     drive_refresh=0.0
     var car: Node=story.get("chassis")
     var speed:=float(car.get("speed"))
-    drive_buttons["car_brake"].text = "ТОРМОЗ" if speed > 0.0 else "НАЗАД"
+    cockpit.queue_redraw()
     drive_speed.text=str(roundi(absf(speed)*3.6))+" км/ч"+(" · R" if speed<-.1 else "")
     drive_temp.text="Мотор %d° · Авто %d%% · Бак %d%%" % [roundi(car.temperature),story.car_condition(),story.district.state.fuel]
     drive_temp.add_theme_color_override("font_color",Color("#efad95") if float(car.get("temperature"))>=100.0 else LIGHT)
@@ -618,6 +624,10 @@ func _open(page: String) -> void:
     sheet_finger=-1
     sheet_drag=false
     menu_open=true
+    if drive_group.visible:
+        for finger in drive_fingers.keys():_drive_release(finger)
+        move_child(modal_shade,get_child_count()-1)
+        move_child(overlay,get_child_count()-1)
     current_page=page
     player.set("controls_enabled",false)
     player.call("cancel_destination")
@@ -722,7 +732,7 @@ func _open(page: String) -> void:
             var warning:=_label("Удалить персонажа, деньги, детали, автомобиль и задания на этом устройстве?",26,Color("#ef917b"))
             warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             overlay_body.add_child(warning)
-            _action("Отмена",func():_open("Профиль"),false)
+            _action("Отмена",func():_open("Настройки"),false)
             var error:=_label("",22,Color("#ef917b"))
             error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             overlay_body.add_child(error)
@@ -760,6 +770,10 @@ func _open(page: String) -> void:
     if not lines.is_empty():
         var card:=_surface(overlay_body)
         for value in lines:_copy(card,value,23,MUTED)
+    if page=="Настройки" and not drive_group.visible:
+        var reset:=_button("Сбросить тестовый прогресс",func():_open("Сброс прогресса"))
+        reset.modulate=Color("#ff7468")
+        overlay_body.add_child(reset)
     overlay_footer.visible=overlay_footer.get_child_count()>0
     camera_tools.hide()
     quest.hide()
@@ -1089,6 +1103,8 @@ func _close() -> void:
     camera_tools.show()
     quest.show()
     _sync_tabs()
+    if drive_group.visible:main_group.hide()
+    move_child(modal_shade,0)
     player.set("controls_enabled",true)
 func _layout() -> void:
     if not is_instance_valid(top):return
@@ -1096,19 +1112,7 @@ func _layout() -> void:
     var h:=size.y
     if w<10 or h<10:return
     var margin:=16.0
-    if is_instance_valid(drive_group):
-        drive_info.position=Vector2(margin,margin)
-        drive_info.size=Vector2(minf(w*.65,400.0),0)
-        drive_exit.size=drive_exit.get_combined_minimum_size()
-        drive_exit.position=Vector2(w-margin-drive_exit.size.x,margin)
-        drive_left.size=drive_left.get_combined_minimum_size()
-        drive_right.size=drive_right.get_combined_minimum_size()
-        drive_left.position=Vector2(margin,h-margin-drive_left.size.y)
-        drive_right.position=Vector2(w-margin-drive_right.size.x,h-margin-drive_right.size.y)
-        var horn: Button = drive_buttons.car_horn
-        var handbrake: Button = drive_buttons.car_handbrake
-        handbrake.position = drive_right.position + Vector2((drive_right.size.x-handbrake.size.x)*.5,-handbrake.size.y-74)
-        horn.position = handbrake.position - Vector2(0,horn.size.y+28)
+    if is_instance_valid(cockpit):cockpit.layout(w,h)
     var top_width:=w-2*margin
     top.size=Vector2(top_width,0)
     top.position=Vector2(margin,margin)
@@ -1141,7 +1145,7 @@ func _cancel_sheet_buttons() -> void:
     for node in overlay.find_children("*","Button",true,false):
         if node.has_method("cancel_touch"):node.call("cancel_touch")
 func _input(event: InputEvent) -> void:
-    if is_instance_valid(drive_group) and drive_group.visible:
+    if is_instance_valid(drive_group) and drive_group.visible and not menu_open:
         _drive_input(event)
         return
     if not menu_open or not is_instance_valid(overlay_scroll):return

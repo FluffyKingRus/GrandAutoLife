@@ -52,7 +52,33 @@ const Surfaces = preload("res://world/environment/town_surfaces.gd")
 const LAND_SHADER = preload("res://world/environment/land.gdshader")
 const SEA_SHADER = preload("res://world/environment/sea.gdshader")
 
+func _evening() -> void:
+    var env:Environment=$WorldEnvironment.environment
+    var skyline:=Sky.new()
+    var atmosphere:=ShaderMaterial.new()
+    atmosphere.shader=preload("res://world/environment/evening.gdshader")
+    atmosphere.set_shader_parameter("hills",preload("res://world/environment/dusk.png"))
+    skyline.sky_material=atmosphere
+    skyline.radiance_size=Sky.RADIANCE_SIZE_128
+    env.sky=skyline
+    env.background_mode=Environment.BG_SKY
+    env.ambient_light_color=Color("#b9ceff")
+    env.ambient_light_energy=.55
+    env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+    env.adjustment_enabled=true
+    env.adjustment_contrast=1.065
+    env.adjustment_saturation=1.06
+    var sun:DirectionalLight3D=$Sun
+    sun.rotation_degrees=Vector3(-31,116,0)
+    sun.light_color=Color("#ffcc98")
+    sun.light_energy=1.06
+    sun.directional_shadow_max_distance=180
+    sun.shadow_bias=.045
+    sun.shadow_normal_bias=.85
+    sun.shadow_blur=1.6
+
 func _ready() -> void:
+    _evening()
     var args := OS.get_cmdline_user_args()
     if OS.has_feature("web") or "--assets-preview" in args or "--coast-view" in args:
         _focus = Vector2(-51,4)
@@ -116,7 +142,7 @@ func _ready() -> void:
             instance.material_override = rock
         elif BLOCKOUT_COLORS.has(key):
             var mat := StandardMaterial3D.new()
-            mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+            mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
             mat.albedo_color = Color.html(BLOCKOUT_COLORS[key])
             mat.cull_mode = BaseMaterial3D.CULL_DISABLED
             if key in ["asphalt","extension_asphalt","tunnel_hills","extension_shoulder"]:
@@ -147,7 +173,10 @@ func _apply_camera() -> void:
     _draw_camera()
 
 func _draw_camera() -> void:
-    camera.rotation = Vector3(-PITCH,_display_yaw,0.0)
+    var driving:bool=$Player.in_car
+    var tilt:=deg_to_rad(13.0) if driving else PITCH
+    camera.rotation=Vector3(-tilt,_display_yaw,0.)
+    $Sun.directional_shadow_max_distance=clampf(_display_distance*3.,60.,420.)
     if is_instance_valid(_compass):
         _compass.text = ""
         _compass.tooltip_text = "Вернуть исходный ракурс"
@@ -156,6 +185,11 @@ func _draw_camera() -> void:
     if $Player.in_car or (car_position.y>1.0 and _focus.distance_to(Vector2(car_position.x,car_position.z))<8.0):
         height = car_position.y
     camera.position = Vector3(_display_focus.x, height, _display_focus.y) + camera.basis.z * _display_distance
+    if driving:
+        # Keep the contact patch below the horizon, clear of the instruments.
+        var aspect:=get_viewport().get_visible_rect().size.aspect()
+        var drop:=clampf(.065-(aspect-.46)*.26,.012,.065)
+        camera.position.y+=_display_distance*drop+.6
 
 func _process(delta: float) -> void:
     if $Player.in_car:

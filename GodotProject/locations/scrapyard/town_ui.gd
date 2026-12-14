@@ -4,6 +4,7 @@ const Metal=preload("res://ui/metal.gd")
 const Park=preload("res://locations/market/park_view.gd")
 var pay:="V"
 var rolling:=false
+var roll_mode:=""
 var expanded:=0
 const TouchScroll = preload("res://ui/touch_scroll.gd")
 const Yard = preload("res://locations/scrapyard/yard_view.gd")
@@ -143,6 +144,13 @@ func _layout() -> void:
     frame.size = Vector2(FRAME.x,FRAME.y+extra)
     frame.position = Vector2((size.x-FRAME.x*factor)*0.5,0)
     for child: Control in frame.get_children():
+        if child.has_meta("master"):
+            Studio.arrange(child,frame.size.y-101.)
+            continue
+        if child.has_meta("dock"):
+            child.position=Vector2(0,frame.size.y-101.)
+            child.scale=Vector2(640./992.,101./157.)
+            continue
         if not child.has_meta("layout_y"):child.set_meta("layout_y",child.position.y)
         var y := float(child.get_meta("layout_y"))
         if child.has_meta("hero"):
@@ -161,6 +169,13 @@ func _layout() -> void:
 
     if page == "town":_place_markers()
     elif page == "market":Market.layout(self,extra)
+
+const Studio=preload("res://ui/studio/atlas.gd")
+var service_detail:=""
+var destination:=""
+var guide:MeshInstance3D
+var roads:=preload("res://world/traffic/guide.gd").new()
+var purchase:={}
 
 func _clear() -> void:
     heaps.clear()
@@ -190,12 +205,15 @@ func _park_for_menu() -> void:
 func go(next: String) -> void:
     if busy:return
     if next!="bay":_park_for_menu()
+    if next=="site" and site_id=="МРЭО" and story.registry.data.active.issued:next="registry"
     if next!=page:
         selected_slot = -1
         selected_items.clear()
         if next in ["tasks","storage","profile"]:previous = page if page in ["town","yard","garage","business"] else previous
         result = ""
-    if next!=page:story.market_stall = -1
+    if next!=page:
+        story.market_stall = -1
+        purchase.clear()
     page = next
     player.hide()
     player.collision_layer = 0
@@ -253,8 +271,16 @@ func _render() -> void:
         "yard":_yard()
         "dialog":_dialog()
         "storage":_storage()
-        "profile":Showcase.profile(self)
-        "vehicle":Showcase.vehicle_menu(self)
+        "profile":Studio.build(self,true)
+        "property":
+            _head("‹ Профиль","profile")
+            _card(Rect2(15,100,610,732),"Имущество")
+            for item in [["Мой автопарк","park"],["Бизнес","business"],["Коллекция","collection"],["События","messages"]]:
+                _button(list,item[0],go.bind(item[1]))
+            _button(list,"История операций",_open_external.bind("Финансы","profile","property"))
+            _button(list,"Подсказки во дворе · "+("вкл" if story.guided else "выкл"),_toggle_guide)
+        "details":_details_page()
+        "vehicle":Studio.build(self,false)
         "heat":
             Showcase.hero(self,false,true)
             Showcase.title(self,"Перед поездкой",go.bind("vehicle"))
@@ -275,7 +301,7 @@ func _render() -> void:
         "collection":_collection()
         "tasks":_tasks()
         _:if Park.TITLES.has(page):Park.show(self)
-    if (Park.TITLES.has(page) and page!="jail") or page in ["town","profile","vehicle","heat","bay","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
+    if (Park.TITLES.has(page) and page!="jail") or page in ["property","details","town","profile","vehicle","heat","bay","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
     _layout()
     _wallet()
 func _button(parent: Control, caption: String, action: Callable, primary := false) -> Button:
@@ -346,9 +372,10 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
         bar.size = Vector2(142,5)
         progress_button = left
         left.add_theme_font_size_override("font_size",18)
-        left.icon = hud._icon("shield",Color("#ffce64"))
+        left.icon = preload("res://ui/studio/badge.svg")
+        Studio.caption(left,str(player.level),Rect2(11,8,40,44),22,Metal.AMBER,true).name="Rank"
         left.expand_icon = true
-        left.add_theme_constant_override("icon_max_width",34)
+        left.add_theme_constant_override("icon_max_width",46)
     clock_label = _text(_panel(Rect2(197,14,196,66)),"",20)
     clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _update_clock()
@@ -366,7 +393,7 @@ func _currency(y:int,id:String,caption:String) -> Label:
     icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     icon.custom_minimum_size.x=30
-    icon.texture=hud._icon(id,Metal.AMBER)
+    icon.texture=Studio.crop(Studio.CAR,Rect2(673,15,45,46)) if id=="coins" else hud._icon(id,Metal.AMBER)
     row.add_child(icon)
     var value:=_text(row,"",20)
     value.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -389,7 +416,8 @@ func _wallet() -> void:
         var bar := progress_button.get_node("Experience") as ProgressBar
         bar.max_value = player.xp_goal
         bar.value = player.xp
-        progress_button.text = "Ур. %d\n%d/%d XP" % [player.level,player.xp,player.xp_goal]
+        progress_button.get_node("Rank").text=str(player.level)
+        progress_button.text = "%d/%d XP" % [player.xp,player.xp_goal]
     if observed_level > 0 and player.level > observed_level:
         if LEVEL_LINES.has(player.level):_speak(LEVEL_LINES[player.level])
         var notice := hud._label("НОВЫЙ УРОВЕНЬ  ·  %d" % player.level,30) as Label
@@ -408,7 +436,7 @@ func _wallet() -> void:
             money.text=Metal.amount(player.rubles)
             money.add_theme_font_size_override("font_size",15 if money.text.length()>9 else 20)
             return
-        if page in ["profile","vehicle","heat","site","bay"]:
+        if page in ["details","profile","vehicle","heat","site","bay"]:
             money.text=Metal.amount(player.rubles)
             money.add_theme_font_size_override("font_size",19 if money.text.length()>9 else 23)
             return
@@ -581,6 +609,8 @@ func _town() -> void:
 func _process(_delta: float) -> void:
     if visible and is_instance_valid(clock_label) and last_minute != floori(story.economy.seconds*6.0):_update_clock()
     if page=="drive":_check_bay(_delta)
+    if is_instance_valid(guide):
+        guide.visible=page in ["town","drive"]
     if page == "town" and visible:
         _place_markers()
         if shown_level != story.business.level:_show_city_equipment()
@@ -835,40 +865,12 @@ func _icon_button(button: Button,id: String,caption: String) -> void:
     button.accessibility_name = caption
 
 func _navigation() -> void:
-    var entries := [["town","Город","city"],["garage","Машина","car"],["storage","Инвентарь","bag"],["business","Бизнес","case"],["profile","Профиль","person"]]
-    var panel := _panel(Rect2(7,850,626,103))
-    panel.set_meta("anchor",1.)
-    var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation",1)
-    panel.add_child(row)
-    var selected:String=page
-    if page in ["vehicle","heat","park","registry","inspect","bay","plates"]:selected="garage"
-    elif page in ["firm","daily","complete"]:selected="business"
+    var selected:=page
+    if page in ["vehicle","heat","park","registry","inspect","bay","plates","details"]:selected="garage"
+    elif page in ["firm","complete"]:selected="business"
+    elif page in ["property","tasks","daily","collection","messages"]:selected="profile"
     elif page in ["site","market","yard"]:selected="town"
-    for entry in entries:
-        var active:bool=entry[0]==selected
-        var item := _button(row,entry[1],_navigate.bind(entry[0]))
-        item.size_flags_horizontal=SIZE_EXPAND_FILL
-        item.clip_text=true
-        item.add_theme_font_size_override("font_size",17)
-        item.expand_icon=true
-        item.add_theme_constant_override("icon_max_width",36)
-        item.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        item.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-        item.icon=hud._icon(entry[2],Metal.AMBER if active else Metal.CREAM)
-        item.name="Tab_"+entry[0]
-        if active:
-            item.theme_type_variation="ActiveTab"
-            var stripe:=ColorRect.new()
-            stripe.color=Metal.AMBER
-            stripe.mouse_filter=MOUSE_FILTER_IGNORE
-            item.add_child(stripe)
-            stripe.set_anchors_preset(PRESET_BOTTOM_WIDE)
-            stripe.offset_left=14
-            stripe.offset_right=-14
-            stripe.offset_top=-9
-            stripe.offset_bottom=-5
-        else:item.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+    Studio.navigation(self,selected)
 
 func _navigate(destination: String) -> void:
     if busy:return
@@ -1455,14 +1457,17 @@ func _stall(index: int) -> void:
     _trade_mode(false)
 
 func _trade_mode(sell: bool) -> void:
+    purchase.clear()
     selling = sell
     story.trade_feedback = ""
     _render()
 
 func _trade(key: String, price: int) -> void:
     var offset := sheet.scroll_vertical
+    purchase.clear()
     if selling:story.sell_part(key,price)
-    else:story.buy_part(key,price)
+    elif story.buy_part(key,price) and story.market_stall==0:
+        purchase=story.items.back().duplicate()
     _render()
     sheet.set_deferred("scroll_vertical",offset)
 
@@ -1527,6 +1532,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
             else:go(market_return)
         "yard","dialog":go("town")
         "storage","tasks","profile":go(previous)
+        "details":go("vehicle")
+        "property":go("profile")
         "mentor","business","garage":go("yard")
         "site":go("town")
         "bay":_leave_bay()
@@ -1559,6 +1566,7 @@ func _check_bay(delta: float) -> void:
     var car_position := Vector2(car.global_position.x,car.global_position.z)
     if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
     elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
+    if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and story.trade.near(story,destination):spot=destination
     if spot=="":serviced = ""
     var tunnel := spot in ["Переезд","Гонки"]
     if spot=="" or spot==serviced or (not tunnel and absf(car.speed)>.3) or car.exit_requested:
@@ -1571,7 +1579,8 @@ func _check_bay(delta: float) -> void:
     site_id = spot
     if tunnel:
         car.speed = 0.0
-    if spot in ["МРЭО","Мои гаражи"]:
+    if spot==destination:_clear_guide()
+    if spot in ["МРЭО","Мои гаражи","Автосалон","Дом бабушки","Гаражи"]:
         car._leave()
         _visit(spot)
         return
@@ -1675,7 +1684,11 @@ func _basket(offer: Dictionary) -> void:
 
 func _registry(action:String,arg:Variant=0):
     var msg:String=story.registry.act(story,action,arg)
+    roll_mode=action
     rolling=action in ["digits","letters","all"] and msg.contains("·")
+    if action=="issue" and page=="site" and story.registry.data.active.issued:
+        go("registry")
+        return
     if action=="release" and story.registry.data.jail=="":
         _locate(Vector3(99,0,-46))
         return
@@ -1721,3 +1734,113 @@ func _skip_club():
     while club.opened<club.lots.size() and (club.spectator or club.opened!=club.turn):
         if not club.play(story,"open",randi_range(club.opened,club.lots.size()-1)):break
     _render()
+
+func _profile_vehicle(row:Dictionary) -> void:
+    if row.is_empty():
+        _open_garage()
+        return
+    if row.id!=story.registry.data.active.id:
+        var message:String=story.registry.act(story,"select",row.id)
+        if not message.begins_with("Готово"):
+            _notice(message)
+            return
+    go("vehicle")
+
+func _service_details(title:String) -> void:
+    service_detail=title
+    go("details")
+
+func _details_page() -> void:
+    var targets:={"Документы":"МРЭО","Диагностика":"Автосервис","Внешний вид":"Гаражи","Продать":"Автосалон" if story.business.first_sale else "Дом бабушки"}
+    var target:String=targets[service_detail]
+    var pic:=Studio.pic(frame,Studio.car(story.fleet.model),Rect2(0,18,640,384))
+    pic.set_meta("hero",true)
+    pic.position.y=72
+    Showcase.title(self,service_detail,go.bind("vehicle"))
+    Showcase.body(self)
+    _text(list,story.Fleet.NAMES[story.fleet.model]+"   ·   "+target,28).modulate=Metal.AMBER
+    match service_detail:
+        "Документы":
+            var doc:Dictionary=story.registry.data.active
+            _text(list,("ПТС выдан" if doc.issued else "Нужно оформить ПТС")+" · "+("Нет номера" if doc.plate=="" else str(doc.plate)))
+        "Диагностика":
+            _text(list,"Состояние %d%%"%story.car_condition())
+            for slot in story.assembly_slots():
+                _text(list,slot.name+"  ·  "+("нет детали" if slot.current.is_empty() else str(slot.current.condition)+"%"),21)
+        "Внешний вид":
+            _text(list,"Тюнинг установлен" if story.fleet.tune else "Тюнинг доступен в гаражах ГСК")
+        "Продать":
+            _text(list,("Оценка  "+Metal.amount(story.trade.price(story,target) if story.business.first_sale else 2500)) if story.trade.sellable(story) else "Собери 11 исправных деталей для продажи")
+    if story.trade.near(story,target):_button(list,"Войти",_visit.bind(target),true)
+    else:_button(list,"Проложить маршрут",_route.bind(target),true)
+    _button(list,"К машине",go.bind("vehicle"))
+
+func _clear_guide() -> void:
+    if is_instance_valid(guide):guide.queue_free()
+    destination=""
+    guide=null
+
+func _route(target:String) -> void:
+    _clear_guide()
+    var start:Vector3=story.chassis.global_position
+    var end:Vector3=story.trade.sites[target]
+    if target=="МРЭО":end=preload("res://world/civic.gd").DRIVE
+    if target=="Автосервис":end=world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
+    var path:=roads.route(world,start,end)
+    if path.is_empty():path=PackedVector3Array(world.get_node("WalkRouter").route(start,end))
+    if path.is_empty():
+        _notice("Проезд не найден")
+        return
+    destination=target
+    var mesh:=ImmediateMesh.new()
+    var mat:=StandardMaterial3D.new()
+    mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    mat.albedo_color=Color("#ffb41f")
+    mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
+    mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+    var a:=start+Vector3.UP*.22
+    for point in path:
+        var b:=point+Vector3.UP*.22
+        var side:=(b-a).cross(Vector3.UP).normalized()*.32
+        for v in [a-side,a+side,b+side,a-side,b+side,b-side]:mesh.surface_add_vertex(v)
+        a=b
+    mesh.surface_end()
+    guide=MeshInstance3D.new()
+    guide.mesh=mesh
+    guide.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    world.add_child(guide)
+    go("town")
+    world._focus=Vector2(start.x+end.x,start.z+end.z)*.5
+    world._distance=clampf(start.distance_to(end)*2.5,40,300)
+    world._apply_camera()
+
+func _keep_shopping() -> void:
+    var offset:=sheet.scroll_vertical
+    purchase.clear()
+    _render()
+    sheet.set_deferred("scroll_vertical",offset)
+
+func _purchased_part() -> void:
+    var part:=purchase.duplicate()
+    if story.stage==0 or story.business.needs_shell:
+        _notice("Сначала выбери кузов на свалке")
+        return
+    var slots:Array=story.assembly_slots()
+    var index:=-1
+    var weakest:int=part.condition
+    for i in slots.size():
+        if slots[i].id==part.id:
+            if slots[i].current.is_empty():
+                index=i
+                break
+            if slots[i].current.condition<weakest:
+                index=i
+                weakest=slots[i].current.condition
+    if index<0:
+        _notice("Такая деталь уже установлена и не хуже купленной" if story.COMPLETE.has(part.id) else "Деталь не подходит к этой машине")
+        return
+    go("garage")
+    selected_slot=index
+    _render()
+    var use:=_button(list,"Установить · "+part.name,_fit.bind(part.id,slots[index].slot,part.uid),true)
+    list.move_child(use,1)

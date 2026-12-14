@@ -64,7 +64,7 @@ func _initialize() -> void:
     check(cues.count("steam")==1,"Steam plays once on overheating")
     car.temperature=25.0
     car.overheated=false
-    check(pedals.car_gas.get_global_rect().end.y <= pedals.car_brake.get_global_rect().position.y,"Gas above brake")
+    check(pedals.car_brake.get_global_rect().end.x <= pedals.car_gas.get_global_rect().position.x and pedals.car_gas.size.y>pedals.car_brake.size.y,"Brake left of taller gas pedal")
     # Integrate one steering step on a clear patch. In a gripping turn the rear axle rolls along its tangent.
     var basis_before := car.global_basis
     car.steering = .8

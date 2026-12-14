@@ -116,22 +116,15 @@ static func show(ui):
         if not a.issued:
             ui._button(list,"Поставить на учёт · бесплатно",ui._registry.bind("issue"),true)
             return
+        var number:String=a.candidate if a.candidate!="" else a.plate
+        if number!="":
+            _number(ui,list,number)
         if a.candidate!="":
-            var p:String=a.candidate
-            var plate:Label=ui._text(list,p.substr(0,6)+" │ "+p.substr(6),45)
-            plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            plate.modulate=Color("#ffe3a3")
-            if ui.rolling:
-                ui.rolling=false
-                var anim=plate.create_tween()
-                for j in 8:
-                    anim.tween_callback(plate.set.bind("text","• %03d •  │  "%randi_range(1,999)+str(d.region)))
-                    anim.tween_interval(.08)
-                anim.tween_callback(plate.set.bind("text",p.substr(0,6)+" │ "+p.substr(6)))
-            ui._button(list,"Установить · "+reg.CLASSES[reg.rarity(p)],ui._registry.bind("accept"),true)
+            ui._button(list,"Забрать номер · "+reg.CLASSES[reg.rarity(number)],ui._registry.bind("accept"),true)
             ui._button(list,"Сохранить в коллекцию",ui._registry.bind("save"))
         if a.plate!="":ui._button(list,"Снять номер в коллекцию",ui._registry.bind("remove"))
         ui._text(list,"Выпадение равновероятно среди свободных сочетаний. 12 букв, цифры 001–999. Новая попытка заменит несохранённый результат.",20)
+        if a.candidate!="":ui._text(list,"Крутить ещё",25).modulate=ui.Metal.AMBER
         var row:=HBoxContainer.new()
         list.add_child(row)
         for k in ["V","R"]:
@@ -174,3 +167,39 @@ static func show(ui):
                 ui._button(list,"Показать",ui._locate.bind(Vector3(p[0],p[1],p[2])))
     for item in [["registry","МРЭО"],["plates","Мои номера"],["boxes","Мои гаражи"],["history","История продаж"],["messages","Письма и события"]]:
         ui._button(list,item[1],ui.go.bind(item[0]))
+
+static func _number(ui,list,number:String) -> void:
+    var rack:=HBoxContainer.new()
+    list.add_child(rack)
+    rack.custom_minimum_size.y=124
+    var turns=ui.roll_mode
+    for i in 7:
+        var digit:=i in [1,2,3]
+        var cell:=PanelContainer.new()
+        rack.add_child(cell)
+        cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        if i==6:cell.size_flags_stretch_ratio=1.75
+        var face:=StyleBoxFlat.new()
+        face.bg_color=Color("#ece6d8")
+        face.set_corner_radius_all(8)
+        face.set_border_width_all(3)
+        face.border_color=Color("#ae9977")
+        cell.add_theme_stylebox_override("panel",face)
+        var label:=Label.new()
+        label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        label.add_theme_font_override("font",ui.Studio.TYPE)
+        label.add_theme_font_size_override("font_size",34 if i==6 else (56 if digit else 44))
+        label.add_theme_color_override("font_color",Color("#161620"))
+        cell.add_child(label)
+        label.text=number.substr(6) if i==6 else number[i]
+        if i==6 or not ui.rolling or (turns=="digits" and not digit) or (turns=="letters" and digit):continue
+        var roll:=label.create_tween()
+        var choices:String="0123456789" if digit else ui.story.registry.LETTERS
+        for n in 6+i*2:
+            roll.tween_callback(label.set.bind("text",choices[(i+n)%choices.length()]))
+            roll.tween_property(label,"scale:y",.6,.03)
+            roll.tween_property(label,"scale:y",1.,.04)
+        roll.tween_callback(label.set.bind("text",number[i]))
+        roll.tween_callback(ui.story.sound_requested.emit.bind("fit"))
+    ui.rolling=false

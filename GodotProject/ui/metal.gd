@@ -5,6 +5,35 @@ const BOLD = preload("res://ui/fonts/DejaVuSansCondensed-Bold.ttf")
 const AMBER = Color("#ffca55")
 const CREAM = Color("#fff1d7")
 
+# Reassemble the clean strips from either end of the original controls.
+# Cache just the small nine-slices, so menus never read textures on every tap.
+static func prepare_frames() -> void:
+    if skins.has("gold") or DisplayServer.get_name()=="headless":return
+    var source:=preload("res://ui/studio/profile.png").get_image()
+    if source==null:return
+    if source.is_compressed():source.decompress()
+    for entry in [["gold",22,860,101,46,621,86,922,48],["key",21,1125,127,36,397,39,438,53],["panel",16,698,150,46,62,29,926,49]]:
+        var tex:=Image.create_empty(entry[4]+entry[6]+entry[8],entry[3],false,source.get_format())
+        var x:=0
+        for i in [4,6,8]:
+            var origin:int=entry[1] if i==4 else entry[i-1]
+            tex.blit_rect(source,Rect2i(origin,entry[2],entry[i],entry[3]),Vector2i(x,0))
+            x+=entry[i]
+        tex.resize(tex.get_width()/2,tex.get_height()/2,Image.INTERPOLATE_LANCZOS)
+        tex.convert(Image.FORMAT_RGBA8)
+        for j in tex.get_height():
+            for i in tex.get_width():
+                var edge:=Vector2(mini(i,tex.get_width()-i-1),mini(j,tex.get_height()-j-1))
+                if (Vector2(12,12)-edge).max(Vector2.ZERO).length()>12.:
+                    tex.set_pixel(i,j,Color.TRANSPARENT)
+        var box:=StyleBoxTexture.new()
+        box.texture=ImageTexture.create_from_image(tex)
+        box.set_texture_margin_all(15.)
+        box.set_content_margin_all(8.)
+        box.content_margin_top=6.
+        box.content_margin_bottom=6.
+        skins[entry[0]]=box
+
 static func skin(id: String) -> StyleBoxTexture:
     if skins.has(id):return skins[id]
     var tones: Array = {
@@ -35,6 +64,7 @@ static func skin(id: String) -> StyleBoxTexture:
     return box
 
 static func apply(t: Theme) -> void:
+    prepare_frames()
     t.set_font("font","Button",BOLD)
     t.set_color("font_color","Label",CREAM)
     t.set_color("font_color","Button",CREAM)

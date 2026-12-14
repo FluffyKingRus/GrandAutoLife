@@ -36,6 +36,7 @@ static func build(ui) -> void:
             sign.text = "Особые товары" if ui.story.registry.special(ui.story) else "Закрыто · ур. 2"
             sign.add_theme_color_override("font_color",Color("#cfbfde"))
     var title: Label = ui._text(ui._panel(Rect2(164,86,312,51)),"Торговый ряд",25)
+    if ui.story.stage>0:ui._at("К машине",Rect2(479,86,154,56),ui._open_garage).add_theme_font_size_override("font_size",19)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     ui._head("‹ Назад",ui.market_return)
 
@@ -125,8 +126,18 @@ static func _counter(ui) -> void:
     feedback_panel.set_meta("anchor",1.0)
     var footer:=HBoxContainer.new()
     feedback_panel.add_child(footer)
+    if not ui.purchase.is_empty():
+        var box:=VBoxContainer.new()
+        box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        footer.add_child(box)
+        ui._text(box,"Куплено · "+ui.purchase.name,18)
+        var actions:=HBoxContainer.new()
+        box.add_child(actions)
+        ui._button(actions,"Установить",ui._purchased_part,true).add_theme_font_size_override("font_size",18)
+        ui._button(actions,"Продолжить покупки",ui._keep_shopping).add_theme_font_size_override("font_size",18)
+        return
     var feedback: Label = ui._text(footer,message,21)
     feedback.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    if index==0 and story.stage>0 and not story.business.needs_shell:
+    if story.stage>0 and not story.business.needs_shell:
         ui._button(footer,"К машине",ui._open_garage).custom_minimum_size.x=170
     feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

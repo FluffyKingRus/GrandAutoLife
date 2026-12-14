@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="420" viewBox="0 0 590 210">
+<defs>
+<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#fff5df"/><stop offset=".18" stop-color="#805f40"/><stop offset=".42" stop-color="#fff3c4"/><stop offset=".68" stop-color="#835735"/><stop offset="1" stop-color="#e2a568"/></linearGradient>
+<linearGradient id="dash" x2=".1" y2="1"><stop stop-color="#62554d"/><stop offset=".15" stop-color="#302b28"/><stop offset=".49" stop-color="#141315"/><stop offset="1" stop-color="#090709"/></linearGradient>
+<radialGradient id="dial"><stop stop-color="#090709"/><stop offset=".75" stop-color="#1b1515"/><stop offset=".85" stop-color="#3c1610"/><stop offset=".9" stop-color="#be2506"/><stop offset=".922" stop-color="#ff9417"/><stop offset=".93" stop-color="#ffebaa"/><stop offset=".941" stop-color="#ed3a0c"/><stop offset=".98" stop-color="#47150d"/><stop offset="1" stop-color="#150e0b"/></radialGradient>
+<clipPath id="window"><path d="M170 100H420V178L380 188H210L170 178Z M170 0H420V101H170Z"/></clipPath>
+</defs>
+<path d="M38 196Q4 196 11 163L35 86Q41 58 68 58H198A113 113 0 0 1 392 58H522Q549 58 555 86L579 163Q586 196 552 196Z" stroke="#0a0707" stroke-width="9" fill="#060507" transform="translate(0 6)"/>
+<path d="M38 196Q4 196 11 163L35 86Q41 58 68 58H198A113 113 0 0 1 392 58H522Q549 58 555 86L579 163Q586 196 552 196Z" stroke="url(#steel)" stroke-width="2.6" fill="url(#dash)"/>
+<path d="M38 190Q10 190 17 163L41 86Q46 64 68 64H201A108 108 0 0 1 389 64H522Q543 64 549 86L573 163Q580 190 552 190Z" fill="none" stroke="#e9b880" stroke-opacity=".64"/>
+<circle cx="295" cy="116" r="108" fill="url(#dial)" clip-path="url(#window)"/>
+<rect x="268" y="152" width="54" height="32" rx="7" stroke="url(#steel)" stroke-width="2" fill="#1d1510"/>
+<g fill="none" stroke="#ffc442" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M75 88h5l4-5h12l3 5h4v11H86l-5-5h-6zM87 79h7M72 87v8M440 101V79h15v22M437 102h21M443 82h9v7h-9zM456 94q4 0 4 5t4 0V87l-5-5"/>
+<path d="M446 139l19 18-3 3-19-18-4-1-2-5 5 1zM440 160l-3-3 17-17q-2-8 7-8l-4 5 3 3 5-4q0 8-8 7z"/>
+</g></svg>

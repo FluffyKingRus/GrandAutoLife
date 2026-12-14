@@ -388,6 +388,6 @@ func _process(delta:float):
     if delay>0:return
     delay=.16
     if tracked!=s.registry or revision!=s.registry.revision or tagged!=s.registry.data.active.plate:sync()
-    damage.visible=s.registry.data.fine>0
+    damage.visible=false # Drawn by the cockpit together with the penalty limit.
     damage.text="Ущерб · %d / 3 000 ₽"%s.registry.data.fine
     damage.modulate=Color.ORANGE_RED if s.registry.data.fine>=2400 else Color.WHITE
