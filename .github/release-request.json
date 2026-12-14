@@ -1,6 +1,6 @@
 {
-  "build": "038",
-  "map": "portrait-scrapyard",
-  "reason": "Russo splash, Zakoldobino tour, XP HUD, label toggle, tunnel previews and registration fees",
-  "source_commit": "b6ec38b42d0458c1236739a1306a5cde6d6c56a1"
+  "build": "039",
+  "map": "portrait-waterfront",
+  "reason": "Town start, approved Russo loading screen, HUD and labels, rocky uplands, beach rescue and Pyatachok",
+  "source_commit": "da0bb8098601dc66d94db2b246e292ba239585d4"
 }
