@@ -53,7 +53,11 @@ road=unary_union([l.buffer(HALF,quad_segs=12) for _,_,_,l in paths]).buffer(2.0,
 walk=road.buffer(SIDE,quad_segs=12)
 land,environment_report,extension_strip=build_landscape(D,world,catmull,face,flat,road,walk)
 assert road.geom_type=='Polygon', 'road network disconnected'
-flat('sidewalk',walk.difference(road.union(extension_strip)),.13); flat('asphalt',road,.06)
+# Round the mouth of the beach road into the existing bend and open the curb.
+beach_entry=LineString(catmull([(-91,23),(-99,23),(-103,24),(-105,27),(-105,29)])).buffer(3.2,cap_style=2)
+extension_strip=extension_strip.union(beach_entry)
+flat('sidewalk',walk.difference(road.union(extension_strip)),.13)
+flat('asphalt',road.union(beach_entry),.06)
 for p in polys(road):
     for ring in [p.exterior,*p.interiors]:
         for (x,z),(xx,zz) in zip(ring.coords,list(ring.coords)[1:]):

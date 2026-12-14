@@ -1,0 +1,78 @@
+<link rel="preload" as="image" type="image/webp" href="ART_URL" fetchpriority="high">
+<style>
+#status {
+    background: radial-gradient(ellipse at top, #244c73, #131c2b 78%);
+    overflow: hidden;
+    visibility: visible;
+}
+#status::before {
+    content: 'Russo';
+    position: absolute;
+    top: 35%;
+    font: bold italic 12vmin Georgia, serif;
+    color: #ffce75;
+}
+#status-splash {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    max-width: none;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity .16s ease;
+}
+#status-splash.ready {opacity: 1}
+@media (min-aspect-ratio: 3/4) {
+    #status-splash {object-fit: contain}
+}
+#status-progress {
+    position: absolute;
+    bottom: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(72vw,38vh);
+    height: 10px;
+    margin: 0;
+    appearance: none;
+    border: 1px solid #f5cb70;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #142133;
+    accent-color: #ffc452;
+}
+#status-progress::-webkit-progress-bar {background:#142133}
+#status-progress::-webkit-progress-value {background:linear-gradient(#ffe69e,#eda331)}
+#status-progress::-moz-progress-bar {background:#ffc452}
+#loading-percent {
+    position:absolute;
+    bottom:calc(10% + 15px);
+    left:50%;
+    transform:translateX(-50%);
+    color:white;
+    font:bold 15px sans-serif;
+    text-shadow:0 1px 3px black;
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const img = document.getElementById('status-splash');
+    const bar = document.getElementById('status-progress');
+    if (!img || !bar) return;
+    const label = document.createElement('span');
+    label.id = 'loading-percent';
+    bar.after(label);
+    const update = () => {
+        label.textContent = bar.position < 0 ? '' : Math.round(bar.position * 100) + '%';
+    };
+    new MutationObserver(update).observe(bar, {attributes:true});
+    update();
+    try {
+        await img.decode();
+        img.classList.add('ready');
+    } catch {
+        // Keep the lightweight wordmark visible on a failed image request.
+    }
+});
+</script>

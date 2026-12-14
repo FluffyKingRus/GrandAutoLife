@@ -27,6 +27,14 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         i=max(0,min(len(raw)-2,bisect.bisect_right(rx,x)-1))
         a,b=raw[i:i+2]
         return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])
+    # The western beach occupies 138 m. Blend back into the cliff beyond its ends.
+    def beach(x):
+        return max(0.,min(1.,(x+244)/24,(-72-x)/10))
+    original_shore=shore
+    def shore(x):
+        weight=beach(x)
+        return original_shore(x)*(1-weight)+(77+2*sin(x*.13)+sin(x*.3))*weight
+    xs=sorted(set(xs+list(range(-248,-71,2))))
     coastline=[(x,shore(x)) for x in xs]
     depth=3300.
     land=Polygon(coastline+[(extent,shore(extent)-depth),(-extent,shore(-extent)-depth)]).buffer(0)
@@ -54,6 +62,11 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         outside=max(abs(x)-111.,-64.-z,0.)
         gate=smooth(0.,38.,outside)
         coastmask=smooth(8.,42.,shore(x)-z)
+        if -244<x<-72 and z>0:
+            # Descend from the town road to the dry shelf, then the wet tide line.
+            drop=5.7*smooth(29.,55.,z)+1.55*(1-smooth(0.,10.,shore(x)-z))
+            return -drop*beach(x)
+        if z>-65 and 95<x<133:return 0.
         if gate==0 or coastmask==0:return 0.
         ridge=max(a*exp(-((x-cx)/sx)**2-((z-cz)/sz)**2) for cx,cz,a,sx,sz in peaks)
         noise=(sin(x*.034+sin(z*.023)*1.5)*cos(z*.026)+.43*sin(x*.081-z*.053)+.20*cos(x*.17+z*.13))/1.63
@@ -61,9 +74,13 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         h=gate*coastmask*max(0.,ridge*(.90+.23*noise)+8*(.5+.5*noise)+far*(35+18*sin(x*.009+z*.008)))
         if z>-145 and abs(x)<125:
             h*=smooth(10.,23.,Point(x,z).distance(corridor))
+        # Cut ridges into the mesh itself. Keep road approaches and low hills smooth.
+        ridge_detail=abs(sin(x*.119+z*.051+sin(z*.093)))+.45*abs(cos(z*.19-x*.081))
+        h += smooth(12,65,h)*(ridge_detail-.8)*13
+        if -244<x<-72: h *= smooth(0.,25.,-z)
         return h
     ds=[0.,2.,4.,8.,12.]+[float(x) for x in range(16,261,4)]+[float(x) for x in range(272,601,12)]+[float(x) for x in range(624,3300,36)]+[depth]
-    ds=sorted(set(ds))
+    ds=sorted(set(ds+list(range(0,61,2))))
     grid=[]
     for x,z0 in coastline:
         grid.append([(x,-(z0-d),height(x,z0-d)) for d in ds])
@@ -77,17 +94,40 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
         d=shore(x)-z;j=max(0,min(len(ds)-2,bisect.bisect_right(ds,d)-1));u=max(0.,min(1.,(d-ds[j])/(ds[j+1]-ds[j])))
         a,b,c,e=grid[i][j][2],grid[i+1][j][2],grid[i+1][j+1][2],grid[i][j+1][2]
         return a+(b-a)*t+(c-b)*u if t>=u else a+(e-a)*u+(c-e)*t
+    # Irregular tapered outcrops anchored below the actual triangle surface.
+    stone_rng=random.Random(9040)
+    for _ in range(1450):
+        x=stone_rng.uniform(-280,285)
+        z=stone_rng.uniform(-350,-66)
+        y=ground(x,z)
+        if y<3 or Point(x,z).distance(corridor)<17:continue
+        if stone_rng.random()>.055+.82*smooth(15,76,y):continue
+        size=stone_rng.uniform(.6,1.7)*(1+5*smooth(16,78,y))
+        rings=[]
+        phase=stone_rng.random()*pi
+        for radius,level in [(1.2,-1.8),(1,.15),(.64,.89),(.18,1.4)]:
+            ring=[]
+            for j in range(6):
+                angle=phase+pi*j/3
+                r=radius*size*stone_rng.uniform(.8,1.16)
+                ring.append((x+cos(angle)*r+level*size*.24,-z+sin(angle)*r*.72,y+size*(level+stone_rng.uniform(-.17,.17))))
+            rings.append(ring)
+        for lower,upper in zip(rings,rings[1:]):
+            for j in range(6):
+                face("granite",[lower[j-1],lower[j],upper[j],upper[j-1]])
+        face("granite",rings[-1])
     # Only the genuine coastline has cliffs. Irregular layered rock, no island sides.
     for i,((x,z),(xx,zz)) in enumerate(zip(coastline,coastline[1:])):
         def p(x,z,k):
             off=[0.,.47+.18*sin(x*.7),1.32+.35*sin(x*.41),2.42+.44*cos(x*.33)][k]
             h=[0.,-1.6+.4*sin(x*.67),-4.1+.5*cos(x*.29),-7.35][k]
-            return (x,-(z+off),h)
+            return (x,-(z+off),h*(1-beach(x))-7.25*beach(x)-k*.12*beach(x))
         for k in range(3):
             a,b,c,d=p(x,z,k),p(xx,zz,k),p(xx,zz,k+1),p(x,z,k+1)
             face("rock_"+str((i+k)%3),[a,b,c]);face("rock_"+str((i+k+1)%3),[a,c,d])
         # foam hugs the base of the cliff, not a huge white outline.
         a=2.58+.42*cos(x*.33);b=2.58+.42*cos(xx*.33)
+        a*=1-beach(x);b*=1-beach(xx)
         w=.42+.35*(.5+.5*sin(x*.71))
         ww=.42+.35*(.5+.5*sin(xx*.71))
         face("shore_foam",[(x,-(z+a),-7.08),(x,-(z+a+w),-7.08),(xx,-(zz+b+ww),-7.08),(xx,-(zz+b),-7.08)])
@@ -215,4 +255,8 @@ def build_landscape(D,world,catmull,face,flat,road,walk):
                 if rng.random()>prob*cluster:continue
                 tree(x,z,h-.05,rng.uniform(4.0,8.0) if spacing==7 else rng.uniform(6.,10.),rng.randrange(2),spacing==24);trees+=1
     assert trees>200,trees
+    # Clip the promenade to the actual sidewalks and trace the coastline.
+    shore_edge=[(x,shore(x)-.85) for x in xs if -25<=x<=40]
+    plaza=Polygon([(-25,33),(40,33),*reversed(shore_edge)]).difference(walk)
+    flat("promenade",plaza,.105)
     return land,{"approach_clearance_samples":clearance_samples,"max_ground_on_approach_m":round(max_ground,5),"terrain_seed":606,"terrain_x_extent_m":[-extent,extent],"terrain_depth_m":depth,"forest_instances":trees,"exits":[{"name":n,"length_m":round(l.length,1),"portal_m":[round(l.interpolate(s).x,2),round(l.interpolate(s).y,2)]} for n,l,s in routes]},extension_strip

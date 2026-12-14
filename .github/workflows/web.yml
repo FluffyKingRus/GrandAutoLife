@@ -35,6 +35,7 @@ jobs:
           asset="gal-${GITHUB_SHA:0:12}"
           "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/$asset.html" 2>&1 | tee export.log
           for ext in html js wasm pck; do test -s "build/web/$asset.$ext"; done
+          python3 tools/godot/loading/prepare.py "build/web/$asset.html"
           mv "build/web/$asset.html" build/web/index.html
           timeout 90 "$GODOT" --headless --main-pack "$PWD/build/web/$asset.pck" --quit-after 60 2>&1 | tee pack.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi

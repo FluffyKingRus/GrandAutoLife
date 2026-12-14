@@ -6,6 +6,8 @@ uniform vec4 upland : source_color = vec4(0.15,0.25,0.19,1.0);
 uniform vec4 stone : source_color = vec4(0.35,0.36,0.32,1.0);
 uniform vec4 snow : source_color = vec4(0.64,0.69,0.67,1.0);
 uniform sampler2D meadow_tile : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 world_p;
 varying vec3 world_n;
 float hash2(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -23,16 +25,26 @@ void fragment() {
     float slope=1.0-abs(normalize(world_n).y);
     float field=noise2(p*0.055)*0.72+noise2(p*0.23)*0.20+noise2(p*0.95)*0.08;
     vec3 col=mix(meadow.rgb,pasture.rgb,smoothstep(0.13,0.88,field)*0.65);
-    vec3 blades = texture(meadow_tile,p/5.6).rgb;
-    vec3 patches = texture(meadow_tile,vec2(-p.y,p.x)/20.5).rgb;
-    vec3 grass = mix(blades,patches,.52) * mix(vec3(.74,.73,.76),vec3(1.05,.96,.99),field);
-    col = mix(col,grass,0.78);
-    float hills = smoothstep(0.5,9.0,height);
-    col = mix(col, upland.rgb * (0.7 + field * 0.9), hills * 0.85);
-    float strata = noise2(vec2(p.x*0.35+p.y*0.22,height*1.1+field*3.0));
-    vec3 rock = mix(stone.rgb,vec3(.21,.16,.12),strata*.55) * (.73+.66*field);
-    float exposed = smoothstep(.045,.28,slope+field*.11) + smoothstep(18.,65.,height)*.74;
-    col = mix(col,rock,hills*min(1.,exposed));
+    vec2 warped = p + vec2(noise2(p*.13),noise2(p*.18+8.))*1.7;
+    vec3 blades = mix(texture(meadow_tile,warped/7.,-.55).rgb,
+        texture(meadow_tile,vec2(warped.y,-warped.x)/13.,-.4).rgb,.36);
+    vec3 grains = texture(gravel,p/5.,-.55).rgb;
+    float hills = smoothstep(4.,32.,height);
+    col = blades * mix(vec3(.73,.82,.78),vec3(.48,.62,.56),hills) * (.84+.28*field);
+    float exposed = smoothstep(15.,52.,height+field*9.) * (.36+.64*smoothstep(.04,.31,slope));
+    vec3 rock = grains * vec3(.5,.53,.58) * (.75+.4*field);
+    col = mix(col,rock,max(exposed,smoothstep(42.,80.,height)));
+    if (world_p.y<.03 && p.x < -72. && p.y>26.) {
+        float depth = -world_p.y;
+        vec3 sand = mix(vec3(.52,.38,.215),vec3(.28,.195,.112),smoothstep(5.45,7.15,depth+field*.25));
+        sand *= .78 + grains.r*.55 + field*.12;
+        vec3 dirt = grains*vec3(1.1,.88,.62);
+        col = mix(col,mix(dirt,sand,smoothstep(3.,5.6,depth+field*.4)),smoothstep(.2,2.1,depth+field*.5));
+        float lane = abs(p.x+105.+1.8*sin((p.y-29.)*.122));
+        float edge = 3.2 + smoothstep(38.,55.,p.y)*(field-.5);
+        float road = smoothstep(26.,27.5,p.y)*(1.-smoothstep(edge-.12,edge+.12,lane))*(1.-smoothstep(45.,56.,p.y));
+        col = mix(col,texture(asphalt,p/6.).rgb*.63,road);
+    }
     col=mix(col,snow.rgb,smoothstep(126.0,164.0,height)*(1.0-smoothstep(0.42,0.8,slope)));
     ALBEDO=col; ROUGHNESS=1.0; SPECULAR=0.0;
 }

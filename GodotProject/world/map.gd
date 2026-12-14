@@ -43,8 +43,8 @@ const BLOCKOUT_COLORS := {
     "sidewalk": "#e5bf97", "asphalt": "#665e5e", "curb": "#bb9c7d",
     "white": "#f4f1e8", "yellow": "#edc134"
 }
-const COLLIDABLE := ["grass", "asphalt", "sidewalk", "rock_0", "rock_1", "rock_2", "extension_asphalt","tunnel_hills","extension_shoulder"]
-const GROUND_MESHES := ["grass","asphalt","sidewalk","extension_asphalt","tunnel_hills","extension_shoulder"]
+const COLLIDABLE := ["promenade", "grass", "asphalt", "sidewalk", "rock_0", "rock_1", "rock_2", "extension_asphalt","tunnel_hills","extension_shoulder"]
+const GROUND_MESHES := ["promenade","grass","asphalt","sidewalk","extension_asphalt","tunnel_hills","extension_shoulder"]
 const WalkRouter=preload("res://world/walk_router.gd")
 var pending_screen:=Vector2.ZERO
 var screen_pending:=false
@@ -100,7 +100,20 @@ func _ready() -> void:
                 material.set_shader_parameter("wavelets",Surfaces.WAVELETS)
             else:
                 material.set_shader_parameter("meadow_tile",Surfaces.MEADOW)
+                material.set_shader_parameter("gravel",Surfaces.GRAVEL)
+                material.set_shader_parameter("asphalt",Surfaces.ASPHALT)
             instance.material_override = material
+        elif key=="promenade":
+            var paving := ShaderMaterial.new()
+            paving.shader = preload("res://world/environment/promenade.gdshader")
+            paving.set_shader_parameter("concrete",Surfaces.CONCRETE)
+            paving.set_shader_parameter("gravel",Surfaces.GRAVEL)
+            instance.material_override = paving
+        elif key=="granite":
+            var rock := StandardMaterial3D.new()
+            rock.albedo_color = Color("#908d86")
+            Surfaces.map_tile(rock,Surfaces.GRAVEL,7.0)
+            instance.material_override = rock
         elif BLOCKOUT_COLORS.has(key):
             var mat := StandardMaterial3D.new()
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -190,7 +203,7 @@ func _move(delta: Vector2) -> void:
     var right := Vector2(camera.basis.x.x, camera.basis.x.z).normalized()
     var back := Vector2(camera.basis.z.x, camera.basis.z.z).normalized()
     _focus -= (right * delta.x + back * delta.y / sin(PITCH)) * factor
-    _focus.x = clampf(_focus.x, -126.0, 144.0)
+    _focus.x = clampf(_focus.x, -224.0, 144.0)
     _focus.y = clampf(_focus.y, -139.0, 85.0)
 
 func _zoom(factor: float) -> void:

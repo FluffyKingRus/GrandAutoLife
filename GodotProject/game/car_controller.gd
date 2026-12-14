@@ -99,7 +99,7 @@ func _ground(point: Vector3) -> Dictionary:
     return get_world_3d().direct_space_state.intersect_ray(query)
 func _ground_ok(point: Vector3) -> bool:
     var ground:=_ground(point)
-    return point.z>=-140 and absf(point.x)<145 and not ground.is_empty() and absf(ground.normal.y)>.09
+    return point.z>=-140 and point.x > -225 and point.x < 145 and not ground.is_empty() and absf(ground.normal.y)>.09
 func _exit_point() -> Dictionary:
     var capsule:=CapsuleShape3D.new()
     capsule.radius=.35
@@ -365,7 +365,7 @@ func restore(data: Dictionary) -> void:
     var pos: Variant=data.get("position",[])
     if pos is Array and pos.size()==3:
         var v:=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
-        if v.is_finite() and absf(v.x)<=145 and v.z>=-140 and v.z<=90 and absf(v.y)<100:
+        if v.is_finite() and v.x >= -225 and v.x <= 145 and v.z>=-140 and v.z<=90 and absf(v.y)<100:
             global_position=v
             rotation.y=wrapf(float(data.get("yaw",rotation.y)),-PI,PI)
     temperature=clampf(float(data.get("temperature",25)),25.0,132.0)

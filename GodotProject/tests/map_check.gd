@@ -58,7 +58,9 @@ func _initialize() -> void:
             scene.call("_smooth_camera",1.0/144.0)
         check(cam.position.distance_to(slow)<.01,"Camera rate independence")
     var meshes := scene.get_node("MapGeometry").find_children("*", "MeshInstance3D", true, false)
-    check(meshes.size() == 22, "Unexpected number of mainland mesh layers: "+str(meshes.size()))
+    check(meshes.size() == 24, "Unexpected number of mainland mesh layers: "+str(meshes.size()))
+    for id in ["granite","promenade"]:
+        check(scene.get_node("MapGeometry").find_child(id,true,false)!=null,"Missing "+id)
     check(scene.find_children("*", "StaticBody3D", true, false).size() >= 7, "Missing terrain collision")
     for n in meshes:
         check((n as MeshInstance3D).mesh != null, "Empty mesh " + String(n.name))
