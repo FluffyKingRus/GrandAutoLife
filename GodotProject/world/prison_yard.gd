@@ -9,7 +9,7 @@ func build(view) -> void:
     east = view.world.get_node("East")
     name = "PrisonYard"
     view.world.get_node("Civic/Тюрьма").add_child(self)
-    position = Vector3(9.4,0,-16)
+    position = Vector3(13.6,0,-16)
     var paving = east._box(self,Vector3.ZERO,Vector3(26,.13,22),WALL)
     var surfaces = preload("res://world/environment/town_surfaces.gd")
     paving.material_override = paving.material_override.duplicate()
