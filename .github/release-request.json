@@ -1,6 +1,6 @@
 {
-  "build": "041",
+  "build": "041.1",
   "map": "coastal-town",
-  "reason": "Waterfront businesses, rides, traffic lights, mobile profile and city tour",
-  "source_commit": "020b273d93569de2454202a5227d6db15a7c4647"
+  "reason": "Keep approach lanes clear at the market and western junctions",
+  "source_commit": "a505b371b1a156954ba80520c0afe9219589832b"
 }
