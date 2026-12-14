@@ -1,6 +1,6 @@
 {
-  "build": "039",
-  "map": "portrait-waterfront",
-  "reason": "Town start, approved Russo loading screen, HUD and labels, rocky uplands, beach rescue and Pyatachok",
-  "source_commit": "da0bb8098601dc66d94db2b246e292ba239585d4"
+  "build": "040",
+  "map": "coastal-town",
+  "reason": "Expanded beach, rebuilt hills, coastal workout area, prison yard and responsive Russo splash",
+  "source_commit": "bf2f6aab563652559134d4cc796456de85b4f494"
 }
