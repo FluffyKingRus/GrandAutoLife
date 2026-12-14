@@ -1,6 +1,6 @@
 {
-  "build": "040.1",
+  "build": "041",
   "map": "coastal-town",
-  "reason": "Clear the railway slope beside the prison yard",
-  "source_commit": "1a95d950dc0a708ce6607dafcd65dbe2fc6c0146"
+  "reason": "Waterfront businesses, rides, traffic lights, mobile profile and city tour",
+  "source_commit": "020b273d93569de2454202a5227d6db15a7c4647"
 }
