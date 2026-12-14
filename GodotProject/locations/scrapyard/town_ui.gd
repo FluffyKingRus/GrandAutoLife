@@ -1,4 +1,6 @@
 extends Control
+const Showcase=preload("res://locations/market/showcase.gd")
+const Metal=preload("res://ui/metal.gd")
 const Park=preload("res://locations/market/park_view.gd")
 var pay:="V"
 var rolling:=false
@@ -63,6 +65,7 @@ var waterfront := preload("res://world/waterfront.gd").new()
 var new_profile := false
 var speaking_intro := false
 var tour: Tween
+var v_balance: Label
 var progress_button: Button
 const LEVEL_LINES := {2:"О, а ты, оказывается, не совсем бесполезен.",5:"Ещё немного, и тебя перестанут считать местным бездельником.",7:"Седьмой уровень? Ладно, езжай на гонки. Только не забудь, сколько времени ты собирал эту колымагу.",10:"Неплохо. Заколдобино начинает узнавать тебя."}
 var observed_level := 0
@@ -90,14 +93,8 @@ func _ready() -> void:
         story.trade.sites[spec[0]] = center
         places.append({"caption":spec[0],"target":target,"corners":_roof_corners(site,[spec[2]]),"center":center})
     theme = hud.theme.duplicate()
-    theme.set_stylebox("normal","Button",hud._box(Color("#173645"),Color("#486674"),2,18))
-    theme.set_stylebox("hover","Button",hud._box(Color("#244959"),Color("#f9c453"),2,18))
-    theme.set_stylebox("pressed","Button",hud._box(Color("#ffbe42"),Color("#ffdd86"),2,18))
-    theme.set_type_variation("GoldButton","Button")
-    for state in ["normal","hover","pressed"]:
-        theme.set_stylebox(state,"GoldButton",hud._box(Color("#ffbe40") if state=="normal" else Color("#ffda79"),Color("#ffe09a"),2,18))
-        theme.set_color("font_color" if state=="normal" else "font_"+state+"_color","GoldButton",Color("#192b34"))
-    background.color = Color("#182322")
+    Metal.apply(theme)
+    background.color = Color("#151311")
     background.mouse_filter = MOUSE_FILTER_STOP
     add_child(background)
     background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -148,7 +145,12 @@ func _layout() -> void:
     for child: Control in frame.get_children():
         if not child.has_meta("layout_y"):child.set_meta("layout_y",child.position.y)
         var y := float(child.get_meta("layout_y"))
-        if child.has_meta("stretch"):
+        if child.has_meta("hero"):
+            child.size.y=314.+extra*.33
+        elif child.has_meta("body"):
+            child.position.y=384.+extra*.33
+            child.size.y=458.+extra*.67
+        elif child.has_meta("stretch"):
             child.size.y = float(child.get_meta("stretch"))+extra
         elif child.has_meta("anchor"):
             child.position.y = y + extra * float(child.get_meta("anchor"))
@@ -165,6 +167,7 @@ func _clear() -> void:
     clock_label = null
     last_notice = null
     car_preview = null
+    v_balance = null
     progress_button = null
     money = null
     scrap_button = null
@@ -179,8 +182,14 @@ func _clear() -> void:
         frame.remove_child(node)
         node.queue_free()
 
+func _park_for_menu() -> void:
+    if page!="bay" or not story.chassis.driving:return
+    _leave_bay()
+    story.chassis._leave()
+
 func go(next: String) -> void:
     if busy:return
+    if next!="bay":_park_for_menu()
     if next!=page:
         selected_slot = -1
         selected_items.clear()
@@ -244,7 +253,18 @@ func _render() -> void:
         "yard":_yard()
         "dialog":_dialog()
         "storage":_storage()
-        "profile":_profile()
+        "profile":Showcase.profile(self)
+        "vehicle":Showcase.vehicle_menu(self)
+        "heat":
+            Showcase.hero(self,false,true)
+            Showcase.title(self,"Перед поездкой",go.bind("vehicle"))
+            Showcase.body(self)
+            _text(list,"Нет исправного радиатора",28).modulate=Metal.AMBER
+            _text(list,"Ехать можно, но двигатель быстро перегреется. Остановись, если температура растёт.",23)
+            if story.items.any(func(part):return part.id=="radiator" and part.condition>0):
+                _button(list,"Установить радиатор",_radiator_slot,true)
+            else:_button(list,"На рынок за радиатором",_parts_market,true)
+            _button(list,"Всё равно ехать",_drive)
         "mentor":_mentor()
         "garage":_garage()
         "business":_business()
@@ -255,13 +275,21 @@ func _render() -> void:
         "collection":_collection()
         "tasks":_tasks()
         _:if Park.TITLES.has(page):Park.show(self)
-    if (Park.TITLES.has(page) and page!="jail") or page in ["town","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
+    if (Park.TITLES.has(page) and page!="jail") or page in ["town","profile","vehicle","heat","bay","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
     _layout()
     _wallet()
 func _button(parent: Control, caption: String, action: Callable, primary := false) -> Button:
     var button: Button = hud._button(caption, action, "", primary)
     button.custom_minimum_size = Vector2(0,60)
     button.add_theme_font_size_override("font_size",24)
+    if parent is VBoxContainer and not caption.is_empty():
+        button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        button.add_theme_font_size_override("font_size",22)
+        var icon_id := Metal.icon_for(caption)
+        if icon_id!="":
+            button.icon=hud._icon(icon_id,hud.INK if primary else Metal.AMBER)
+            button.expand_icon=true
+            button.add_theme_constant_override("icon_max_width",32)
     parent.add_child(button)
     return button
 
@@ -279,7 +307,7 @@ func _text(parent: Control, caption: String, points := 25) -> Label:
 
 func _panel(rect: Rect2) -> PanelContainer:
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel",hud._box(Color("#122b38f8"),Color("#54727a"),2,20))
+    panel.add_theme_stylebox_override("panel",Metal.skin("panel"))
     frame.add_child(panel)
     panel.position = rect.position
     panel.size = rect.size
@@ -294,7 +322,9 @@ func _card(rect: Rect2, title: String) -> void:
     list.size_flags_horizontal = SIZE_EXPAND_FILL
     list.add_theme_constant_override("separation",10)
     sheet.add_child(list)
-    _text(list,title,31).modulate = Color("#f0c65c")
+    var title_label := _text(list,title,29)
+    title_label.add_theme_font_override("font",Metal.BOLD)
+    title_label.modulate=Metal.AMBER
 
 func _head(back: String, next: String, override_back := Callable()) -> void:
     var action := override_back if override_back.is_valid() else go.bind(next)
@@ -307,7 +337,7 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
         bar.name = "Experience"
         bar.show_percentage = false
         bar.mouse_filter = MOUSE_FILTER_IGNORE
-        bar.add_theme_stylebox_override("background",hud._box(Color("#10212b"),Color.TRANSPARENT,0,3))
+        bar.add_theme_stylebox_override("background",hud._box(Color("#161311"),Color.TRANSPARENT,0,3))
         bar.add_theme_stylebox_override("fill",hud._box(Color("#ffce64"),Color.TRANSPARENT,0,3))
         for style in ["background","fill"]:
             bar.get_theme_stylebox(style).set_content_margin_all(0)
@@ -316,31 +346,43 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
         bar.size = Vector2(142,5)
         progress_button = left
         left.add_theme_font_size_override("font_size",18)
-        left.icon = hud._icon("person",Color("#ffce64"))
+        left.icon = hud._icon("shield",Color("#ffce64"))
         left.expand_icon = true
         left.add_theme_constant_override("icon_max_width",34)
     clock_label = _text(_panel(Rect2(197,14,196,66)),"",20)
     clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _update_clock()
-    var panel := _panel(Rect2(402,14,224,66))
-    var wallet: Control = panel
     if page=="town":
-        var row := HBoxContainer.new()
-        panel.add_child(row)
-        wallet = row
-    money = _text(wallet,"",26)
-    money.size_flags_horizontal = SIZE_EXPAND_FILL
-    if page=="town":
-        var plus := _button(wallet,"+",_show_reward_info,true)
-        plus.custom_minimum_size = Vector2(54,54)
-        plus.size_flags_vertical = SIZE_SHRINK_CENTER
-        plus.accessibility_name = "Пополнить баланс"
+        money = _currency(8,"coins","Пополнить баланс")
+        v_balance = _currency(52,"vossen","Пополнить V")
+        return
+    money = _text(_panel(Rect2(402,14,224,66)),"",26)
     money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _currency(y:int,id:String,caption:String) -> Label:
+    var row:=HBoxContainer.new()
+    _panel(Rect2(401,y,225,44)).add_child(row)
+    var icon:=TextureRect.new()
+    icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    icon.custom_minimum_size.x=30
+    icon.texture=hud._icon(id,Metal.AMBER)
+    row.add_child(icon)
+    var value:=_text(row,"",20)
+    value.autowrap_mode=TextServer.AUTOWRAP_OFF
+    value.size_flags_horizontal=SIZE_EXPAND_FILL
+    value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    value.add_theme_font_override("font",Metal.BOLD)
+    var plus:=_button(row,"+",_show_reward_info,true)
+    plus.add_theme_font_size_override("font_size",18)
+    plus.custom_minimum_size=Vector2(36,32)
+    plus.accessibility_name=caption
+    return value
 
 func _update_clock() -> void:
     if is_instance_valid(clock_label):
         last_minute = floori(story.economy.seconds*6.0)
-        clock_label.text = story.economy.clock_text()
+        clock_label.text = ("Возраст · %d лет\n" % player.age if page=="town" else "") + story.economy.clock_text()
 
 func _wallet() -> void:
     if is_instance_valid(progress_button):
@@ -361,6 +403,15 @@ func _wallet() -> void:
         fade.tween_callback(notice.queue_free)
     observed_level = player.level
     if is_instance_valid(money):
+        if is_instance_valid(v_balance):
+            v_balance.text=str(player.vossens)+" V"
+            money.text=Metal.amount(player.rubles)
+            money.add_theme_font_size_override("font_size",15 if money.text.length()>9 else 20)
+            return
+        if page in ["profile","vehicle","heat","site","bay"]:
+            money.text=Metal.amount(player.rubles)
+            money.add_theme_font_size_override("font_size",19 if money.text.length()>9 else 23)
+            return
         money.add_theme_font_size_override("font_size",15 if player.rubles >= 100000 else 18)
         money.text = "%s ₽  ·  %d V\nРепутация %d" % [player.rubles,player.vossens,story.reputation]
 
@@ -424,7 +475,10 @@ func _yard_center() -> Vector3:
 
 func _move_preview() -> void:
     _head("‹ Назад","drive",_leave_bay)
-    _card(Rect2(24,118,592,700),"За пределами Заколдобино")
+    _card(Rect2(24,320,592,520),"Переезд из Заколдобино")
+    sheet.get_parent().set_meta("anchor",1.)
+    _text(list,"Требуется 500 000 ₽  ·  "+("Доступно" if player.rubles>=500000 else "Ещё "+Metal.amount(500000-player.rubles)),21).modulate=Metal.AMBER
+    list.add_child(hud._progress(player.rubles,500000))
     var line := "Переезд в другой город станет доступен, когда ты накопишь 500 тыс. руб., иначе ты там скукожишься на картонке через пару месяцев"
     if player.rubles >= 500000:
         line = "Ну надо же. А я думал, ты здесь до пенсии останешься. Собирайся! Ты можешь ещё тут подкопить денежек, пока не уехал, а то при первой же проверке прочешут все твои бизнесы, поймут, как ты тут работал, и отожмут всё без тебя"
@@ -433,7 +487,9 @@ func _move_preview() -> void:
 
 func _race_preview() -> void:
     _head("‹ Назад","drive",_leave_bay)
-    _card(Rect2(24,118,592,700),"Территория гонок")
+    _card(Rect2(24,214,592,618),"Территория гонок")
+    sheet.get_parent().set_meta("stretch",618)
+    _button(list,"Вернуться к машине",_leave_bay,true)
     _text(list,"Уровень %d · Гонки станут доступны после 7 уровня" % player.level if player.level < 7 else "Уровень %d · Территория гонок открыта" % player.level,22)
     for caption in ["Ретро · уклоняйся от потока","Кольцо · обойди соперников","Дрифт · набирай очки за заносы","Драг · вовремя переключай передачи","Горы · продержись до переворота","Парковка · маневрируй в тесноте","Ночные гонки · уличные заезды","Слалом · огибай препятствия"]:
         _text(list,caption,22)
@@ -494,18 +550,16 @@ func _town() -> void:
     var center := _at("",Rect2(550,674,72,72),_initial_view)
     center.set_meta("anchor",1.0)
     _icon_button(center,"map","Показать район")
-    var east := _at("Автосалон ›",Rect2(432,595,190,62),_visit.bind("Автосалон"))
-    east.set_meta("anchor",1.0)
     if result.is_empty():
-        var tasks := _at("",Rect2(14,92,54,54),go.bind("tasks"))
-        var toggle := _at("",Rect2(564,92,54,54),_toggle_labels)
+        var tasks := _at("",Rect2(14,104,54,54),go.bind("tasks"))
+        var toggle := _at("",Rect2(572,104,54,54),_toggle_labels)
         for button in [tasks,toggle]:
             button.custom_minimum_size = Vector2(54,54)
             button.size = Vector2(54,54)
         _icon_button(tasks,"quest","Задания")
         _icon_button(toggle,["tags","smart","hidden"][label_mode],["Все метки","Умные метки","Метки выключены"][label_mode])
         toggle.tooltip_text = toggle.accessibility_name
-        var goal := _at(_objective(),Rect2(76,92,480,54),_do_goal)
+        var goal := _at(_objective(),Rect2(76,104,488,54),_do_goal)
         goal.custom_minimum_size.y = 54
         goal.size.y = 54
         goal.add_theme_font_size_override("font_size",19)
@@ -553,6 +607,30 @@ func _show_city_equipment() -> void:
 
 func _map_sign(caption: String, action: Callable) -> Button:
     var button := _button(frame,caption,action)
+    if page=="town" and caption!="Моё авто":
+        var icons:={"Свалка":"hook","Рынок":"store","Автосервис":"tool","Автомойка":"drop","Автосалон":"car","Шиномонтаж":"suspension","Банк":"coins","МРЭО":"shield","Тюрьма":"shield","Дом бабушки":"house","Дом игрока":"house","Мой дом":"house","Штрафстоянка":"car","Склад":"bag"}
+        var goal:=_objective().to_lower()
+        var target:="Свалка"
+        var destinations:={"рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
+        for key in destinations:
+            if key in goal:target=destinations[key]
+        button.accessibility_name=caption
+        button.set_meta("objective",caption==target)
+        button.theme_type_variation="LocationPin"
+        if not theme.has_stylebox("normal","LocationPin"):
+            theme.set_type_variation("LocationPin","Button")
+            for state in ["normal","hover","pressed","focus","hover_pressed"]:
+                theme.set_stylebox(state,"LocationPin",StyleBoxEmpty.new())
+        button.icon=hud._icon("pin_"+icons.get(caption,"case"),Metal.AMBER)
+        button.expand_icon=true
+        button.vertical_icon_alignment=VERTICAL_ALIGNMENT_BOTTOM
+        button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        button.add_theme_constant_override("icon_max_width",47)
+        button.add_theme_font_size_override("font_size",23)
+        button.add_theme_color_override("font_outline_color",Color("#160f0c"))
+        button.add_theme_constant_override("outline_size",7)
+        if caption==target:button.add_theme_color_override("font_color",Metal.AMBER)
+        return button
     button.custom_minimum_size = Vector2(104,44)
     button.add_theme_font_size_override("font_size",22)
     button.theme_type_variation = "MapSign"
@@ -565,11 +643,6 @@ func _map_sign(caption: String, action: Callable) -> Button:
     tip.color = Color("#d6bb78")
     tip.position = Vector2(button.size.x*0.5,button.size.y)
     button.add_child(tip)
-    if label_mode == Labels.SMART and page=="town" and caption!="Моё авто":
-        button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-        button.add_theme_color_override("font_outline_color",Color("#101b25"))
-        button.add_theme_constant_override("outline_size",6)
-        tip.hide()
     return button
 
 func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
@@ -589,6 +662,7 @@ func _focus_place(place: Dictionary) -> void:
     _visit(place.caption)
 
 func _visit(id: String) -> void:
+    _park_for_menu()
     site_id = id
     story.registry.mark("visit"+id)
     result = ""
@@ -621,15 +695,21 @@ func _club_action(action: String, slot: int) -> void:
             delay.tween_interval(.85)
             delay.tween_callback(next.set.bind("disabled",false))
 
+func _park_for_purchase(id:String) -> void:
+    if page=="bay":
+        _park_for_menu()
+        _visit(id)
+
 func _deal(id: String,action: String,amount: int) -> void:
+    if action=="acquire":_park_for_purchase(id)
     result = story.trade.transact(story,id,action,amount)
     player.hide()
     _render()
-    if page=="bay" and story.trade.prepared.has(id):_service_fx()
+    if action=="prepare" and story.trade.prepared.has(id) and is_instance_valid(car_preview):_service_fx()
 
 func _car_action() -> void:
     if not car_ring.visible:_navigate("town")
-    elif story.trade.ready(story):_drive()
+    elif story.trade.ready(story):_request_drive()
     else:_open_garage()
 
 func _place_markers() -> void:
@@ -674,11 +754,10 @@ func _place_markers() -> void:
                     break
                 pin.position.y = rect.position.y-pin.size.y-9
         if not pin.visible:continue
-        if pin.position.y < 156 or pin.get_rect().end.y > frame.size.y-110:
+        if pin.position.y < 164 or pin.get_rect().end.y > frame.size.y-110:
             pin.hide()
         else:
             if label_mode == Labels.SMART and not highlighted:
-                pin.modulate = Color("#ffcf66")
                 highlighted = true
             occupied.append(pin.get_rect())
 
@@ -686,6 +765,13 @@ func _project(pin: Button, corners: PackedVector3Array) -> void:
     if label_mode == Labels.OFF and page=="town":
         pin.hide()
         return
+    if pin.has_meta("objective"):
+        var named:bool=label_mode==Labels.ALL or pin.get_meta("objective") or world._distance<40
+        var caption:=pin.accessibility_name if named else ""
+        if pin.text!=caption or pin.custom_minimum_size.y==60:
+            pin.text=caption
+            pin.custom_minimum_size=Vector2(50,81 if named else 51)
+            pin.reset_size()
     var camera: Camera3D = world.get_node("MapCamera")
     var bounds := Rect2()
     for i in corners.size():
@@ -721,7 +807,7 @@ func pick_place(point: Vector2) -> void:
         else:_visit(id)
     elif collider == story.chassis:
         if story.stage == 0:enter_yard()
-        else:_drive()
+        else:_request_drive()
     elif yard_site.is_ancestor_of(collider):enter_yard()
     elif market_site.is_ancestor_of(collider):_market()
     else:
@@ -749,28 +835,44 @@ func _icon_button(button: Button,id: String,caption: String) -> void:
     button.accessibility_name = caption
 
 func _navigation() -> void:
-    var compact := page=="yard" and not external
-    var entries := [["town","Город","map"],["storage","Склад","bag"],["garage","Авто","car"],["business","Бизнес","money"],["tasks","Задания","quest"]]
-    if page=="town":entries.pop_back()
-    if compact:entries = [entries[1],entries[4]]
-    var panel := _panel(Rect2(10,850,620,100))
+    var entries := [["town","Город","city"],["garage","Машина","car"],["storage","Инвентарь","bag"],["business","Бизнес","case"],["profile","Профиль","person"]]
+    var panel := _panel(Rect2(7,850,626,103))
+    panel.set_meta("anchor",1.)
     var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation",1)
     panel.add_child(row)
+    var selected:String=page
+    if page in ["vehicle","heat","park","registry","inspect","bay","plates"]:selected="garage"
+    elif page in ["firm","daily","complete"]:selected="business"
+    elif page in ["site","market","yard"]:selected="town"
     for entry in entries:
-        var active: bool = entry[0]==page and not external
-        var item := _button(row,entry[1],_navigate.bind(entry[0]),active)
-        item.size_flags_horizontal = SIZE_EXPAND_FILL
-        item.add_theme_font_size_override("font_size",21 if compact else 19)
-        item.expand_icon = true
-        item.add_theme_constant_override("icon_max_width",40 if entry[0]=="garage" else 32)
-        item.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        item.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-        var tint := Color("#172e37") if active else Color("#ffcd68")
-        item.icon = hud._icon(entry[2],tint)
-        item.name = "Tab_"+entry[0]
+        var active:bool=entry[0]==selected
+        var item := _button(row,entry[1],_navigate.bind(entry[0]))
+        item.size_flags_horizontal=SIZE_EXPAND_FILL
+        item.clip_text=true
+        item.add_theme_font_size_override("font_size",17)
+        item.expand_icon=true
+        item.add_theme_constant_override("icon_max_width",36)
+        item.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        item.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+        item.icon=hud._icon(entry[2],Metal.AMBER if active else Metal.CREAM)
+        item.name="Tab_"+entry[0]
+        if active:
+            item.theme_type_variation="ActiveTab"
+            var stripe:=ColorRect.new()
+            stripe.color=Metal.AMBER
+            stripe.mouse_filter=MOUSE_FILTER_IGNORE
+            item.add_child(stripe)
+            stripe.set_anchors_preset(PRESET_BOTTOM_WIDE)
+            stripe.offset_left=14
+            stripe.offset_right=-14
+            stripe.offset_top=-9
+            stripe.offset_bottom=-5
+        else:item.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 
 func _navigate(destination: String) -> void:
     if busy:return
+    _park_for_menu()
     if external:
         hud._close()
         if page==destination:return
@@ -784,7 +886,7 @@ func _navigate(destination: String) -> void:
     if destination in ["garage","business"] and story.stage==0:
         enter_yard()
         return
-    if destination=="garage" and (story.business.first_sale or page=="garage"):destination="park"
+    if destination=="garage" and not story.business.needs_shell:destination="vehicle"
     if destination!=page:
         result = ""
         go(destination)
@@ -805,7 +907,7 @@ func _yard() -> void:
     var caption := "Ангар  ·  ур. %d" % story.business.level if story.business.first_sale else "Наставник"
     var hangar := _at(caption,Rect2(187,89,266,96),go.bind("business" if story.business.first_sale else "mentor"))
     hangar.flat = true
-    hangar.add_theme_color_override("font_outline_color",Color("#12232d"))
+    hangar.add_theme_color_override("font_outline_color",Color("#14100d"))
     hangar.add_theme_constant_override("outline_size",10)
     for i in Yard.PILES.size():
         var rect: Rect2 = Yard.PILES[i]
@@ -820,7 +922,7 @@ func _yard() -> void:
         badge.mouse_filter = MOUSE_FILTER_IGNORE
         target.add_child(badge)
         badge.position = Vector2(54,91)
-        var color := Color("#193542") if left>0 else Color("#494b4e")
+        var color := Color("#332d25") if left>0 else Color("#494b4e")
         badge.add_theme_stylebox_override("panel",hud._box(color,Color("#ffe09a") if left else Color("#aaaaaa"),2,20))
         var count: Label = hud._label("%d / %d" % [left,story.YARD_LOOT[i].size()] if left else "Завтра",22)
         var stats := HBoxContainer.new()
@@ -983,7 +1085,7 @@ func _notice(message: String) -> void:
 
 func _garage() -> void:
     var shade := ColorRect.new()
-    shade.color = Color("#071a25bc")
+    shade.color = Color("#100e0cd0")
     shade.size = Vector2(640,960)
     shade.set_meta("stretch",960)
     frame.add_child(shade)
@@ -1046,7 +1148,7 @@ func _garage() -> void:
         else:color=Color("#76dfae")
         var button := _at(label+"\n"+detail,rect,_choose_slot.bind(i))
         button.add_theme_font_size_override("font_size",19)
-        button.add_theme_stylebox_override("normal",hud._box(Color("#254658") if selected_slot==i else Color("#112934"),color,4 if selected_slot==i else 2,16))
+        button.add_theme_stylebox_override("normal",hud._box(Color("#61431f") if selected_slot==i else Color("#24201d"),color,4 if selected_slot==i else 2,16))
         button.add_theme_color_override("font_color",color)
     if selected_slot>=0:
         var slot: Dictionary = slots[selected_slot]
@@ -1072,7 +1174,7 @@ func _garage() -> void:
         elif not story.trade.sellable(story):_button(list,"Установить со склада",_install_next,true)
         else:_button(list,"Мой автопарк · состояние %d%%"%story.car_condition(),go.bind("park"))
         if result!="":_text(list,result,20)
-    var drive := _at("За руль",Rect2(14,766,300,72),_drive,true)
+    var drive := _at("За руль",Rect2(14,766,300,72),_request_drive,true)
     var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Автосалон" if story.business.first_sale else "Дом бабушки"))
     sell.disabled = not story.trade.sellable(story)
     if sell.disabled:sell.text="Продажа · нужно 11/11"
@@ -1203,7 +1305,7 @@ func _goal() -> Array:
     if not story.trade.sellable(story):
         if _next_slot()>=0:return ["Установи детали для продажи",_install_next]
         return ["Для продажи нужны детали с рынка",_parts_market]
-    if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_drive]
+    if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_request_drive]
     if not story.business.first_sale:return ["Встреть покупательницу",_visit.bind("Дом бабушки")]
     if story.business.level==0 and player.rubles>=1200:return ["Предложение хозяина · выкуп",go.bind("business")]
     if story.business.level in [1,2] and player.rubles>=Business.PRICES[story.business.level]:return ["Улучши свалку",_manage.bind("Свалка")]
@@ -1257,21 +1359,17 @@ func _claim(id: String) -> void:
         _notice("Получено %d ₽" % story.QUEST_REWARDS[id])
     else:_notice(story.save_status)
 
-func _profile() -> void:
-    _head("‹ Назад",previous)
-    _card(Rect2(16,110,608,732),str(story.profile.name))
-    _text(list,"До следующего уровня · %d XP" % maxi(0,player.xp_goal-player.xp),20)
-    _text(list,"Уровень %d · Опыт %d / %d · Воссены %d" % [player.level,player.xp,player.xp_goal,player.vossens],22)
-    _button(list,"Автопарк · документы",go.bind("park"))
-    _button(list,"Письма · статистика",go.bind("messages"))
-    _button(list,"Коллекция авто · %d / 12" % story.fleet.counts.size(),go.bind("collection"),true)
-    _button(list,story.career.RANKS[story.career.rank(story)]+" · ранги и задания",go.bind("daily"))
-    _text(list,"Репутация %d · Рекорд дрифта %d" % [story.reputation,story.drift_record],22)
-    _text(list,"Меняй направление заноса для множителя до ×5. Выровняй машину, чтобы сохранить очки. Удар сбрасывает серию.",21)
-    _button(list,"Подсказки во дворе · "+("вкл" if story.guided else "выкл"),_toggle_guide)
-    for entry in [["Профиль","Профиль"],["История операций","Финансы"],["Настройки","Настройки"]]:
-        _button(list,entry[0],_open_external.bind(entry[1],"profile","profile"))
-    _button(list,"В город",go.bind("town"))
+func _request_drive() -> void:
+    if story.trade.ready(story) and story.component_condition("radiator")<=0:go("heat")
+    else:_drive()
+
+func _radiator_slot() -> void:
+    go("garage")
+    var slots: Array=story.assembly_slots()
+    for i in slots.size():
+        if slots[i].id=="radiator":
+            _choose_slot(i)
+            return
 
 func _storage() -> void:
     _head("‹ Назад",previous)
@@ -1392,7 +1490,7 @@ func _overlay_changed() -> void:
             go(market_return)
 
 func _drive() -> void:
-    if page in ["tasks","site","complete","park"]:go("town")
+    if page in ["vehicle","heat","tasks","site","complete","park"]:go("town")
     if not story.enter_car():return
     result = ""
     overview_distance = world._distance

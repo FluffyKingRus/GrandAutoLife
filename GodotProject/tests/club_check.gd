@@ -23,7 +23,7 @@ func _initialize() -> void:
     story.search("Pile2")
     check(story.items[0].id=="wheel","First find")
     ui.go("town")
-    check(ui.car_pin.visible and ui.money.text.contains("Репутация"),"Marker and wallet")
+    check(ui.car_pin.visible and ui.money.text==ui.Metal.amount(player.rubles) and ui.v_balance.text==str(player.vossens)+" V","Marker and wallet")
     ui._do_goal()
     check(ui.page=="garage" and story.assembly_slots()[ui.selected_slot].id=="wheel","Direct install")
     ui._visit("Гаражи")

@@ -35,6 +35,10 @@ func _initialize() -> void:
     check(trade.purchase_price(story,"Гаражи")<price,"Private discount")
     ui.list.find_child("buy",true,false).pressed.emit()
     check(trade.ready(story) and hero.rubles==before-price and story.installed.size()==story.total_slots(),"Buy used car")
+    ui.frame.find_child("Tab_garage",true,false).pressed.emit()
+    check(ui.page=="vehicle","Car tab opens the active vehicle")
+    ui.frame.find_child("Tab_profile",true,false).pressed.emit()
+    check(ui.page=="profile","Profile available from vehicle")
     var base: int = trade.price(story,"Автосалон")
     for shop in trade.PREP:
         ui._visit(shop)
@@ -44,6 +48,8 @@ func _initialize() -> void:
         story.chassis.global_position = trade.sites[shop]+Vector3(0,0,6)
         ui._visit(shop)
         ui.list.find_child("prepare",true,false).pressed.emit()
+        check(ui.list.find_child("prepare",true,false)==null,"No repeat purchase after service")
+        check(ui.list.get_child(1).get_child(1).get_combined_minimum_size().x>0,"Readable service bonus")
         var paid: int = hero.rubles
         trade.transact(story,shop,"prepare",-cost)
         check(trade.prepared.has(shop) and paid==hero.rubles,"Service charged once")

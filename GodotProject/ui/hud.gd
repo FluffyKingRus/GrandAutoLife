@@ -4,12 +4,24 @@ const TouchName=preload("res://ui/touch_name.gd")
 const RegionWheel=preload("res://ui/region_wheel.gd")
 const HeroPreview=preload("res://ui/hero_preview.gd")
 const Regions=preload("res://game/regions.gd")
-const GOLD=Color("#e8b83d")
+const Metal=preload("res://ui/metal.gd")
+const GOLD=Color("#ffcb53")
 const INK=Color("#202223")
 const LIGHT=Color("#f3f0e7")
 const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
+ "steer":"<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='2'/><path d='M2 10q10 -4 20 0M3 11q8 1 8 11m10-11q-8 1-8 11'/>",
+ "city":"<path d='M2 21h20M4 20V9h5m0 11V3h7v17m0-9h4v9M12 7h1m-1 4h1m-1 4h1'/>",
+ "shield":"<path d='M12 2l9 4v7q0 6-9 9-9-3-9-9V6zM8 11l3 3 5-6'/>",
+ "drop":"<path d='M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0C19 11 14 6 12 2ZM8 15q0 3 3 3'/>",
+ "tool":"<path d='M21 7a6 6 0 0 1-8 7l-7 7a3 3 0 0 1-4-4l7-7a6 6 0 0 1 7-8l-4 4 5 5z'/>",
+ "up":"<path d='M4 20v-6h3v6zm6 0V9h3v11zm6 0V3h3v17z'/>",
+ "case":"<rect x='2' y='7' width='20' height='14' rx='2'/><path d='M8 7V3h8v4M2 12h20m-10 0v3'/>",
+ "coins":"<ellipse cx='11' cy='6' rx='8' ry='3'/><path d='M3 6v11c0 5 16 5 16 0V6M3 10c0 5 16 5 16 0M3 14c0 5 16 5 16 0'/>",
+ "store":"<path d='M3 9l2-6h14l2 6q0 5-6 2-3 3-6 0-6 3-6-2ZM5 13v8h14v-8M9 21v-6h6v6M9 4v6m6-6v6'/>",
+ "hook":"<path d='M8 2h8v7H8zM12 9v4a4 4 0 1 1-4 4'/>",
+ "house":"<path d='M2 11L12 3l10 8M5 10v11h14V10M10 21v-7h4v7'/>",
  "horn":"<g transform='rotate(-25 12 12)'><circle cx='5' cy='12' r='3.7'/><path d='M9 11h3q4 0 7-5v12q-3-5-7-5H9M22 9v6'/></g>",
  "handbrake":"<circle cx='12' cy='12' r='7.4'/><path d='M4 5a10.7 10.7 0 0 0 0 14M20 5a10.7 10.7 0 0 1 0 14M10 16V8h2.5a2.4 2.4 0 0 1 0 4.8H10'/>",
  "search":"<circle cx='10' cy='10' r='7'/><path d='M15 15l6 6'/>",
@@ -153,7 +165,7 @@ func _theme() -> Theme:
         t.set_stylebox(state,"SelectedNav",_box(Color("#44391e"),GOLD,2,13))
     t.set_constant("separation","HBoxContainer",8)
     t.set_constant("separation","VBoxContainer",12)
-    var field:=_box(Color("#101619"),Color("#536067"),1,12)
+    var field:=_box(Color("#141211"),Color("#987c55"),1,12)
     field.set_content_margin_all(12)
     t.set_stylebox("normal","LineEdit",field)
     var field_focus:=field.duplicate() as StyleBoxFlat
@@ -166,12 +178,15 @@ func _theme() -> Theme:
     t.set_type_variation("SheetAction","Button")
     t.set_stylebox("normal","SheetAction",_box(Color("#303b40"),Color("#526168"),1,12))
     t.set_stylebox("hover","SheetAction",_box(Color("#39474c"),GOLD,1,12))
+    Metal.apply(t)
     return t
 var icon_cache := {}
 func _icon(id: String,c: Color=LIGHT) -> Texture2D:
     var key := id + c.to_html()
     if icon_cache.has(key):return icon_cache[key]
-    var s: String=ICONS.get(id,ICONS["more"])
+    var s: String=ICONS.get(id.trim_prefix("pin_"),ICONS["more"])
+    if id.begins_with("pin_"):
+        s="<path d='M12 23L6 18A10 10 0 1 1 18 18Z' fill='#161311' stroke='#ffcf70' stroke-width='1.1'/><g transform='translate(5.5 4) scale(.54)'>"+s+"</g>"
     var svg: String="<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='#"+c.to_html(false)+"' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'>"+s+"</svg>"
     var img:=Image.new()
     img.load_svg_from_string(svg)
@@ -194,12 +209,6 @@ func _button(text: String,action: Callable,id: String="",gold: bool=false) -> Bu
         b.add_theme_constant_override("icon_max_width",42)
     if gold:
         b.theme_type_variation="GoldButton"
-        theme.set_type_variation("GoldButton","Button")
-        theme.set_stylebox("normal","GoldButton",_box(GOLD,Color("#f4d681")))
-        theme.set_stylebox("hover","GoldButton",_box(Color("#f4cf67"),Color("#fff0b0"),3))
-        theme.set_stylebox("pressed","GoldButton",_box(Color("#ba8d26"),Color("#c79c3e")))
-        for key in ["font_color","font_hover_color","font_pressed_color"]:
-            theme.set_color(key,"GoldButton",INK)
     b.pressed.connect(action)
     return b
 func _panel(parent: Node,id: String) -> PanelContainer:
@@ -289,7 +298,7 @@ func _make_top() -> void:
 
 func _make_elapsed() -> void:
     elapsed_panel=_panel(main_group,"ElapsedTime")
-    var bg:=_box(Color(.09,.10,.11,.96),Color("#536067"),1,12)
+    var bg:=_box(Color(.09,.10,.11,.96),Color("#987c55"),1,12)
     elapsed_panel.add_theme_stylebox_override("panel",bg)
     var line:=HBoxContainer.new()
     elapsed_panel.add_child(line)
@@ -374,7 +383,7 @@ func _make_drive() -> void:
     add_child(drive_group)
     drive_group.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     drive_info=_panel(drive_group,"DriveStatus")
-    drive_info.add_theme_stylebox_override("panel",_box(Color("#1b2327"),Color("#536067"),1,16))
+    drive_info.add_theme_stylebox_override("panel",Metal.skin("panel"))
     var stack:=VBoxContainer.new()
     drive_info.add_child(stack)
     drive_speed=_label("0 км/ч",36,GOLD)
@@ -398,8 +407,9 @@ func _make_drive() -> void:
         b.focus_mode=Control.FOCUS_NONE
         b.custom_minimum_size=Vector2(94,105)
         b.add_theme_font_size_override("font_size",22 if spec[0] in ["car_gas","car_brake"] else 36)
-        if spec[0]=="car_gas":b.add_theme_stylebox_override("normal",_box(Color("#3a523b"),Color("#8ab58a"),2,16))
-        elif spec[0]=="car_brake":b.add_theme_stylebox_override("normal",_box(Color("#533830"),Color("#bd8b76"),2,16))
+        if spec[0]=="car_gas":b.add_theme_stylebox_override("normal",Metal.skin("gold"))
+        elif spec[0]=="car_brake":b.add_theme_stylebox_override("normal",Metal.skin("key"))
+        b.add_theme_color_override("font_color",INK if spec[0]=="car_gas" else GOLD)
         var container: BoxContainer=spec[2]
         container.add_child(b)
         drive_buttons[spec[0]]=b
@@ -412,7 +422,7 @@ func _make_drive() -> void:
         control.tooltip_text = spec[1]+" · "+spec[2]
         control.accessibility_name = spec[1]
         control.size = Vector2(94,90)
-        control.add_theme_stylebox_override("normal",_box(Color("#233847"),spec[3],2,28))
+        control.add_theme_stylebox_override("normal",Metal.skin("key"))
         control.add_theme_stylebox_override("pressed",_box(Color("#694931"),spec[3],4,28))
         drive_group.add_child(control)
         drive_buttons[String(control.name)] = control
@@ -509,7 +519,7 @@ func _make_overlay() -> void:
     move_child(modal_shade,0)
     modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     overlay=_panel(self,"MenuPanel")
-    var shell:=_box(Color("#1b2327"),Color("#46565b"),1,22)
+    var shell:=_box(Color("#201d1b"),Color("#9e8155"),1,22)
     shell.set_content_margin_all(18)
     shell.shadow_size=10
     overlay.add_theme_stylebox_override("panel",shell)
@@ -547,7 +557,7 @@ func _clear_ui(node: Node) -> void:
         child.queue_free()
 func _surface(parent: Node,id: String="Section") -> VBoxContainer:
     var card:=_panel(parent,id)
-    var bg:=_box(Color("#263136"),Color("#39464c"),1,14)
+    var bg:=_box(Color("#282521"),Color("#907850"),1,14)
     bg.set_content_margin_all(14)
     bg.shadow_size=0
     card.add_theme_stylebox_override("panel",bg)
@@ -630,7 +640,7 @@ func _open(page: String) -> void:
     close_button.visible=page!="Создание персонажа"
     main_group.visible=not _is_character_page() and not get_parent().has_node("Locations")
     main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
-    modal_shade.color=Color("#101619") if _is_character_page() else Color(.03,.05,.06,.40)
+    modal_shade.color=Color("#141211") if _is_character_page() else Color(.03,.05,.06,.40)
     var lines: Array[String]=[]
     match page:
         "Инвентарь":
@@ -765,7 +775,7 @@ func _grid_cell(grid: GridContainer,caption: String,icon_id: String,detail: Stri
     b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     b.custom_minimum_size=Vector2(0,142)
     b.disabled=not enabled
-    var bg:=_box(Color("#263136"),tint,2,12)
+    var bg:=_box(Color("#282521"),tint,2,12)
     bg.set_content_margin_all(7)
     bg.shadow_size=0
     b.add_theme_stylebox_override("normal",bg)
@@ -834,7 +844,7 @@ func _inventory_form() -> void:
         _grid_cell(grid,str(item["name"]),_part_icon(str(item["id"])),str(item["condition"])+"%","",GOLD if uid==bag_selected else Color("#50636b"),_inventory_select.bind(uid),true)
     var count:=maxi(12,ceili(float(items.size())/4.0)*4)
     for i in range(items.size(),count):
-        _grid_cell(grid,"","bag","Пусто","",Color("#39464c"),func():pass,false)
+        _grid_cell(grid,"","bag","Пусто","",Color("#907850"),func():pass,false)
     if not selected.is_empty():
         var info:=_surface(overlay_footer,"SelectedItem")
         _stat(info,str(selected["name"])+" · "+str(selected["condition"])+"%",_money_text(int(story.call("market_sale_price",selected))),GOLD)

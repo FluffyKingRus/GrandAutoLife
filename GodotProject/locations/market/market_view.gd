@@ -31,7 +31,7 @@ static func build(ui) -> void:
         sign.add_theme_font_size_override("font_size",22)
         sign.size = Vector2(242,60)
         sign.position = Vector2(center-121,y)
-        sign.add_theme_stylebox_override("normal",ui.hud._box(Color("#102733f5"),Color("#e4b760"),2,16))
+        sign.add_theme_stylebox_override("normal",ui.Metal.skin("key"))
         if i==5:
             sign.text = "Особые товары" if ui.story.registry.special(ui.story) else "Закрыто · ур. 2"
             sign.add_theme_color_override("font_color",Color("#cfbfde"))
@@ -110,7 +110,7 @@ static func _counter(ui) -> void:
         var needed: bool = not ui.selling and basket.missing.has(id)
         var line: Label = ui._text(info,offer.name+(" · нужно %d" % basket.missing[id] if needed else ""),22)
         if needed:line.modulate=Color("#ffce64")
-        ui._text(info,details,20).modulate = Color("#a5c1c9")
+        ui._text(info,details,20).modulate = Color("#e0ceaa")
         var action: Button = ui._button(row,"%d ₽" % price,ui._trade.bind(key,price),true)
         action.name = "Offer_"+key
         action.custom_minimum_size = Vector2(170,82)
@@ -123,5 +123,10 @@ static func _counter(ui) -> void:
         message = "Нажми на цену, чтобы продать товар." if ui.selling else "Нажми на цену, чтобы купить товар."
     var feedback_panel: PanelContainer = ui._panel(Rect2(16,743,608,97))
     feedback_panel.set_meta("anchor",1.0)
-    var feedback: Label = ui._text(feedback_panel,message,21)
+    var footer:=HBoxContainer.new()
+    feedback_panel.add_child(footer)
+    var feedback: Label = ui._text(footer,message,21)
+    feedback.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    if index==0 and story.stage>0 and not story.business.needs_shell:
+        ui._button(footer,"К машине",ui._open_garage).custom_minimum_size.x=170
     feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

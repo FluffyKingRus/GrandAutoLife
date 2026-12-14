@@ -97,6 +97,6 @@ static func complete(ui) -> void:
     var quote: int = s.trade.price(s,s.trade.DEALER) if s.business.first_sale else 2500
     ui._text(ui.list,"Состояние %d%%  ·  %d кг  ·  оценка %d ₽" % [s.car_condition(),s.Fleet.MASS[s.fleet.model],quote],21)
     if ui.result!="":ui._text(ui.list,ui.result,21)
-    ui._button(ui.list,"Обкатать",ui._drive,true)
+    ui._button(ui.list,"Обкатать",ui._request_drive,true)
     ui._button(ui.list,"Подготовить · автомойка",ui._visit.bind("Автомойка"))
     ui._button(ui.list,"Продать",ui._visit.bind("Автосалон" if s.business.first_sale else "Дом бабушки"))

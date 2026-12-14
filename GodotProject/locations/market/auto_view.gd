@@ -5,24 +5,17 @@ static func show_site(ui) -> void:
     var story = ui.story
     var trade = story.trade
     var id: String = ui.site_id
-    if ui.page=="bay":ui._head("‹ Ехать","",ui._leave_bay)
-    else:ui._head("‹ Город","town")
-    var panel: PanelContainer = ui._panel(Rect2(12,420,616,422))
-    panel.set_meta("anchor",1.0)
-    ui.sheet = ui.TouchScroll.new()
-    panel.add_child(ui.sheet)
-    ui.sheet.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    ui.list = VBoxContainer.new()
-    ui.list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    ui.list.add_theme_constant_override("separation",10)
-    ui.sheet.add_child(ui.list)
-    ui._text(ui.list,ui.site_title(id),30).modulate = Color("#ffcd68")
+    if Trade.PREP.has(id):
+        ui.Showcase.service(ui,id)
+        return
+    ui.Showcase.title(ui,ui.site_title(id),ui.go.bind("town"))
+    ui.Showcase.body(ui)
+    var head=ui._text(ui.list,"Услуги и управление" if Trade.COST.has(id) else ui.site_title(id),25)
+    head.modulate=ui.Metal.AMBER
+    head.add_theme_font_override("font",ui.Metal.BOLD)
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
     if id in ["Тюрьма","МРЭО","Штрафстоянка","Мои гаражи"]:
         ui.Park.show(ui)
-        return
-    if ui.page=="bay":
-        _services(ui,id)
         return
     if id==Trade.PRIVATE:
         ui._button(ui.list,"Контейнеры · клуб ГСК",ui.go.bind("club"),true)
@@ -75,36 +68,43 @@ static func show_site(ui) -> void:
         else:
             ui._text(ui.list,"Нужны все 11 исправных деталей. Двери и радиатор продают на рынке.",22)
             ui._button(ui.list,"К сборке",ui._open_garage)
-    elif Trade.PREP.has(id):
-        var service: Array = Trade.PREP[id]
-        if trade.prepared.has(id):
-            ui._text(ui.list,"%s выполнена · к цене +%d ₽" % [service[2],service[1]],22)
-        elif not trade.ready(story):
-            ui._text(ui.list,"Для подготовки нужна машина на ходу.",22)
-        elif trade.near(story,id):
-            ui._text(ui.list,"Прибавка к цене в автосалоне +%d ₽" % service[1],22)
-            _offer(ui,id,"prepare",service[2])
-        else:
-            ui._text(ui.list,"Заедь в бокс и остановись. %s за %d ₽ добавит %d ₽ к оценке." % [service[2],service[0],service[1]],22)
-            ui._button(ui.list,"За руль",ui._drive,true)
-        ui._button(ui.list,"В автосалон",ui._visit.bind(Trade.DEALER))
     ownership(ui,id)
 
 static func ownership(ui,id: String) -> void:
-    var trade = ui.story.trade
-    if not ui.story.business.first_sale:return
-    if id=="Рынок" and trade.owned.has(id):ui._text(ui.list,"Рынок",23)
+    var s=ui.story
+    var trade=s.trade
+    if not trade.COST.has(id):return
     if trade.owned.has(id):
-        ui._button(ui.list,"Управлять · %s · ур. %d" % [id,ui.story.firms.level(ui.story,id)],ui._manage.bind(id),true)
-    elif not ui.story.firms.unlocked(ui.story):
-        ui._text(ui.list,"Выкуп · %d ₽. Нужна свалка ур. 3 и первый сотрудник на ней." % trade.COST[id],21)
-    elif id==Trade.DEALER and not trade.missing(ui.story).is_empty():
-        ui._text(ui.list,"Для выкупа ещё нужны предприятия — "+", ".join(trade.missing(ui.story)),21)
-    else:_offer(ui,id,"acquire","Выкупить · "+id)
+        ui._button(ui.list,"Управлять · %s · ур. %d"%[id,s.firms.level(s,id)],ui._manage.bind(id),true)
+        return
+    var card:=PanelContainer.new()
+    ui.list.add_child(card)
+    var box:=VBoxContainer.new()
+    card.add_child(box)
+    box.add_theme_constant_override("separation",4)
+    var cost:int=trade.COST[id]
+    var heading=ui._text(box,"Выкуп предприятия    ·    "+ui.Metal.amount(cost),23)
+    heading.add_theme_font_override("font",ui.Metal.BOLD)
+    heading.modulate=ui.Metal.AMBER
+    if not s.business.first_sale:
+        ui._text(box,"Сначала продай первую машину бабушке.",20)
+        ui._button(box,"К дому бабушки",ui._visit.bind(Trade.HOUSE))
+        return
+    var missing:=maxi(0,cost-int(ui.player.rubles))
+    for step in [[s.business.level>=3,"Свалка · уровень 3","Улучшить свалку до ур. 3"],[s.firms.first_hire,"Первый сотрудник нанят","Нанять сотрудника на свалку"],[missing==0,"Денег достаточно","Накопить ещё "+ui.Metal.amount(missing)]]:
+        var label=ui._text(box,("✓  "+step[1]) if step[0] else ("›  "+step[2]),20)
+        if step[0]:label.modulate=Color("#a3e48d")
+    if not s.firms.unlocked(s):
+        ui._button(box,"К свалке",ui.go.bind("business") if s.business.level==0 else ui._manage.bind("Свалка"))
+    elif id==Trade.DEALER and not trade.missing(s).is_empty():
+        ui._text(box,"Сначала выкупи предприятия · "+", ".join(trade.missing(s)),20)
+        ui._button(box,"К предприятиям",ui.go.bind("business"))
+    elif not missing:
+        _offer(ui,id,"acquire","Выкупить")
 
 static func _offer(ui,id: String,action: String,caption: String) -> void:
     var amount: int = ui.story.trade.quote(ui.story,id,action)
-    var button: Button = ui._button(ui.list,caption+" · %d ₽" % absi(amount),ui._deal.bind(id,action,amount),action in ["buy","sell","prepare"])
+    var button: Button = ui._button(ui.list,caption+" · %d ₽" % absi(amount),ui._deal.bind(id,action,amount),action in ["buy","sell","prepare","acquire"])
     button.add_theme_font_size_override("font_size",22)
     button.name = action
 
@@ -120,14 +120,3 @@ static func _district(ui,id: String) -> void:
     for row in area.offers(ui.story,id):
         var caption: String = row[1]+(" · %d ₽" % abs(int(row[2])) if row[2]!=0 else "")
         ui._button(ui.list,caption,ui._district_action.bind(row))
-
-static func _services(ui,id: String) -> void:
-    var stage: PanelContainer = ui._panel(Rect2(18,112,604,290))
-    stage.set_meta("anchor",.54)
-    ui.car_preview = ui.Yard.car(ui.frame,ui.story,Rect2(40,123,560,260))
-    ui.car_preview.set_meta("anchor",.54)
-    _district(ui,id)
-    var service: Array = Trade.PREP[id]
-    if ui.story.trade.prepared.has(id):ui._text(ui.list,"Готово · к оценке +%d ₽" % service[1],23)
-    elif ui.story.trade.ready(ui.story):_offer(ui,id,"prepare",service[2])
-    ui._button(ui.list,"Продолжить поездку",ui._leave_bay,true)

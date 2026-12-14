@@ -154,6 +154,9 @@ func run_loop() -> bool:
     check(town._focus==focus,"Keep city camera")
     var parked: Vector3 = story.chassis.global_position
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
+    if story.component_condition("radiator")<=0:
+        check(ui.page=="heat" and not story.is_driving(),"Warn before driving without cooling")
+        ui.list.get_child(-1).pressed.emit()
     check(ui.page=="drive" and story.is_driving(),"Board parked assembled sedan from the map")
     var distance: float = town._distance
     var scroll := InputEventMouseButton.new()
@@ -200,6 +203,8 @@ func run_loop() -> bool:
     ok_button.pressed.emit()
     check(ui.result.is_empty(),"Dismiss the town message")
     ui.pick_place(town.camera.unproject_position(parked+Vector3.UP*.8))
+    check(ui.page=="heat","Repeat the warning while the radiator is missing")
+    if ui.page=="heat":ui.list.get_child(-1).pressed.emit()
     story.chassis.request_exit()
     for tick in 5:await physics_frame
     check(ui.page=="town" and parked.distance_to(story.chassis.global_position)<.1,"Leave car at the parked location")
