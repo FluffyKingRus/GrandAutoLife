@@ -106,31 +106,45 @@ static func show(ui):
         if page=="plates":ui._button(list,"Особая лавка",ui.go.bind("special"))
         return
     if page=="registry":
-        ui._button(list,"Штрафстоянка · ущерб %d ₽"%d.fine,ui.go.bind("impound"))
-        ui._button(list,"Коллекция · %d"%d.plates.size(),ui.go.bind("plates"))
-        if empty:
-            ui._button(list,"Выбрать машину",ui.go.bind("park"))
-            return
-        ui._text(list,"%s · №%d · %s"%[s.Fleet.NAMES[s.fleet.model],a.id,a.plate if a.plate!="" else "Без номера"],24)
-        ui._text(list,"Регион %s · %s. До переезда открыт один регион."%[d.region,s.Regions.title(d.region)],20)
-        if not a.issued:
+        if empty or not a.issued:
+            _registry_links(ui,list,d)
+            if empty:
+                ui._button(list,"Выбрать машину",ui.go.bind("park"))
+                return
+            ui._text(list,"%s · №%d · Без номера"%[s.Fleet.NAMES[s.fleet.model],a.id],24)
+            ui._text(list,"Регион %s · %s. До переезда открыт один регион."%[d.region,s.Regions.title(d.region)],20)
             ui._button(list,"Поставить на учёт · бесплатно",ui._registry.bind("issue"),true)
             return
-        var number:String=a.candidate if a.candidate!="" else a.plate
-        if number!="":
-            _number(ui,list,number)
-        if a.candidate!="":
+        var pending:bool=a.candidate!=""
+        var number:String=a.candidate if pending else a.plate
+        var current:String=a.plate if a.plate!="" else "Без номера"
+        ui._text(list,"%s  ·  На машине — %s"%[s.Fleet.NAMES[s.fleet.model],current],22)
+        if number!="":_number(ui,list,number)
+        if pending:
             ui._button(list,"Забрать номер · "+reg.CLASSES[reg.rarity(number)],ui._registry.bind("accept"),true)
-            ui._button(list,"Сохранить в коллекцию",ui._registry.bind("save"))
-        if a.plate!="":ui._button(list,"Снять номер в коллекцию",ui._registry.bind("remove"))
-        ui._text(list,"Выпадение равновероятно среди свободных сочетаний. 12 букв, цифры 001–999. Новая попытка заменит несохранённый результат.",20)
-        if a.candidate!="":ui._text(list,"Крутить ещё",25).modulate=ui.Metal.AMBER
-        var row:=HBoxContainer.new()
-        list.add_child(row)
-        for k in ["V","R"]:
-            ui._button(row,"1 V" if k=="V" else "3 000 ₽",ui._pay_mode.bind(k),ui.pay==k).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        if pending or a.plate!="":
+            var actions:=_row(list)
+            if pending:
+                _option(ui,actions,"Сохранить в коллекцию",ui._registry.bind("save")).name="SaveCandidate"
+            if a.plate!="":
+                _option(ui,actions,"Снять в коллекцию",ui._registry.bind("remove")).name="RemovePlate"
+        var mode:String=ui.roll_mode if number!="" else "all"
+        var modes:=_row(list)
         for key in ["letters","digits","all"]:
-            ui._button(list,{"letters":"Только буквы","digits":"Только цифры","all":"Весь номер"}[key]+" · "+("бесплатно" if d.free>0 else ("1 V" if ui.pay=="V" else "3 000 ₽")),ui._registry.bind(key,ui.pay))
+            var label:String={"letters":"Буквы","digits":"Цифры","all":"Весь номер"}[key]
+            var choice:=_option(ui,modes,label,ui._choose_roll.bind(key),mode==key)
+            choice.disabled=number=="" and key!="all"
+        if d.free==0:
+            var currency:=_row(list)
+            for k in ["V","R"]:
+                _option(ui,currency,"1 V" if k=="V" else "3 000 ₽",ui._pay_mode.bind(k),ui.pay==k)
+        var cost:String="бесплатно" if d.free>0 else ("1 V" if ui.pay=="V" else "3 000 ₽")
+        if pending:ui._text(list,"Новая попытка заменит несохранённый номер.",19)
+        var spin:=("Крутить ещё" if pending else "Крутить")+" · "+cost
+        ui._button(list,spin,ui._registry.bind(mode,ui.pay),true).name="SpinPlate"
+        _registry_links(ui,list,d)
+        ui._text(list,"Регион %s · %s. До переезда открыт один регион."%[d.region,s.Regions.title(d.region)],20)
+        ui._text(list,"Выпадение равновероятно среди свободных сочетаний. 12 букв, цифры 001–999.",20)
         return
     if not empty:
         ui._text(list,"№%d · %s · %s\n%s  ·  %d%%  ·  %.1f км"%[a.id,s.Fleet.NAMES[s.fleet.model],a.plate if a.plate!="" else "Без номера",a.origin,s.car_condition(),a.meters/1000.],24)
@@ -167,6 +181,24 @@ static func show(ui):
                 ui._button(list,"Показать",ui._locate.bind(Vector3(p[0],p[1],p[2])))
     for item in [["registry","МРЭО"],["plates","Мои номера"],["boxes","Мои гаражи"],["history","История продаж"],["messages","Письма и события"]]:
         ui._button(list,item[1],ui.go.bind(item[0]))
+
+static func _row(list:Control) -> HBoxContainer:
+    var row:=HBoxContainer.new()
+    row.add_theme_constant_override("separation",8)
+    list.add_child(row)
+    return row
+
+static func _option(ui,row:HBoxContainer,title:String,action:Callable,selected:=false) -> Button:
+    var button:Button=ui._button(row,title,action,selected)
+    button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    button.add_theme_font_size_override("font_size",20)
+    return button
+
+static func _registry_links(ui,list:Control,d:Dictionary) -> void:
+    var links:=_row(list)
+    _option(ui,links,"Штрафстоянка · %d ₽"%d.fine,ui.go.bind("impound"))
+    _option(ui,links,"Коллекция · %d"%d.plates.size(),ui.go.bind("plates"))
 
 static func _number(ui,list,number:String) -> void:
     var rack:=HBoxContainer.new()

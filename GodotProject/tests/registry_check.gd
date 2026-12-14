@@ -15,6 +15,8 @@ func _initialize():
     var s=town.get_node("Story")
     var p=s.player
     s.set_profile("Тест","777",0,0)
+    u.hud._close()
+    if u.page=="intro":u._finish_intro()
     s.stage=2
     p.rubles=100000
     s.business.first_sale=true
@@ -37,10 +39,21 @@ func _initialize():
     u._registry("issue")
     var plate=d.active.plate
     var first_id=d.active.id
+    await process_frame
     check(plate.ends_with("777") and d.active.issued,"Free first number")
     u._registry("digits","V")
     check(p.vossens==19 and d.active.plate==plate and d.active.candidate.substr(4)==plate.substr(4),"Paid digits")
-    u._registry("save")
+    await process_frame
+    await process_frame
+    var save:Button=u.list.find_child("SaveCandidate",true,false)
+    var remove:Button=u.list.find_child("RemovePlate",true,false)
+    var spin:Button=u.list.find_child("SpinPlate",true,false)
+    check(save.get_parent()==remove.get_parent() and save.get_parent() is HBoxContainer and save.get_global_rect().end.x<=remove.get_global_rect().position.x,"Collection actions share a row")
+    check(u.sheet.scroll_vertical==0 and u.sheet.get_global_rect().encloses(spin.get_global_rect()),"Repeat spin visible without scrolling")
+    check(spin.text.contains("Крутить ещё") and spin.text.contains("1 V"),"Repeat price")
+    spin.pressed.emit()
+    check(p.vossens==18 and d.active.plate==plate and d.active.candidate.substr(4)==plate.substr(4),"Repeat digits charges once and keeps region")
+    u.list.find_child("SaveCandidate",true,false).pressed.emit()
     for mode in ["all","digits","letters"]:
         var before_spin = p.rubles
         u._registry(mode,"R")

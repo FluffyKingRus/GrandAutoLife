@@ -4,7 +4,7 @@ const Metal=preload("res://ui/metal.gd")
 const Park=preload("res://locations/market/park_view.gd")
 var pay:="V"
 var rolling:=false
-var roll_mode:=""
+var roll_mode:="all"
 var expanded:=0
 const TouchScroll = preload("res://ui/touch_scroll.gd")
 const Yard = preload("res://locations/scrapyard/yard_view.gd")
@@ -149,7 +149,7 @@ func _layout() -> void:
             continue
         if child.has_meta("dock"):
             child.position=Vector2(0,frame.size.y-101.)
-            child.scale=Vector2(640./992.,101./157.)
+            child.scale=Vector2.ONE*(640./992.)
             continue
         if not child.has_meta("layout_y"):child.set_meta("layout_y",child.position.y)
         var y := float(child.get_meta("layout_y"))
@@ -1684,8 +1684,9 @@ func _basket(offer: Dictionary) -> void:
 
 func _registry(action:String,arg:Variant=0):
     var msg:String=story.registry.act(story,action,arg)
-    roll_mode=action
-    rolling=action in ["digits","letters","all"] and msg.contains("·")
+    var spin:=action in ["digits","letters","all"]
+    if spin:roll_mode=action
+    rolling=spin and msg.contains("·")
     if action=="issue" and page=="site" and story.registry.data.active.issued:
         go("registry")
         return
@@ -1701,6 +1702,10 @@ func _locate(pos:Vector3):
     world._focus=Vector2(pos.x,pos.z)
     world._distance=16
     world._apply_camera()
+
+func _choose_roll(mode:String) -> void:
+    roll_mode=mode
+    _render()
 
 func _pay_mode(k:String):
     pay=k

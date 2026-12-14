@@ -135,8 +135,7 @@ static func bottom(ui,parent:Control,profile:bool) -> void:
         var r:=Rect2(10+486*(i%2),top+134*(i/2),486,134)
         var dest:=r
         if not profile:
-            dest.position.y=1038+179*(i/2)
-            dest.size.y=167
+            dest.position.y=1060+162*(i/2)
         pic(parent,crop(tex,r),dest)
         hit(parent,dest,data[i][0],data[i][1])
 
@@ -266,7 +265,8 @@ static func arrange(board:Control,height:float) -> void:
     var factor:=640./992.
     var logical:=height/factor
     var extra:=maxf(0.,logical-1428.)
-    board.scale=Vector2(factor,minf(logical/1428.,1.)*factor)
+    board.scale=Vector2.ONE*minf(factor,height/1428.)
+    board.position.x=(640.-992.*board.scale.x)*.5
     board.size.y=maxf(1428.,logical)
     board.clip_contents=true
     var profile_page:bool=board.get_meta("portrait")
