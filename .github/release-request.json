@@ -1,6 +1,6 @@
 {
-  "build": "042",
+  "build": "043",
   "map": "coastal-town",
-  "reason": "Graphite and gold menus, service screens and navigation",
-  "source_commit": "8ae83c14c755b6cf2cbe10240931dc00e05a2011"
+  "reason": "Garage and profile redesign, driving HUD and camera, shared evening lighting, service navigation and compact plate controls",
+  "source_commit": "34b47c191494382002018a4b3bcd1aa17fd08fff"
 }
