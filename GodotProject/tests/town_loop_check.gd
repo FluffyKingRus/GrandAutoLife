@@ -22,9 +22,19 @@ func run_loop() -> bool:
     var player = town.get_node("Player")
     var cues: Array[String] = []
     story.sound_requested.connect(func(cue):cues.append(cue))
-    check(ui.page == "title" and not player.visible,"Start on title without walking avatar")
+    check(ui.page == "town" and ui.external and town.visible,"New profile over town")
     story.set_profile("Руслан","77",0,0)
+    ui.hud._close()
+    check(ui.page=="intro","First profile gets flyover")
+    ui._finish_intro()
+    check(ui.page=="dialog","Skip keeps mentor introduction")
+    ui._initial_view()
     ui._start()
+    check(ui.page=="town" and not ui.external,"Returning profile starts directly in town")
+    for mode in [ui.Labels.OFF,ui.Labels.ALL,ui.Labels.SMART]:
+        ui._toggle_labels()
+        check(ui.label_mode==mode,"Cycle town labels")
+        if mode==ui.Labels.OFF:check(not ui.marker.visible,"Hidden signs")
     var focus: Vector2 = town._focus
     var initial_yaw: float = town._yaw
     await physics_frame
@@ -47,10 +57,14 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
-    check(ui.pins.size()==18,"Each additional building has a sign")
+    check(ui.pins.size()==20,"Each additional building has a sign")
     for i in ui.places.size():
         var place: Dictionary = ui.places[i]
         ui.pins[i].pressed.emit()
+        if place.has("coast"):
+            check(ui.page=="town" and town._focus==Vector2(place.center.x,place.center.z),"Focus "+place.caption)
+            ui._initial_view()
+            continue
         check(ui.page=="site" and ui.site_id==place.caption,"Open "+place.caption+" from its sign")
         ui.go("town")
         var roof_point: Vector3 = place.center

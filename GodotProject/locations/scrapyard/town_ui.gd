@@ -29,7 +29,7 @@ var selected_slot := -1
 var selected_items := {}
 var by_condition := false
 var previous := "town"
-var collapsed := false
+
 var last_minute := -1
 var last_notice: Control
 var busy := false
@@ -56,8 +56,12 @@ const PLACE_SIGNS := [
 ]
 var places: Array[Dictionary] = []
 var pins: Array[Button] = []
-var labels_hidden := false
+enum Labels { ALL, SMART, OFF }
+var label_mode := Labels.SMART
+var preferences := ConfigFile.new()
+var waterfront := preload("res://world/waterfront.gd").new()
 var new_profile := false
+var speaking_intro := false
 var tour: Tween
 var progress_button: Button
 const LEVEL_LINES := {2:"О, а ты, оказывается, не совсем бесполезен.",5:"Ещё немного, и тебя перестанут считать местным бездельником.",7:"Седьмой уровень? Ладно, езжай на гонки. Только не забудь, сколько времени ты собирал эту колымагу.",10:"Неплохо. Заколдобино начинает узнавать тебя."}
@@ -119,14 +123,18 @@ func _ready() -> void:
     resized.connect(_layout)
     # Frame the business district once, then retain the player's camera on every visit.
     _initial_view.call_deferred()
-    go("title")
+    preferences.load("user://town.cfg")
+    label_mode = clampi(int(preferences.get_value("town","labels",Labels.SMART)),0,2)
+    for entry in [["Нудистский пляж",waterfront.BEACH],["Пятачок",waterfront.PARK]]:
+        var point: Vector3 = entry[1]
+        places.append({"caption":entry[0],"center":point,"corners":PackedVector3Array([point+Vector3.UP*3]),"coast":true})
+    waterfront.setup.call_deferred(self)
+    _start.call_deferred()
 
 func _initial_view() -> void:
-    var yard := yard_site.find_child("Garage_Floor",true,false) as MeshInstance3D
-    var market := market_site.find_child("MarketStalls",true,false) as MeshInstance3D
-    var center := (yard.to_global(yard.get_aabb().get_center()) + market.to_global(market.get_aabb().get_center())) * 0.5
-    world.set("_focus",Vector2(center.x,center.z))
-    world.set("_distance",85.0)
+    # Centre the first view on the town's service district, east of the market.
+    world._focus = Vector2(-33,13)
+    world._distance = 158.0
     world.call("_apply_camera")
 
 func _layout() -> void:
@@ -197,15 +205,15 @@ func go(next: String) -> void:
 
 func _render() -> void:
     _clear()
-    background.visible = not page in ["town","site","bay","intro"]
+    background.visible = not page in ["town","site","bay","intro","sand"]
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
-    world.visible = page in ["town","site","bay","intro"]
+    world.visible = page in ["town","site","bay","intro","sand"]
     world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
     match page:
-        "title","yard","dialog","garage","business","sale","mentor":
+        "yard","dialog","garage","business","sale","mentor":
             Yard.backdrop(frame)
             for index in Yard.PILES.size():
                 var remaining: int = story.remaining["Pile%d" % (index+1)].size()
@@ -225,7 +233,7 @@ func _render() -> void:
                     target.size = Vector2(560,260)
 
     match page:
-        "title":_title()
+        "sand":waterfront.prompt()
         "intro":_intro()
         "races":_race_preview()
         "move":_move_preview()
@@ -249,9 +257,6 @@ func _render() -> void:
     if (Park.TITLES.has(page) and page!="jail") or page in ["town","garage","business","storage","tasks","yard","market","site","firm","daily","complete"]:_navigation()
     _layout()
     _wallet()
-    var first := frame.find_children("*","Button",true,false)
-    if page=="title" and not first.is_empty():(first[0] as Button).grab_focus()
-
 func _button(parent: Control, caption: String, action: Callable, primary := false) -> Button:
     var button: Button = hud._button(caption, action, "", primary)
     button.custom_minimum_size = Vector2(0,60)
@@ -317,10 +322,18 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
     clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _update_clock()
     var panel := _panel(Rect2(402,14,224,66))
+    var wallet: Control = panel
     if page=="town":
-        panel.size.x = 168
-        _at("+",Rect2(575,14,52,66),_show_reward_info)
-    money = _text(panel,"",26)
+        var row := HBoxContainer.new()
+        panel.add_child(row)
+        wallet = row
+    money = _text(wallet,"",26)
+    money.size_flags_horizontal = SIZE_EXPAND_FILL
+    if page=="town":
+        var plus := _button(wallet,"+",_show_reward_info,true)
+        plus.custom_minimum_size = Vector2(54,54)
+        plus.size_flags_vertical = SIZE_SHRINK_CENTER
+        plus.accessibility_name = "Пополнить баланс"
     money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _update_clock() -> void:
@@ -347,33 +360,31 @@ func _wallet() -> void:
         fade.tween_callback(notice.queue_free)
     observed_level = player.level
     if is_instance_valid(money):
-        money.add_theme_font_size_override("font_size",18)
+        money.add_theme_font_size_override("font_size",15 if player.rubles >= 100000 else 18)
         money.text = "%s ₽  ·  %d V\nРепутация %d" % [player.rubles,player.vossens,story.reputation]
 
-func _title() -> void:
-    _card(Rect2(24,749,592,197),"GrandAutoLife")
-    sheet.get_parent().set_meta("anchor",1.0)
-    _text(list,"Заколдобино  ·  Свалка" if story.stage == 0 else "Заколдобино  ·  Собрано %d/%d" % [story.installed_total(),story.total_slots()])
-    _button(list,"Начать историю" if str(story.profile.name).is_empty() else "Продолжить",_start,true)
-
 func _start() -> void:
+    go("town")
     if str(story.profile.name).is_empty():
         new_profile = true
         _open_external("Создание персонажа","profile","town")
-    else:go("town")
 
 func _show_reward_info() -> void:
     result = "Скоро можно будет заработать денежек всего лишь за просмотр рекламы"
     _render()
 
 func _toggle_labels() -> void:
-    labels_hidden = not labels_hidden
+    label_mode = (label_mode + 1) % 3
+    preferences.set_value("town","labels",label_mode)
+    preferences.save("user://town.cfg")
     _render()
 
 func _speak(line: String) -> void:
     if not story.sound_enabled or DisplayServer.get_name()=="headless":return
     var voices := DisplayServer.tts_get_voices_for_language("ru")
-    if not voices.is_empty():DisplayServer.tts_speak(line,voices[0],85,1.0,1.0,0,true)
+    if not voices.is_empty():
+        speaking_intro = page=="intro"
+        DisplayServer.tts_speak(line,voices[0],85,1.0,1.0,0,true)
 
 func _intro() -> void:
     var subtitle := _text(_panel(Rect2(24,714,592,154)),"",24)
@@ -421,13 +432,13 @@ func _tour_focus(point: Vector2) -> void:
 func _finish_intro() -> void:
     if page != "intro":return
     tour.kill()
-    if DisplayServer.get_name()!="headless":DisplayServer.tts_stop()
+    if speaking_intro:
+        DisplayServer.tts_stop()
+        speaking_intro = false
     enter_yard()
 
 func _town() -> void:
-    _head("Меню","title")
-    var toggle := _at("Метки: выкл" if labels_hidden else "Метки: вкл",Rect2(432,514,190,58),_toggle_labels)
-    toggle.set_meta("anchor",1.0)
+    _head("Меню","town")
     marker = _map_sign("Свалка",enter_yard)
     market_marker = _map_sign("Рынок",_market)
     for place in places:
@@ -456,10 +467,20 @@ func _town() -> void:
     var east := _at("Автосалон ›",Rect2(432,595,190,62),_visit.bind("Автосалон"))
     east.set_meta("anchor",1.0)
     if result.is_empty():
-        if not collapsed:
-            var goal := _at(_objective(),Rect2(14,92,535,62),_do_goal)
-            goal.add_theme_font_size_override("font_size",21)
-        _at("+" if collapsed else "−",Rect2(557,92,69,62),_toggle_goal)
+        var tasks := _at("",Rect2(14,92,54,54),go.bind("tasks"))
+        var toggle := _at("",Rect2(564,92,54,54),_toggle_labels)
+        for button in [tasks,toggle]:
+            button.custom_minimum_size = Vector2(54,54)
+            button.size = Vector2(54,54)
+        _icon_button(tasks,"quest","Задания")
+        _icon_button(toggle,["tags","smart","hidden"][label_mode],["Все метки","Умные метки","Метки выключены"][label_mode])
+        toggle.tooltip_text = toggle.accessibility_name
+        var goal := _at(_objective(),Rect2(76,92,480,54),_do_goal)
+        goal.custom_minimum_size.y = 54
+        goal.size.y = 54
+        goal.add_theme_font_size_override("font_size",19)
+        goal.clip_text = true
+        goal.tooltip_text = goal.text
 
     if not result.is_empty():
         var panel := _panel(Rect2(20,88,600,252))
@@ -514,6 +535,11 @@ func _map_sign(caption: String, action: Callable) -> Button:
     tip.color = Color("#d6bb78")
     tip.position = Vector2(button.size.x*0.5,button.size.y)
     button.add_child(tip)
+    if label_mode == Labels.SMART and page=="town" and caption!="Моё авто":
+        button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+        button.add_theme_color_override("font_outline_color",Color("#101b25"))
+        button.add_theme_constant_override("outline_size",6)
+        tip.hide()
     return button
 
 func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
@@ -525,6 +551,11 @@ func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
     return corners
 
 func _focus_place(place: Dictionary) -> void:
+    if place.has("coast"):
+        _locate(place.center)
+        world._distance = 48.0
+        world._apply_camera()
+        return
     _visit(place.caption)
 
 func _visit(id: String) -> void:
@@ -580,7 +611,11 @@ func _place_markers() -> void:
         _project(pins[i],places[i].corners)
         ordered.append(pins[i])
     # Stack from the lowest roof up. Each adjustment clears one more sign.
-    ordered.sort_custom(func(a,b):return a.position.y>b.position.y)
+    if label_mode == Labels.SMART:
+        var center := frame.size * .5
+        ordered.sort_custom(func(a,b):return a.get_rect().get_center().distance_squared_to(center) < b.get_rect().get_center().distance_squared_to(center))
+    else:
+        ordered.sort_custom(func(a,b):return a.position.y>b.position.y)
     var occupied: Array[Rect2] = []
     if car_pin:
         var camera: Camera3D = world.get_node("MapCamera")
@@ -594,18 +629,31 @@ func _place_markers() -> void:
         car_ring.position = point-car_pin.position
         car_ring.scale = Vector2.ONE*clampf(42.0/world._distance,.6,2.0)
         if car_pin.visible:occupied.append(car_pin.get_rect())
+    var highlighted := false
     for pin in ordered:
         if not pin.visible:continue
+        if label_mode == Labels.SMART:
+            pin.modulate = Color.WHITE
+            if world._distance > 180 and highlighted and pin != marker:
+                pin.hide()
+                continue
         for rect in occupied:
             if pin.get_rect().intersects(rect):
+                if label_mode == Labels.SMART:
+                    pin.hide()
+                    break
                 pin.position.y = rect.position.y-pin.size.y-9
-        if pin.position.y < (86 if collapsed else 160):
+        if not pin.visible:continue
+        if pin.position.y < 156 or pin.get_rect().end.y > frame.size.y-110:
             pin.hide()
         else:
+            if label_mode == Labels.SMART and not highlighted:
+                pin.modulate = Color("#ffcf66")
+                highlighted = true
             occupied.append(pin.get_rect())
 
 func _project(pin: Button, corners: PackedVector3Array) -> void:
-    if labels_hidden and page=="town":
+    if label_mode == Labels.OFF and page=="town":
         pin.hide()
         return
     var camera: Camera3D = world.get_node("MapCamera")
@@ -648,7 +696,7 @@ func pick_place(point: Vector2) -> void:
     elif market_site.is_ancestor_of(collider):_market()
     else:
         for place in places:
-            if place.target.is_ancestor_of(collider):
+            if place.has("target") and place.target.is_ancestor_of(collider):
                 _focus_place(place)
                 return
 
@@ -673,6 +721,7 @@ func _icon_button(button: Button,id: String,caption: String) -> void:
 func _navigation() -> void:
     var compact := page=="yard" and not external
     var entries := [["town","Город","map"],["storage","Склад","bag"],["garage","Авто","car"],["business","Бизнес","money"],["tasks","Задания","quest"]]
+    if page=="town":entries.pop_back()
     if compact:entries = [entries[1],entries[4]]
     var panel := _panel(Rect2(10,850,620,100))
     var row := HBoxContainer.new()
@@ -709,10 +758,6 @@ func _navigate(destination: String) -> void:
     if destination!=page:
         result = ""
         go(destination)
-
-func _toggle_goal() -> void:
-    collapsed = not collapsed
-    _render()
 
 func _refresh_daily_stock() -> void:
     if not visible or external or busy:return
@@ -1180,7 +1225,7 @@ func _profile() -> void:
     _button(list,"Подсказки во дворе · "+("вкл" if story.guided else "выкл"),_toggle_guide)
     for entry in [["Профиль","Профиль"],["История операций","Финансы"],["Настройки","Настройки"]]:
         _button(list,entry[0],_open_external.bind(entry[1],"profile","profile"))
-    _button(list,"Главное меню",go.bind("title"))
+    _button(list,"В город",go.bind("town"))
 
 func _storage() -> void:
     _head("‹ Назад",previous)
@@ -1332,7 +1377,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
     match page:
         "races","move":_leave_bay()
         "intro":_finish_intro()
-        "town":go("title")
+        "town":go("profile")
         "market":
             if story.market_stall>=0:_stall(-1)
             else:go(market_return)
@@ -1354,6 +1399,7 @@ var serviced := ""
 
 func _check_bay(delta: float) -> void:
     var car = story.chassis
+    if waterfront.check_sand(car):return
     var site := world.get_node("ReferenceLayer/island_lv5") as Node3D
     var point := site.to_local(car.global_position)
     var spot := ""

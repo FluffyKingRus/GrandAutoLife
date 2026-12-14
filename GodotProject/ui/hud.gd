@@ -16,6 +16,9 @@ const ICONS={
  "map":"<path d='M4 5l5-2 6 3 5-2v15l-5 2-6-3-5 2zM9 3v15M15 6v15'/>",
  "bag":"<rect x='5' y='7' width='14' height='14' rx='2'/><path d='M9 7V5a3 3 0 016 0v2M5 12h14M10 15h4'/>",
  "car":"<path d='M4 12l2-6h12l2 6v7H4zM4 13h16M7 16h2M15 16h2M5 19v2M19 19v2'/>",
+ "tags":"<path d='M3 4h9l9 9-8 8-10-10z'/><circle cx='8' cy='9' r='1'/>",
+ "smart":"<path d='M2 5h8l10 10-7 7L2 11zM17 2v8M13 6h8'/><circle cx='7' cy='10' r='1'/>",
+ "hidden":"<path d='M3 3l18 18M8 4h4l9 9-2 2M4 8v4l9 9 2-2'/>",
  "quest":"<rect x='6' y='4' width='12' height='17' rx='2'/><path d='M9 3h6v4H9zM9 11h6M9 15h6M9 18h4'/>",
  "shop":"<path d='M3 4h3l3 11h10l2-8H7'/><circle cx='10' cy='19' r='1.5'/><circle cx='18' cy='19' r='1.5'/>",
  "more":"<circle cx='6' cy='7' r='1.6'/><circle cx='12' cy='7' r='1.6'/><circle cx='18' cy='7' r='1.6'/><circle cx='6' cy='16' r='1.6'/><circle cx='12' cy='16' r='1.6'/><circle cx='18' cy='16' r='1.6'/>",
@@ -714,7 +717,9 @@ func _open(page: String) -> void:
             error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             overlay_body.add_child(error)
             var danger:=_action("Удалить и начать заново",func():
-                if bool(story.call("reset_progress")):_open("Создание персонажа")
+                if bool(story.call("reset_progress")):
+                    if get_parent().has_node("Locations"):get_node("../Locations").new_profile = true
+                    _open("Создание персонажа")
                 else:error.text=str(story.get("save_status")),false)
             danger.add_theme_color_override("font_color",Color("#ffb3a5"))
         "Ещё":

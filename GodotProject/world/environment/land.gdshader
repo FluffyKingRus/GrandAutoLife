@@ -27,8 +27,12 @@ void fragment() {
     vec3 patches = texture(meadow_tile,vec2(-p.y,p.x)/20.5).rgb;
     vec3 grass = mix(blades,patches,.52) * mix(vec3(.74,.73,.76),vec3(1.05,.96,.99),field);
     col = mix(col,grass,0.78);
-    col=mix(col,upland.rgb,smoothstep(17.0,95.0,height)*0.80);
-    col=mix(col,stone.rgb,smoothstep(0.18,0.58,slope)*smoothstep(8.0,65.0,height));
+    float hills = smoothstep(0.5,9.0,height);
+    col = mix(col, upland.rgb * (0.7 + field * 0.9), hills * 0.85);
+    float strata = noise2(vec2(p.x*0.35+p.y*0.22,height*1.1+field*3.0));
+    vec3 rock = mix(stone.rgb,vec3(.21,.16,.12),strata*.55) * (.73+.66*field);
+    float exposed = smoothstep(.045,.28,slope+field*.11) + smoothstep(18.,65.,height)*.74;
+    col = mix(col,rock,hills*min(1.,exposed));
     col=mix(col,snow.rgb,smoothstep(126.0,164.0,height)*(1.0-smoothstep(0.42,0.8,slope)));
     ALBEDO=col; ROUGHNESS=1.0; SPECULAR=0.0;
 }
