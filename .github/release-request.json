@@ -1,6 +1,6 @@
 {
-  "build": "041.1",
+  "build": "042",
   "map": "coastal-town",
-  "reason": "Keep approach lanes clear at the market and western junctions",
-  "source_commit": "a505b371b1a156954ba80520c0afe9219589832b"
+  "reason": "Graphite and gold menus, service screens and navigation",
+  "source_commit": "8ae83c14c755b6cf2cbe10240931dc00e05a2011"
 }
