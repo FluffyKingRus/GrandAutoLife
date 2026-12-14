@@ -1,6 +1,6 @@
 {
-  "build": "040",
+  "build": "040.1",
   "map": "coastal-town",
-  "reason": "Expanded beach, rebuilt hills, coastal workout area, prison yard and responsive Russo splash",
-  "source_commit": "bf2f6aab563652559134d4cc796456de85b4f494"
+  "reason": "Clear the railway slope beside the prison yard",
+  "source_commit": "1a95d950dc0a708ce6607dafcd65dbe2fc6c0146"
 }
