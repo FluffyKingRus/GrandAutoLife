@@ -222,6 +222,7 @@ func _split_props(site: Node3D,key: String,lamps: Array,garage: bool) -> void:
             var start: Vector2 = line[0]
             var end: Vector2 = line[1]
             bounds.append(Rect2(start,Vector2.ZERO).expand(end).grow(.16))
+            if start.x>0:continue # Replaced by the concrete divider at the plaza.
             var n := ceili(start.distance_to(end)/2)
             for i in n:
                 var piece := _obstacle(site,start.lerp(end,(i+.5)/n),6)

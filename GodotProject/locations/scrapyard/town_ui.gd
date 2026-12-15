@@ -519,6 +519,9 @@ func _intro() -> void:
         "Запомни, где заправка. До неё ещё надо доехать!",
         "За деталями загляни на рынок. Здесь всегда есть чем поживиться.",
         "А вот и свалка. Хозяину как раз нужен помощник."]
+    var mixer=world.get_node("GameAudio")
+    mixer.tour_sources={"market":Vector2(stops[6].x,stops[6].z),"yard":Vector2(stops[7].x,stops[7].z)}
+    var cues:=["splash","fit","bump","container","counter","fit","counter","search"]
     tour = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     for i in stops.size():
         tour.tween_callback(subtitle.set_text.bind(lines[i]))
@@ -526,6 +529,7 @@ func _intro() -> void:
         var stop: Vector3 = stops[i]
         tour.tween_method(_tour_focus,world._focus if i==0 else Vector2(stops[i-1].x,stops[i-1].z),Vector2(stop.x,stop.z),4.3)
         tour.parallel().tween_method(_zoom_tour,world._distance if i==0 else 89.,_yard_zoom() if i==stops.size()-1 else 89.,4.3)
+        tour.tween_callback(mixer.visit.bind(cues[i]))
         tour.tween_interval(1.7)
     tour.tween_callback(_finish_intro)
 
@@ -569,6 +573,7 @@ func _tour_focus(point: Vector2) -> void:
 func _finish_intro() -> void:
     if page != "intro":return
     tour.kill()
+    world.get_node("GameAudio").tour_fx.stop()
     if speaking_intro:
         DisplayServer.tts_stop()
         speaking_intro = false

@@ -203,7 +203,7 @@ func top(s,p) -> void:
         txt(str(p.vossens) if i else hud.Metal.amount(p.rubles),501 if i else 488,54+48*i,17,Color.WHITE,90)
     plate(Rect2(13,133,433,61),true)
     txt("⚠",54,177,30,Color.ORANGE_RED)
-    txt("Ущерб · "+hud.Metal.amount(s.registry.data.fine).trim_suffix(" ₽")+" / 3 000 ₽",173,158,17,Gold,211)
+    txt("Ущерб · "+hud.Metal.amount(s.registry.data.fine).trim_suffix(" ₽")+" / "+hud.Metal.amount(s.registry.DAMAGE_LIMIT),173,158,16,Gold,211)
     icon("car",315,152,28)
     txt("Штрафстоянка",389,158,13,Atlas.IVORY,99)
     txt("При достижении лимита · 15 суток / Штрафстоянка",251,182,13,Atlas.IVORY,348)

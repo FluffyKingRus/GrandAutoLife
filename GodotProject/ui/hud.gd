@@ -89,6 +89,8 @@ var sheet_drag:=false
 var sheet_dismiss:=false
 var elapsed_panel: PanelContainer
 var elapsed_label: Label
+var identity:Control
+var sheet_style:StyleBox
 var overlay_body: VBoxContainer
 var overlay_header: HBoxContainer
 var overlay_footer: VBoxContainer
@@ -537,6 +539,7 @@ func _make_overlay() -> void:
     var shell:=_box(Color("#201d1b"),Color("#9e8155"),1,22)
     shell.set_content_margin_all(18)
     shell.shadow_size=10
+    sheet_style=shell
     overlay.add_theme_stylebox_override("panel",shell)
     overlay_stack=VBoxContainer.new()
     overlay_stack.add_theme_constant_override("separation",12)
@@ -646,6 +649,25 @@ func _open(page: String) -> void:
     _clear_ui(overlay_footer)
     overlay_footer.show()
     overlay_scroll.scroll_vertical=0
+    if is_instance_valid(identity):
+        overlay.remove_child(identity)
+        identity.queue_free()
+        identity=null
+    if _is_character_page() and get_parent().has_node("Locations"):
+        overlay_stack.hide()
+        overlay.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+        identity=preload("res://ui/studio/identity.gd").new()
+        overlay.add_child(identity)
+        identity.build(self)
+        main_group.hide()
+        camera_tools.hide()
+        quest.hide()
+        modal_shade.show()
+        overlay.show()
+        _layout()
+        return
+    overlay_stack.show()
+    overlay.add_theme_stylebox_override("panel",sheet_style)
     var titles:=VBoxContainer.new()
     titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     titles.add_theme_constant_override("separation",2)
@@ -1145,6 +1167,10 @@ func _layout() -> void:
     camera_tools.size=ct
     camera_tools.position=Vector2(w-margin-ct.x,nav_shell.position.y-ct.y-14)
     if is_instance_valid(overlay):
+        if is_instance_valid(identity) and _is_character_page():
+            overlay.position=Vector2.ZERO
+            overlay.size=size
+            return
         if _is_character_page():
             var width_value:=minf(w-2*margin,950.0)
             overlay.size=Vector2(width_value,h-2*margin)
@@ -1164,7 +1190,7 @@ func _input(event: InputEvent) -> void:
     if is_instance_valid(drive_group) and drive_group.visible and not menu_open:
         _drive_input(event)
         return
-    if not menu_open or not is_instance_valid(overlay_scroll):return
+    if is_instance_valid(identity) or not menu_open or not is_instance_valid(overlay_scroll):return
     if event is InputEventScreenTouch:
         if event.pressed and sheet_finger<0:
             # Leave region wheel and name editor to their own gesture handlers.

@@ -72,7 +72,7 @@ static func show(ui):
         if d.sold.is_empty():ui._text(list,"Здесь будут твои сделки",22)
         return
     if page=="impound":
-        ui._text(list,"Ущерб городу · %d / 3 000 ₽"%d.fine,23)
+        ui._text(list,"Ущерб городу · %d / %s"%[d.fine,ui.hud.Metal.amount(s.registry.DAMAGE_LIMIT)],23)
         if d.fine>0:ui._button(list,"Погасить ущерб · %d ₽"%d.fine,ui._registry.bind("pay"))
         ui._text(list,"Эвакуация 500 ₽ · хранение 100 ₽ в сутки. Через 15 суток машину утилизируют, номер вернут.",21)
         for row in d.cars:

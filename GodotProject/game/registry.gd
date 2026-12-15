@@ -1,4 +1,11 @@
 extends RefCounted
+const DAMAGE_LIMIT := 10_000
+const PROPERTY_COST := [50,100,200,500,500,1000,350,500]
+
+func charge_damage(kind:int) -> bool:
+    data.fine+=PROPERTY_COST[kind]
+    return data.fine>=DAMAGE_LIMIT
+
 const LETTERS="АВЕКМНОРСТУХ"
 const BOXES=[7500,15000,30000,60000]
 const CLASSES=["Обычный","Необычный","Редкий","Эпический","Легендарный","Эксклюзивный"]

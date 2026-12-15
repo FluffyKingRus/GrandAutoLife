@@ -1,5 +1,5 @@
 extends StaticBody3D
-const DAMAGE = [0,.28,.36,.48,.74,1.05,.4]
+const DAMAGE = [0,.28,.36,.48,.74,1.05,.4,.85]
 var kind := 0
 var rest_yaw := 0.0
 var animation: Tween
@@ -19,7 +19,13 @@ func build(id: int,point: Vector3) -> void:
     bounds.shape = shape
     bounds.position.y = shape.height*.5
     add_child(bounds)
-    if id==6:
+    if id==7:
+        var slab:=BoxShape3D.new()
+        slab.size=Vector3(2.94,2.1,.22)
+        bounds.shape=slab
+        bounds.position.y=1.05
+        _concrete()
+    elif id==6:
         var rail := BoxShape3D.new()
         rail.size=Vector3(1.95,1.18,.15)
         bounds.shape=rail
@@ -59,7 +65,7 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
     collision_layer = 0
     var axis := direction.normalized()
     rotation.y = atan2(axis.x,axis.z)
-    if kind==6:rotation.y=rest_yaw
+    if kind>=6:rotation.y=rest_yaw
     if animation:animation.kill()
     animation=create_tween().set_parallel()
     var tween := animation
@@ -90,6 +96,11 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
             spark.mesh=cube
             spark.finished.connect(spark.queue_free)
             spark.emitting=true
+    if kind==7:
+        var side:=1. if axis.dot(basis.z)>0 else -1.
+        tween.tween_property(self,"rotation:x",side*1.57,.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+        tween.tween_property(self,"position",start+Vector3.UP*.13,.47)
+        return roundi(clampf(speed*DAMAGE[kind],1,15))
     tween.tween_property(self,"rotation:x",PI*.5 if kind>=2 else PI*2.5,.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
     tween.tween_property(self,"position",start+axis*(minf(speed*.46,5.0) if kind<3 else .18)+Vector3.UP*(.33 if kind<3 else .1),.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
     return roundi(clampf(speed*DAMAGE[kind],0,15))
@@ -102,3 +113,30 @@ func reset_day() -> void:
     position = start
     rotation = Vector3(0,rest_yaw,0)
     collision_layer = 64
+
+# Cast relief on both sides of the precast concrete panel.
+func _concrete() -> void:
+    var east:=get_parent()
+    east._box(self,Vector3(0,1.04,0),Vector3(2.96,2.02,.15),"#949592")
+    east._box(self,Vector3(-1.39,1.06,0),Vector3(.18,2.12,.29),"#a8a79e")
+    for h in [.18,1.96]:
+        east._box(self,Vector3(0,h,0),Vector3(2.98,.2,.24),"#b5b3aa")
+    var relief:=SurfaceTool.new()
+    relief.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for face in [-1,1]:
+        for row in 5:
+            for column in 5-row%2:
+                var center:=Vector3(-1.+column*.54+(row%2)*.27,.55+.26*row,.077*face)
+                var rim:=[Vector3.LEFT*.26,Vector3.UP*.25,Vector3.RIGHT*.26,Vector3.DOWN*.25]
+                for i in 4:
+                    var a:Vector3=center+rim[i]
+                    var b:Vector3=center+rim[(i+1)%4]
+                    var tip:Vector3=center+Vector3.BACK*.078*face
+                    relief.set_normal((b-tip).cross(a-tip).normalized()*face)
+                    relief.add_vertex(tip)
+                    relief.add_vertex(a if face>0 else b)
+                    relief.add_vertex(b if face>0 else a)
+    var panel:=MeshInstance3D.new()
+    panel.mesh=relief.commit()
+    panel.material_override=east.materials["#b5b3aa"]
+    add_child(panel)

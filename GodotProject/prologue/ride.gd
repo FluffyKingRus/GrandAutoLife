@@ -116,7 +116,12 @@ func make_card() -> void:
     black.color=Color.BLACK
     card.texture=Chapter
     card.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    card.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    card.stretch_mode=TextureRect.STRETCH_SCALE
+    var art:=ShaderMaterial.new()
+    art.shader=preload("res://prologue/cover.gdshader")
+    card.material=art
+    card.resized.connect(func():art.set_shader_parameter("aspect",card.size.aspect()))
+    art.set_shader_parameter("aspect",card.size.aspect())
     card.modulate.a=0.
     splash.hide()
 
@@ -362,7 +367,7 @@ func fall(dt:float) -> void:
         stop_audio()
         camera.cull_mask=0
         tunnel.show()
-        tunnel.setup(hud.player.visual)
+        tunnel.setup()
 
 func finish() -> void:
     if phase==Phase.DONE:return

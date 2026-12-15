@@ -109,7 +109,11 @@ func _initialize():
     r.act(s,"redeem",first_id)
     check(p.rubles==before-5500 and d.cars.back().deadline==0,"Impound bill")
     r.act(s,"select",first_id)
-    d.fine=3050
+    d.fine=2950
+    check(not r.charge_damage(0) and d.fine==3000,"Old threshold retired")
+    d.fine=9000
+    check(not r.charge_damage(7) and d.fine==9500,"Below impound threshold")
+    check(r.charge_damage(7) and d.fine==10000,"Impound at exactly 10000")
     r.penalty(s,false)
     s.economy.advance(14*240)
     r.day(s)

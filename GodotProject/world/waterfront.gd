@@ -56,7 +56,8 @@ func _beach() -> void:
             _box(self,post,Vector3(.14,.9,.14),STEEL)
             _box(self,post+Vector3.UP*.35,Vector3(.16,.15,.16),SUN)
     var sites := [Vector2(-124,58),Vector2(-117,58),Vector2(-87,58),Vector2(-141,58),Vector2(-172,58),Vector2(-201,58),
-        Vector2(22,11),Vector2(29,11),Vector2(25,19),Vector2(19,27),Vector2(28,27)]
+        Vector2(22,5),Vector2(31,6),Vector2(25.5,16),Vector2(19.6,26.5),Vector2(28.8,26)]
+    _plaza()
     var types := ["БАР","ШАУРМА","ХОТ-ДОГИ","МОРОЖЕНОЕ","КАФЕ","ЛИМОНАД","БАР","КАФЕ","ПИЦЦА","КОФЕ","КАРАОКЕ"]
     var ids: Array = ui.story.district.FOOD.keys()
     for i in sites.size():
@@ -64,10 +65,13 @@ func _beach() -> void:
         var shop := _group(Vector3(pos.x,-5.7 if i<6 else 0.,pos.y))
         shop.name=ids[i]
         var tint: String = ["#138f92","#cf543a","#e09a25","#cc5680","#38759d","#78a440"][i%6]
-        if i>=6:_box(shop,Vector3(0,.045,1.35),Vector3(6,.09,6.1),"#9c9284")
+        if i>=6:shop.position.y=.1
         var point := shop.position+Vector3.UP*2.35
         ui.story.trade.sites[ids[i]]=point
         ui.places.append({"caption":ids[i],"target":shop,"center":point,"corners":PackedVector3Array([point+Vector3.UP*(3. if i==3 else .4)])})
+        if i>=6:
+            _restaurant(shop,i-6,types[i])
+            continue
         if i==3:
             _round(shop,Vector3(0,3.17,0),.09,1.65,"#d68738",.78)
             for k in 3:
@@ -288,3 +292,117 @@ func _sail() -> void:
         trip.tow.visible=time>=10. and time<50.
         trip.guest.visible=not trip.tow.visible
         trip.guest.position=Vector3(0,.67,1.-8.*(1.-smoothstep(0.,10.,time)) if time<10. else 1.-2.*(time-50.))
+
+func _stone(mesh:MeshInstance3D,tint:String,plaza:=false) -> void:
+    var mat:=ShaderMaterial.new()
+    mat.shader=preload("res://world/masonry.gdshader")
+    mat.set_shader_parameter("tint",Color(tint))
+    mat.set_shader_parameter("plaza",plaza)
+    mesh.material_override=mat
+
+func _plaza() -> void:
+    var edge:=PackedVector2Array([Vector2(14.4,-1.45),Vector2(37.25,-1.45),Vector2(35.25,10),Vector2(32.9,21),Vector2(31.85,33.05),Vector2(15.6,33.05),Vector2(19.4,9)])
+    var paving:=SurfaceTool.new()
+    paving.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for i in Geometry2D.triangulate_polygon(edge):
+        var v:=edge[i]
+        paving.set_normal(Vector3.UP)
+        paving.add_vertex(Vector3(v.x,.1,v.y))
+    var ground:=MeshInstance3D.new()
+    ground.mesh=paving.commit()
+    add_child(ground)
+    _stone(ground,"#b5aea2",true)
+    for run in [[Vector2(14.7,.1),Vector2(19.4,9),3],[Vector2(19.4,9),Vector2(15.6,32.8),8]]:
+        var a:Vector2=run[0]
+        var b:Vector2=run[1]
+        var axis:Vector2=(b-a).normalized()
+        for i in run[2]:
+            var section=east._obstacle(self,a+axis*(1.5+3.*i),7)
+            section.rotation.y=-axis.angle()
+            section.rest_yaw=section.rotation.y
+    for z in [1.,12.,22.5,31.9]:
+        _box(self,Vector3(25.6,.105,z),Vector3(12.4,.015,.25),"#786f65")
+    for p in [Vector2(21,1.7),Vector2(31,1.7),Vector2(20.3,14),Vector2(31.1,14),Vector2(19.3,22),Vector2(30,22)]:
+        var bench:=_group(Vector3(p.x,.11,p.y))
+        for x in [-.84,.84]:
+            _box(bench,Vector3(x,.23,0),Vector3(.1,.46,.54),"#323335")
+        for i in 4:
+            _box(bench,Vector3(0,.46,.2-i*.14),Vector3(2.2,.07,.124),"#986444")
+        _box(bench,Vector3(0,.72,-.26),Vector3(2.2,.44,.08),"#805536")
+        for side in [-1,1]:
+            var x:float=side*1.48
+            _round(bench,Vector3(x,.23,0),.34,.46,"#847b70",.42)
+            _round(bench,Vector3(x,.65,0),.41,.63,"#45613a",.29)
+            _round(bench,Vector3(x,1.,0),.31,.28,"#63804c",.12)
+        _round(bench,Vector3(0,1.55,-.48),.052,3.1,"#303537")
+        _round(bench,Vector3(0,3.05,-.48),.18,.38,"#ffdd9e",.235)
+        _round(bench,Vector3(0,3.35,-.48),.31,.23,"#31343b",.04)
+
+func _restaurant(shop:Node3D,i:int,caption:String) -> void:
+    var brick:String=["#825745","#c2aa8d","#a15f46","#c9b797","#73574d"][i]
+    var trim:String=["#393536","#485143","#5c3732","#493e35","#34393e"][i]
+    var height:float=[3.35,3.1,3.25,2.9,3.6][i]
+    var frame:="#292d2e"
+    _stone(_box(shop,Vector3(0,height*.5,0),Vector3(5.42,height,3.72),brick),brick)
+    east._solid(shop,Vector3(0,height*.5,0),Vector3(5.42,height,3.72))
+    _box(shop,Vector3(0,.18,0),Vector3(5.53,.36,3.81),"#696460")
+    _box(shop,Vector3(0,height,0),Vector3(5.86,.24,4.14),trim)
+    _box(shop,Vector3(0,height+.14,0),Vector3(5.55,.09,3.84),"#666767")
+    if i in [1,3]:
+        # A low standing-seam gable with a ridge cap above the coffee houses.
+        var slope:=.32 if i==1 else .21
+        for side in [-1,1]:
+            var plane:=Node3D.new()
+            shop.add_child(plane)
+            plane.rotation.x=side*slope
+            plane.position=Vector3(0,height+.2+tan(slope)*1.12,side*1.08)
+            _box(plane,Vector3.ZERO,Vector3(5.96,.14,2.38),trim)
+            for k in 11:
+                _box(plane,Vector3(-2.8+k*.56,.08,0),Vector3(.032,.036,2.38),frame)
+        _box(shop,Vector3(0,height+.3+tan(slope)*2.18,0),Vector3(6,.12,.19),frame)
+        for side in [-1,1]:
+            for k in 7:
+                _box(shop,Vector3(side*2.7,height+.21+tan(slope)*.3*k,0),Vector3(.12,.14,4.14-.58*k),brick)
+    elif i==2:
+        _box(shop,Vector3(-1.7,height+.75,-.9),Vector3(.78,1.56,.74),brick)
+        _box(shop,Vector3(-1.7,height+1.53,-.9),Vector3(.92,.17,.87),frame)
+        for k in 3:
+            _box(shop,Vector3(.7,height+.27,-1.+k*.94),Vector3(2,.16,.79),"#384850")
+    else:
+        for k in 2:
+            _box(shop,Vector3(1.74-k*.91,height+.35,-.97),Vector3(.75,.39,.86),"#969692")
+            _round(shop,Vector3(1.74-k*.91,height+.56,-.97),.28,.04,frame)
+        if i==4:
+            for k in 6:
+                _box(shop,Vector3(-2.3+k*.86,height+.33,.78),Vector3(.08,.31,1.91),trim)
+    for side in [-1,1]:
+        _box(shop,Vector3(side*2.72,1.43,0),Vector3(.08,1.75,2.54),frame)
+        for k in 3:
+            _box(shop,Vector3(side*2.78,1.43,(k-1)*.81),Vector3(.06,1.56,.74),"#485b60")
+    for k in 4:
+        var x:float=-1.87+k*1.24
+        _box(shop,Vector3(x,1.32,1.88),Vector3(1.24,2.26,.09),frame)
+        _box(shop,Vector3(x,1.3,1.94),Vector3(1.12,1.74,.045),"#425359" if k!=3 else "#72533b")
+        _box(shop,Vector3(x,2.24,1.95),Vector3(1.1,.19,.04),"#e0b477")
+        _box(shop,Vector3(x,.78,1.98),Vector3(1.14,.055,.05),trim)
+    _box(shop,Vector3(1.49,1.04,2),Vector3(.045,.35,.08),"#e9cd88")
+    _box(shop,Vector3(0,height-.41,1.93),Vector3(5.48,.67,.19),trim)
+    var sign:=Label3D.new()
+    shop.add_child(sign)
+    sign.text=caption+"  ·  "+shop.name.to_upper()
+    sign.font=preload("res://ui/studio/atlas.gd").TYPE
+    sign.font_size=48
+    sign.pixel_size=minf(.008,5./sign.font.get_string_size(sign.text,0,-1,48).x)
+    sign.position=Vector3(0,height-.4,2.05)
+    sign.modulate=Color("#ffe3aa")
+    var canopy:=minf(height-.84,2.53)
+    _box(shop,Vector3(0,canopy,2.35),Vector3(5.46,.11,1.1),trim).rotation.x=.15
+    for side in [-1,1]:
+        _box(shop,Vector3(side*2.6,1.67,1.97),Vector3(.11,.41,.13),"#ffda88")
+    _box(shop,Vector3(0,.046,3.28),Vector3(5.7,.09,2.84),"#967457")
+    for x in [-1.85,.21]:
+        _round(shop,Vector3(x,.5,3.66),.075,.85,frame)
+        _round(shop,Vector3(x,.91,3.66),.54,.085,"#bb905f")
+        for side in [-1,1]:
+            _round(shop,Vector3(x+side*.69,.32,3.66),.24,.47,trim)
+    _person(shop.position+Vector3(1.83,.1,2.85),"guest",["#796858","#515a65","#826555"][i%3])

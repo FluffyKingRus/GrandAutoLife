@@ -13,6 +13,7 @@ var voices: Dictionary = {}
 var horn_time := 0.0
 
 func _ready() -> void:
+    add_child(tour_fx)
     for cue in LEVELS:
         var voice := AudioStreamPlayer.new()
         voice.name = cue
@@ -54,6 +55,7 @@ func _loop(cue: String, audible: bool) -> void:
     elif not audible and voice.playing:voice.stop()
 
 func silence() -> void:
+    tour_fx.stop()
     horn_time = 0.0
     for voice: AudioStreamPlayer in voices.values():voice.stop()
 
@@ -61,9 +63,19 @@ func _process(delta: float) -> void:
     if not story.sound_enabled:return
     var car = story.chassis
     var driving: bool = car.driving and not car.water.active
-    var in_city: bool = story.location in ["town","site"] or car.driving
-    _loop("yard",story.location in ["yard","club"])
-    _loop("market",story.location=="market")
+    var touring:bool=story.location=="intro"
+    if not touring and tour_fx.playing:tour_fx.stop()
+    var in_city: bool = story.location in ["town","site","intro"] or car.driving
+    voices.city.volume_db=-23. if touring else LEVELS.city
+    for cue in ["yard","market"]:
+        var active:bool=story.location==cue or (cue=="yard" and story.location=="club")
+        if touring:
+            var d:float=world._display_focus.distance_to(tour_sources.get(cue,Vector2.INF))
+            active=d<30.
+            voices[cue].volume_db=lerpf(voices[cue].volume_db,LEVELS[cue]-4.-minf(45.,d*1.55),1.-exp(-delta*6.))
+        else:
+            voices[cue].volume_db=LEVELS[cue]
+        _loop(cue,active)
     var slip: float = absf(car.lateral_speed)
     var drifting: bool = driving and car.drift_left>0 and car.speed>2 and slip>.55
     var braking: bool = driving and not drifting and ((car.speed>.6 and car._held("car_brake")) or (absf(car.speed)>.6 and car._held("car_handbrake")))
@@ -100,6 +112,14 @@ func _process(delta: float) -> void:
     horn_time = maxf(0.0,horn_time-delta)
     _loop("horn",(in_city and horn_time>0) or (driving and car._held("car_horn")))
 
+var tour_sources:Dictionary={}
+var tour_fx:=AudioStreamPlayer.new()
+func visit(cue:String) -> void:
+    if story.location!="intro" or not is_processing() or not story.sound_enabled:return
+    tour_fx.stream=voices[cue].stream
+    tour_fx.volume_db=minf(-18.,LEVELS[cue])
+    tour_fx.play()
+
 var calls := 2.
 var swell := 0.
 var nearby := 1.
@@ -120,7 +140,7 @@ func _neighborhood(listener: Vector2, delta: float) -> void:
     if distance<22. and swell<=0.:
         swell=randf_range(7.,13.)
         _effect("surf")
-    if nearby>0.:return
+    if story.location=="intro" or nearby>0.:return
     nearby=1.
     for id in story.trade.sites:
         var pos: Vector3=story.trade.sites[id]

@@ -8,15 +8,14 @@ const LINES := [
     "Знакомься. Это твоя новая жизнь\nв Заколдобино."
 ]
 var sky:=ShaderMaterial.new()
-const Preview = preload("res://ui/hero_preview.gd")
-var figure:Preview
+var figure:TextureRect
 var caption:Label
 var flash:ColorRect
-var model:Node3D
 
-func setup(hero:Node3D) -> void:
+
+func setup() -> void:
     layer=51
-    figure=Preview.new()
+    figure=TextureRect.new()
     caption=Label.new()
     flash=ColorRect.new()
     var field:=ColorRect.new()
@@ -25,28 +24,10 @@ func setup(hero:Node3D) -> void:
     sky.shader=preload("res://prologue/tunnel.gdshader")
     field.material=sky
     add_child(figure)
-    figure.setup(hero)
-    figure.custom_minimum_size=Vector2.ZERO
-    figure.viewport.transparent_bg=true
-    figure.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var eye:=figure.viewport.get_camera_3d()
-    eye.position=Vector3(0,2.4,-2.8)
-    eye.look_at(Vector3.ZERO,Vector3.UP)
-    eye.size=3.45
-    model=figure.model
-    for side in ["L","R"]:
-        model.get_node("Eye"+side).hide()
-        var lid:=model.get_node("Iris"+side) as MeshInstance3D
-        lid.scale=Vector3(.034,.004,.007)
-    model.get_node("ArmL").rotation.z=-.42
-    model.get_node("ArmR").rotation.z=.34
-    model.get_node("HipL/KneeL").rotation.x=-.19
-    model.get_node("HipL").rotation.x=.16
-    var rim:=DirectionalLight3D.new()
-    eye.get_parent().add_child(rim)
-    rim.light_color=Color("#ffdfac")
-    rim.light_energy=1.65
-    rim.rotation_degrees=Vector3(-19,0,0)
+    figure.texture=preload("res://prologue/traveller.png")
+    figure.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    figure.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    figure.mouse_filter=Control.MOUSE_FILTER_IGNORE
     add_child(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -63,11 +44,11 @@ func update_time(t:float) -> void:
     sky.set_shader_parameter("elapsed",t)
     sky.set_shader_parameter("ratio",area.aspect())
     var travel:=smoothstep(.55,16.9,t)
-    var size3:=lerpf(1.,.05,travel)
-    model.rotation=Vector3(1.34+.16*travel,.25*sin(.32*t),.15*cos(t*.46))
-    model.scale=Vector3.ONE*size3
-    var center:=Vector3(.09*sin(t*.71),0.,lerpf(-.39,.96,travel))
-    model.position=center-model.basis.y*.92
+    var height:=minf(area.y*.65,area.x*1.52)*lerpf(1.,.04,travel)
+    figure.size=Vector2(height*.563,height)
+    figure.pivot_offset=figure.size*.5
+    figure.position=area*Vector2(.5+.037*sin(t*.71),lerpf(.402,.32,travel))-figure.pivot_offset
+    figure.rotation=.085*cos(t*.46)
     figure.modulate.a=1.-smoothstep(14.,16.6,t)
     var index:=mini(3,int(t/4.15))
     var age:=t-4.15*index

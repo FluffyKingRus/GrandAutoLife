@@ -297,8 +297,7 @@ func _physics_process(delta: float) -> void:
                 if obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
                     var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
                     if obstacle.day>=0 and world.has_node("Civic"):
-                        story.registry.data.fine+=[50,100,200,500,500,1000,350][obstacle.kind]
-                        if story.registry.data.fine>=3000:
+                        if story.registry.charge_damage(obstacle.kind):
                             world.get_node("Civic").seize(false)
                             return
                     if obstacle.collision_layer!=0:speed=0
