@@ -1,6 +1,6 @@
 {
-  "build": "044",
+  "build": "045",
   "map": "coastal-town",
-  "reason": "Portrait coastal driving prologue, wine-red Skyline R34, terrain, destruction and Chapter 1 transition",
-  "source_commit": "f5e0fd17bace6e0b7733645a509b11e468c2c472"
+  "reason": "Post-crash tunnel and city tour, hero portrait, articulated residents and gear-dependent engine mix",
+  "source_commit": "263a7e9a1055ee76d45976daf2f584ee82598411"
 }
