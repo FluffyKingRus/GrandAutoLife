@@ -87,7 +87,16 @@ func make_audio() -> void:
             play(key)
 
 func play(key:String) -> void:
-    if hud.story.sound_enabled:audio[key].play()
+    # Match GameAudio: the headless driver has no output device to drain loops.
+    if DisplayServer.get_name()!="headless" and hud.story.sound_enabled:
+        audio[key].play()
+
+func stop_audio() -> void:
+    for channel in audio.values():
+        channel.stop()
+
+func _exit_tree() -> void:
+    stop_audio()
 
 func make_card() -> void:
     splash.layer=50
@@ -313,7 +322,7 @@ func fall(dt:float) -> void:
     if clock>=5.2:
         phase=Phase.CHAPTER
         clock=0.
-        for channel in audio.values():channel.stop()
+        stop_audio()
         camera.cull_mask = 0
         splash.show()
         print("PROLOGUE_CHAPTER impacts=",impact_count)
