@@ -1,6 +1,6 @@
 {
-  "build": "043",
+  "build": "044",
   "map": "coastal-town",
-  "reason": "Garage and profile redesign, driving HUD and camera, shared evening lighting, service navigation and compact plate controls",
-  "source_commit": "34b47c191494382002018a4b3bcd1aa17fd08fff"
+  "reason": "Portrait coastal driving prologue, wine-red Skyline R34, terrain, destruction and Chapter 1 transition",
+  "source_commit": "a61a7679000280f1050bf7aa5540c49dd65608c6"
 }
