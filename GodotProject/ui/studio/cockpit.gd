@@ -37,11 +37,20 @@ func attach(host) -> void:
         buttons[name]=Atlas.hit(self,Rect2(),name,action.bind(name))
     buttons["МагазинV"]=Atlas.hit(self,Rect2(),"Воссены",action.bind("Магазин"))
 
+func setup_ride(prologue:bool) -> void:
+    for key in buttons:
+        buttons[key].visible = not prologue or key == "Фары"
+    hud.drive_exit.visible = not prologue
+    if is_instance_valid(beam):beam.queue_free()
+    beam = null
+    active = false
+    queue_redraw()
+
 func action(page:String) -> void:
     if page=="Фары":
         if not is_instance_valid(beam):
             beam=SpotLight3D.new()
-            hud.story.chassis.add_child(beam)
+            hud.drive_target().add_child(beam)
             beam.position=Vector3(0,.8,-1.85)
             beam.rotation_degrees.x=-9
             beam.spot_range=23
@@ -115,7 +124,8 @@ func _draw() -> void:
     if not is_instance_valid(hud):return
     var s=hud.story
     var p=hud.player
-    var car=s.chassis
+    var car=hud.drive_target()
+    var prologue:bool=is_instance_valid(hud.prologue_car)
     drawing_meter=true
     var y:=0.
     draw_set_transform(Vector2(295.*(1.-meter_scale),cluster),0,Vector2.ONE*meter_scale)
@@ -137,12 +147,17 @@ func _draw() -> void:
     txt("N" if speed<.4 else ("R" if car.speed<0 else "D"),295,y+177,22,Gold)
     txt("%d°C"%roundi(car.temperature),137,y+99,19)
     line_bar(47,y+115,117,car.temperature/120.,Color.ORANGE_RED if car.temperature>=100 else Color.GREEN_YELLOW)
-    draw_texture_rect_region(Atlas.CAR,Rect2(42,y+134,30,29),Rect2(673,16,45,46))
-    txt(hud.Metal.amount(s.trade.price(s,"Автосалон")),125,y+151,17,Color.WHITE,103)
-    txt("Рыночная стоимость",106,y+173,13,Gold,139)
-    txt("%d%%"%s.district.state.fuel,497,y+99,19)
-    line_bar(426,y+115,116,s.district.state.fuel/100.,Color.GREEN_YELLOW)
-    txt("%d%%"%s.car_condition(),508,y+151,19)
+    if prologue:
+        txt("%d"%roundi(car.rpm),107,y+151,19)
+        txt("об/мин",107,y+173,14,Gold)
+    else:
+        draw_texture_rect_region(Atlas.CAR,Rect2(42,y+134,30,29),Rect2(673,16,45,46))
+        txt(hud.Metal.amount(s.trade.price(s,"Автосалон")),125,y+151,17,Color.WHITE,103)
+        txt("Рыночная стоимость",106,y+173,13,Gold,139)
+    var fuel:float=100. if prologue else s.district.state.fuel
+    txt("%d%%"%fuel,497,y+99,19)
+    line_bar(426,y+115,116,fuel/100.,Color.GREEN_YELLOW)
+    txt("%d%%"%(car.condition if prologue else s.car_condition()),508,y+151,19)
     txt("Состояние авто",487,y+173,13,Gold,127)
     draw_set_transform(Vector2.ZERO)
     drawing_meter=false
@@ -161,6 +176,7 @@ func _draw() -> void:
         var off:=y-206+72*i
         plate(Rect2(497,off,80,61),false,active if i==0 else hud.drive_buttons["car_horn" if i==1 else "car_handbrake"].button_pressed)
         icon(["lamp","horn","handbrake"][i],537,off+34,49,Color("#ff624e") if i==2 else (Color.WHITE if i==0 and active else Gold))
+    if prologue:return
     top(s,p)
     var msg:String=hud.drive_notice.text.get_slice("\n",0)
     if not msg.is_empty() and not msg.begins_with("Обзор"):

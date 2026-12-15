@@ -63,6 +63,7 @@ enum Labels { ALL, SMART, OFF }
 var label_mode := Labels.SMART
 var preferences := ConfigFile.new()
 var waterfront := preload("res://world/waterfront.gd").new()
+@export var start_with_prologue := false
 var new_profile := false
 var speaking_intro := false
 var tour: Tween
@@ -444,10 +445,46 @@ func _wallet() -> void:
         money.text = "%s ₽  ·  %d V\nРепутация %d" % [player.rubles,player.vossens,story.reputation]
 
 func _start() -> void:
+    if start_with_prologue and str(story.profile.name).is_empty() and not story.save_blocked and not story.prologue_complete:
+        _start_prologue()
+        return
     go("town")
     if str(story.profile.name).is_empty():
         new_profile = true
         _open_external("Создание персонажа","profile","town")
+
+func _start_prologue() -> void:
+    page = "prologue"
+    story.location = page
+    external = false
+    hide()
+    world.hide()
+    world.get_node("GameAudio").silence()
+    world.process_mode = PROCESS_MODE_DISABLED
+    var ride = load("res://prologue/ride.gd").new()
+    ride.name = "Prologue"
+    ride.process_mode = PROCESS_MODE_ALWAYS
+    ride.finished.connect(_arrive_in_town, CONNECT_ONE_SHOT)
+    get_parent().add_child(ride)
+    hud.process_mode = PROCESS_MODE_ALWAYS
+    hud.prologue_car = ride
+    hud.set_driving(true)
+    hud.cockpit.setup_ride(true)
+    hud.show()
+
+func _arrive_in_town() -> void:
+    hud.hide()
+    hud.set_driving(false)
+    hud.cockpit.setup_ride(false)
+    hud.prologue_car = null
+    hud.process_mode = PROCESS_MODE_INHERIT
+    world.process_mode = PROCESS_MODE_INHERIT
+    world.camera.make_current()
+    player.vossens = 0
+    story.prologue_complete = true
+    story._save()
+    show()
+    _start()
 
 func _show_reward_info() -> void:
     result = "Скоро можно будет заработать денежек всего лишь за просмотр рекламы"

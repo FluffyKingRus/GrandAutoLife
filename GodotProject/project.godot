@@ -4,7 +4,7 @@ config_version=5
 boot_splash/image="res://ui/russo.png"
 boot_splash/bg_color=Color(0.06,0.08,0.09,1)
 config/name="GrandAutoLife"
-run/main_scene="res://town.tscn"
+run/main_scene="res://career.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 [audio]
 general/text_to_speech=true

@@ -8,3 +8,10 @@ The mixes use metal, plate, tin, glass, soft and wood impacts and concrete foots
 with additional synthesized ambience. Brake, skid and splash sounds are synthesized.
 
 Bird calls, soft surf and counter bells are original synthesized effects (041).
+
+## Opening drive
+
+The prologue uses filtered excerpts from the project owner's supplied reference
+`7039335016934520407.mp4`. The motor and road noise loops use 20.50–21.92 s and
+21.00–22.00 s respectively. The fence impact uses 1.57–2.77 s and the gulls
+use 16.95–19.28 s. These excerpts are specific to this project.

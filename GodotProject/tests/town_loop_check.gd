@@ -14,12 +14,17 @@ func _initialize() -> void:
 
 func run_loop() -> bool:
     await process_frame
-    var town = load("res://town.tscn").instantiate()
+    var town = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
     root.add_child(town)
     await process_frame
     var ui = town.get_node("GameUI/Locations")
     var story = town.get_node("Story")
     var player = town.get_node("Player")
+    check(ui.page=="prologue" and ui.hud.drive_group.visible and not town.visible,"New career starts at the wheel")
+    var ride=town.get_node("GameUI/Prologue")
+    ride.finish()
+    await process_frame
+    check(player.vossens==0 and player.rubles==0 and story.items.is_empty(),"Arrival without resources")
     var cues: Array[String] = []
     story.sound_requested.connect(func(cue):cues.append(cue))
     check(ui.page == "town" and ui.external and town.visible,"New profile over town")

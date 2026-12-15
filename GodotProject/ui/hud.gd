@@ -65,6 +65,11 @@ var nav_shell: PanelContainer
 var overlay: PanelContainer
 var drive_group: Control
 var cockpit
+var prologue_car: Node3D
+
+func drive_target() -> Node3D:
+    return prologue_car if is_instance_valid(prologue_car) else story.get("chassis")
+
 var drive_info: PanelContainer
 var drive_speed: Label
 var drive_temp: Label
@@ -434,7 +439,7 @@ func _make_drive() -> void:
     cockpit.attach(self)
     drive_group.hide()
 func set_driving(value: bool) -> void:
-    drive_fingers.clear()
+    for id in drive_fingers.keys():_drive_release(id)
     if value:
         _close()
         main_group.hide()
@@ -450,6 +455,9 @@ func _process(delta: float) -> void:
     drive_refresh+=delta
     if drive_refresh<.12:return
     drive_refresh=0.0
+    if is_instance_valid(prologue_car):
+        cockpit.queue_redraw()
+        return
     var car: Node=story.get("chassis")
     var speed:=float(car.get("speed"))
     cockpit.queue_redraw()
@@ -462,14 +470,14 @@ func _process(delta: float) -> void:
         drive_notice.text += "\nОбкатка · %d / 50 м" % story.trial_meters
 func _drive_press(id: int, action: String) -> void:
     drive_fingers[id]=action
-    story.get("chassis").call("set_hold",action,true)
+    drive_target().call("set_hold",action,true)
     (drive_buttons[action] as Button).set_pressed_no_signal(true)
 func _drive_release(id: int) -> void:
     if not drive_fingers.has(id):return
     var action:=str(drive_fingers[id])
     drive_fingers.erase(id)
     var held:=action in drive_fingers.values()
-    story.get("chassis").call("set_hold",action,held)
+    drive_target().call("set_hold",action,held)
     (drive_buttons[action] as Button).set_pressed_no_signal(held)
 func _drive_input(event: InputEvent) -> void:
     var id:=-999
@@ -512,7 +520,8 @@ func _drive_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(drive_group):
         for id in drive_fingers.keys():_drive_release(int(id))
-        if is_instance_valid(story) and bool(story.call("is_driving")):story.get("chassis").call("clear_input")
+        if is_instance_valid(prologue_car):prologue_car.clear_input()
+        elif is_instance_valid(story) and bool(story.call("is_driving")):story.get("chassis").call("clear_input")
 func _enter_car() -> void:
     if bool(story.call("enter_car")):return
     _refresh_sheet(current_page)
@@ -738,8 +747,7 @@ func _open(page: String) -> void:
             overlay_body.add_child(error)
             var danger:=_action("Удалить и начать заново",func():
                 if bool(story.call("reset_progress")):
-                    if get_parent().has_node("Locations"):get_node("../Locations").new_profile = true
-                    _open("Создание персонажа")
+                    get_tree().reload_current_scene.call_deferred()
                 else:error.text=str(story.get("save_status")),false)
             danger.add_theme_color_override("font_color",Color("#ffb3a5"))
         "Ещё":

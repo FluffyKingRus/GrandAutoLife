@@ -52,6 +52,7 @@ var pile_day := 1
 const TRIAL_METERS := 50.0
 const QUEST_REWARDS := {"trial":150, "deal":250}
 var trial_meters := 0.0
+var prologue_complete := false
 var claimed: Dictionary = {}
 const REQUIRED={"engine":1,"suspension":1,"wheel":4,"seat":1}
 const COMPLETE={"engine":1,"suspension":1,"wheel":4,"seat":1,"battery":1,"starter":1,"radiator":1,"doors":1}
@@ -864,6 +865,7 @@ func reset_progress() -> bool:
     dialogue_index=-1
     next_item_id=1
     trial_meters = 0.0
+    prologue_complete=false
     claimed.clear()
     business=Business.new()
     trade.restore({})
@@ -898,7 +900,7 @@ func reset_progress() -> bool:
     world.set("_distance",38.0)
     return true
 func capture() -> Dictionary:
-    return {"registry":registry.data.duplicate(true),"career":career.data.duplicate(true),"firms":firms.snapshot(),"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
+    return {"prologue_complete":prologue_complete,"registry":registry.data.duplicate(true),"career":career.data.duplicate(true),"firms":firms.snapshot(),"fleet":fleet.snapshot(),"district":district.state,"club":club.snapshot(),"reputation":reputation,"drift_record":drift_record,"guided":guided,"auto_trade":trade.snapshot(),"drive_distance":world.drive_distance,"sound_enabled":sound_enabled,"trial_meters":trial_meters,"claimed":claimed.duplicate(),"version":Saves.VERSION,"business":business.snapshot(),"car":chassis.call("snapshot"),"economy":economy.snapshot(),"pile_day":pile_day,"remaining":remaining.duplicate(true),"installed":installed.duplicate(true),"carried":carried.duplicate(true),"next_item_id":next_item_id,"profile":profile.duplicate(true),"stage":stage,"items":items.duplicate(true),"searched":searched.duplicate(),"stats":{"age":player.get("age"),"level":player.get("level"),"xp":player.get("xp"),"xp_goal":player.get("xp_goal"),"rubles":player.get("rubles"),"vossens":player.get("vossens")}}
 func _save() -> bool:
     if save_blocked:
         save_status="Сохранение недоступно: файл более новой версии."
@@ -922,6 +924,7 @@ func _restore() -> void:
         save_status="Сохранение из более новой версии."
         return
     if data.is_empty():return
+    prologue_complete = bool(data.get("prologue_complete",true))
     sound_enabled = bool(data.get("sound_enabled",true))
     world.drive_distance = clampf(float(data.get("drive_distance",world.DRIVE_DEFAULT_DISTANCE)),world.DRIVE_MIN_DISTANCE,world.MAX_DISTANCE)
     trial_meters = clampf(float(data.get("trial_meters",0)),0,TRIAL_METERS)

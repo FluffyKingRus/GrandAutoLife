@@ -15,6 +15,7 @@ const PITCH := deg_to_rad(35.0)
 const INITIAL_DISTANCE := 280.0
 const MIN_DISTANCE := 8.0
 const DRIVE_MIN_DISTANCE := 7.5
+const DRIVE_PITCH := deg_to_rad(13.0)
 const DRIVE_DEFAULT_DISTANCE := 17.0
 const REVERSE_DELAY := 4.0
 const TURN_RATE := 2.3
@@ -174,7 +175,7 @@ func _apply_camera() -> void:
 
 func _draw_camera() -> void:
     var driving:bool=$Player.in_car
-    var tilt:=deg_to_rad(13.0) if driving else PITCH
+    var tilt:=DRIVE_PITCH if driving else PITCH
     camera.rotation=Vector3(-tilt,_display_yaw,0.)
     $Sun.directional_shadow_max_distance=clampf(_display_distance*3.,60.,420.)
     if is_instance_valid(_compass):
