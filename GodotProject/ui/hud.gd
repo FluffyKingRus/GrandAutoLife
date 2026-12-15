@@ -1040,6 +1040,14 @@ func _profile_form() -> void:
     form.name="IdentityRow"
     form.add_theme_constant_override("separation",12)
     overlay_body.add_child(form)
+    if get_parent().has_node("Locations"):
+        var portrait:=TextureRect.new()
+        portrait.texture=preload("res://ui/hero.png")
+        portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        portrait.custom_minimum_size.y=310
+        portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        overlay_body.add_child(portrait)
     var left:=_surface(form,"NameCard")
     (left.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
     var right:=_surface(form,"RegionCard")

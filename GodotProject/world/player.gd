@@ -100,14 +100,24 @@ func _ball(parent: Node3D,id: String,p: Vector3,d: Vector3,m: Material) -> MeshI
     mesh.radial_segments=12
     mesh.rings=7
     return _part(parent,id,mesh,p,d,m)
-func _taper(parent: Node3D,id: String,p: Vector3,h: float,r0: float,r1: float,depth: float,m: Material) -> MeshInstance3D:
-    var mesh:=CylinderMesh.new()
-    mesh.top_radius=r1
-    mesh.bottom_radius=r0
-    mesh.height=h
-    mesh.radial_segments=10
-    mesh.rings=1
-    return _part(parent,id,mesh,p,Vector3(1,1,depth),m)
+# Horizontal contours in metres: height, half-width, depth, fore/aft offset.
+func _contours(parent:Node3D,id:String,rows:Array,mat:Material) -> MeshInstance3D:
+    var surface:=SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    const SIDES:=16
+    for j in rows.size():
+        var row:Vector4=rows[j]
+        for i in SIDES:
+            var a:=TAU*i/SIDES
+            surface.add_vertex(Vector3(row.y*cos(a),row.x,row.w+row.z*sin(a)))
+            if j==0:continue
+            var k:=j*SIDES+i
+            var next:=j*SIDES+(i+1)%SIDES
+            for index in [k-SIDES,next-SIDES,k,next-SIDES,next,k]:
+                surface.add_index(index)
+    surface.generate_normals()
+    return _part(parent,id,surface.commit(),Vector3.ZERO,Vector3.ONE,mat)
+
 func _joint(parent: Node3D,id: String,p: Vector3) -> Node3D:
     var n:=Node3D.new()
     n.name=id
@@ -125,32 +135,51 @@ func _make_model() -> void:
     var sole:=_mat("#9b9686")
     var eye:=_mat("#302820")
     _ball(visual,"Hips",Vector3(0,.88,0),Vector3(.34,.21,.23),denim)
-    _taper(visual,"Hoodie",Vector3(0,1.14,0),.48,.166,.225,.66,hoodie)
-    _ball(visual,"Shoulders",Vector3(0,1.34,0),Vector3(.45,.19,.28),hoodie)
-    _ball(visual,"Hood",Vector3(0,1.38,.11),Vector3(.27,.20,.22),dark)
-    _ball(visual,"Pocket",Vector3(0,1.02,-.115),Vector3(.22,.14,.045),dark)
-    _taper(visual,"Neck",Vector3(0,1.46,0),.15,.077,.076,.95,skin)
-    _ball(visual,"Face",Vector3(0,1.64,-.006),Vector3(.25,.30,.24),skin)
-    _ball(visual,"Hair",Vector3(0,1.73,.018),Vector3(.257,.14,.244),hair)
-    _ball(visual,"Nose",Vector3(0,1.63,-.123),Vector3(.052,.055,.048),skin)
+    _contours(visual,"Hoodie",[
+        Vector4(.84,.152,.108,0),Vector4(.89,.181,.122,0),
+        Vector4(.94,.193,.14,0),Vector4(1.05,.172,.127,0),
+        Vector4(1.21,.19,.139,-.006),Vector4(1.33,.225,.129,0),
+        Vector4(1.39,.214,.105,0),Vector4(1.447,.086,.084,0)],hoodie)
+    _ball(visual,"Hood",Vector3(0,1.391,.084),Vector3(.302,.192,.212),dark)
+    _ball(visual,"Neck",Vector3(0,1.465,0),Vector3(.146,.224,.15),skin)
+    _contours(visual,"Face",[
+        Vector4(1.502,.034,.052,-.049),Vector4(1.535,.078,.099,-.017),
+        Vector4(1.6,.105,.115,-.009),Vector4(1.674,.11,.119,0),
+        Vector4(1.736,.105,.116,.002),Vector4(1.782,.045,.055,.01)],skin)
+    _ball(visual,"Hair",Vector3(0,1.728,.026),Vector3(.243,.15,.25),hair)
+    _ball(visual,"Nape",Vector3(0,1.658,.09),Vector3(.196,.16,.098),hair)
+    for i in 7:
+        var lock:=_ball(visual,"Fringe"+str(i),Vector3((i-3)*.029,1.734+.019*sin(i*.68),-.079),Vector3(.069,.085,.093),hair)
+        lock.rotation.z=-.66
+    _ball(visual,"Nose",Vector3(0,1.616,-.122),Vector3(.036,.054,.04),skin)
+    _ball(visual,"Mouth",Vector3(0,1.566,-.121),Vector3(.068,.009,.008),_mat("#8c5142"))
     for side in [-1,1]:
         var suffix: String="L" if side<0 else "R"
-        _ball(visual,"Ear"+suffix,Vector3(side*.123,1.63,0),Vector3(.045,.075,.05),skin)
-        _ball(visual,"Eye"+suffix,Vector3(side*.048,1.665,-.116),Vector3(.028,.022,.012),eye)
-        var hip:=_joint(visual,"Hip"+suffix,Vector3(side*.103,.87,0))
-        var knee:=_joint(hip,"Knee"+suffix,Vector3(0,-.39,0))
+        _ball(visual,"Ear"+suffix,Vector3(side*.108,1.62,0),Vector3(.033,.065,.038),skin)
+        _ball(visual,"Eye"+suffix,Vector3(side*.043,1.644,-.113),Vector3(.036,.015,.013),_mat("#f1dfca"))
+        _ball(visual,"Iris"+suffix,Vector3(side*.043,1.644,-.12),Vector3(.015,.016,.009),eye)
+        _ball(visual,"Brow"+suffix,Vector3(side*.045,1.666,-.11),Vector3(.052,.011,.014),hair).rotation.z=side*.09
+        _ball(visual,"Cord"+suffix,Vector3(side*.052,1.298,-.134),Vector3(.009,.186,.01),sole).rotation.z=-side*.11
+        _ball(visual,"Collar"+suffix,Vector3(side*.085,1.402,-.046),Vector3(.109,.092,.203),hoodie).rotation.y=-side*.32
+        var hip:=_joint(visual,"Hip"+suffix,Vector3(side*.093,.883,0))
+        var knee:=_joint(hip,"Knee"+suffix,Vector3(0,-.415,0))
         legs.append(hip)
         knees.append(knee)
-        _taper(hip,"Thigh",Vector3(0,-.19,0),.40,.075,.102,.94,denim)
-        _taper(knee,"Shin",Vector3(0,-.18,0),.36,.063,.078,.90,denim)
-        _ball(knee,"Shoe",Vector3(0,-.37,-.061),Vector3(.153,.14,.285),shoes)
-        _ball(knee,"Sole",Vector3(0,-.424,-.061),Vector3(.16,.047,.29),sole)
-        var shoulder:=_joint(visual,"Arm"+suffix,Vector3(side*.218,1.34,0))
-        shoulder.rotation.z=side*.09
+        _contours(hip,"Thigh",[Vector4(-.46,.059,.059,0),Vector4(-.396,.072,.077,-.012),
+            Vector4(-.26,.084,.093,-.012),Vector4(-.105,.096,.117,0),Vector4(.044,.085,.1,.006)],denim)
+        _contours(knee,"Shin",[Vector4(-.374,.059,.064,0),Vector4(-.326,.064,.073,0),
+            Vector4(-.248,.058,.068,0),Vector4(-.12,.074,.089,.015),Vector4(.016,.073,.076,-.008)],denim)
+        _ball(knee,"Shoe",Vector3(0,-.378,-.049),Vector3(.144,.144,.28),shoes)
+        _ball(knee,"Sole",Vector3(0,-.431,-.054),Vector3(.152,.054,.291),sole)
+        var shoulder:=_joint(visual,"Arm"+suffix,Vector3(side*.215,1.345,0))
+        shoulder.rotation.z=side*.072
         arms.append(shoulder)
-        _taper(shoulder,"Sleeve",Vector3(0,-.22,0),.43,.059,.085,.95,hoodie)
-        _taper(shoulder,"Cuff",Vector3(0,-.435,0),.08,.056,.06,1.0,dark)
-        _ball(shoulder,"Hand",Vector3(0,-.49,0),Vector3(.109,.14,.096),skin)
+        _contours(shoulder,"Sleeve",[Vector4(-.528,.045,.05,-.049),Vector4(-.466,.058,.066,-.031),
+            Vector4(-.34,.073,.079,.006),Vector4(-.295,.069,.073,.016),Vector4(-.18,.076,.076,.009),
+            Vector4(-.03,.083,.086,0),Vector4(.037,.062,.07,0),Vector4(.06,.001,.001,0)],hoodie)
+        _ball(shoulder,"Cuff",Vector3(0,-.518,-.048),Vector3(.106,.085,.116),dark)
+        _ball(shoulder,"Hand",Vector3(0,-.602,-.065),Vector3(.078,.158,.095),skin)
+        _ball(shoulder,"Thumb",Vector3(-side*.029,-.588,-.103),Vector3(.039,.08,.037),skin)
     # Ground locator, kept small and separate from collision.
     var ring:=TorusMesh.new()
     ring.inner_radius=.31
@@ -163,12 +192,8 @@ func _make_model() -> void:
 func set_joystick(value: Vector2) -> void:
     joystick=value.limit_length(1.0)
 func apply_appearance(outfit: int,hair: int) -> void:
-    var clothes:=_mat(["#657158","#475b83","#985746","#45474d"][posmod(outfit,4)])
-    var hair_mat:=_mat(["#49382c","#242424","#ad835a","#8a4c34"][posmod(hair,4)])
-    for node in visual.find_children("*","MeshInstance3D",true,false):
-        var mesh:=node as MeshInstance3D
-        if String(mesh.name) in ["Hoodie","Shoulders","Sleeve"]:mesh.material_override=clothes
-        elif String(mesh.name)=="Hair":mesh.material_override=hair_mat
+    preload("res://world/people.gd").dress(visual,Color(["#657158","#475b83","#985746","#45474d"][posmod(outfit,4)]),hair)
+
 func set_waypoints(path: Array[Vector3]) -> void:
     if not controls_enabled or path.is_empty():return
     waypoints=path.duplicate()

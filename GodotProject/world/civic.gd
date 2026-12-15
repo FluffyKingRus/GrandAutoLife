@@ -301,8 +301,6 @@ func sync():
         door.get_child(-1).collision_layer=1 if door.visible else 0
 
 func _walker(index:int):
-    var root:=Node3D.new()
-    add_child(root)
     var a:Vector3
     var b:Vector3
     if index<CROSSINGS.size():
@@ -316,12 +314,8 @@ func _walker(index:int):
         a=lot.to_global(Vector3(-5,.07,z))
         b=lot.to_global(Vector3(5,.07,z))
     var tint:String=["#eb7446","#3285b3","#e6af36","#4fa887","#923e64"][index%5]
-    block(root,Vector3(0,1,0),Vector3(.47,.68,.31),tint)
-    block(root,Vector3(0,1.52,0),Vector3(.36,.4,.36),"#edb488")
-    block(root,Vector3(0,1.73,0),Vector3(.4,.14,.42),INK if index%2 else tint)
-    for side in [-1,1]:
-        block(root,Vector3(side*.13,.36,0),Vector3(.17,.69,.22),INK)
-        block(root,Vector3(side*.3,1,0),Vector3(.12,.57,.17),tint)
+    var root:=preload("res://world/people.gd").resident(ui.player.visual,tint,index)
+    add_child(root)
     root.position=a
     walkers.append({"node":root,"a":a,"b":b,"wait":index%7+1.,"moving":false})
 
@@ -352,7 +346,7 @@ func _physics_process(delta:float):
             body.look_at(w.b)
             body.position=body.position.move_toward(w.b,delta*1.52)
             var stride:=sin(body.position.distance_to(w.a)*5)*.49
-            for i in 4:body.get_child(i+3).rotation.x=stride*(1 if i in [0,3] else -1)
+            preload("res://world/people.gd").step(body,0. if body.position==w.b else stride)
             if body.position==w.b:
                 var temp=w.a
                 w.a=w.b

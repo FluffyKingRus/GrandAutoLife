@@ -139,21 +139,17 @@ func _park() -> void:
     _person(PARK+Vector3(-4,.05,2),"walk","#27a17d")
 
 func _person(at: Vector3, action: String, tint: String) -> void:
-    var body := _group(at)
-    _box(body,Vector3(0,1,0),Vector3(.45,.65,.28),tint)
-    _round(body,Vector3(0,1.53,0),.19,.36,tint)
-    var legs := []
-    for side in [-1,1]:
-        var leg := Node3D.new()
-        body.add_child(leg)
-        leg.position = Vector3(.13*side,.72,0)
-        _box(leg,Vector3(0,-.35,0),Vector3(.17,.7,.2),tint)
-        legs.append(leg)
-        _box(body,Vector3(.31*side,1.63 if action=="pull" else 1,0),Vector3(.14,.84,.15),tint)
+    var body:=preload("res://world/people.gd").resident(ui.player.visual,tint,get_child_count())
+    add_child(body)
+    body.position=at
     if action=="rest":
         body.rotation.x=PI*.5
-    else:
-        residents.append({"body":body,"action":action,"origin":at,"legs":legs})
+        body.position.y+=.14
+        return
+    for side in ["L","R"]:
+        if action=="pull":body.get_node("Arm"+side).rotation.x=PI
+        if action=="rider":body.get_node("Hip"+side).rotation.x=1.35
+    residents.append({"body":body,"action":action,"origin":at})
 
 func _process(delta: float) -> void:
     if not is_visible_in_tree():return
@@ -164,12 +160,12 @@ func _process(delta: float) -> void:
         var body: Node3D = person.body
         if person.action=="walk":
             body.position.x = person.origin.x + 2.3*sin(t*.5)
-            body.rotation.y = PI*.5*signf(cos(t*.5))
-            person.legs[0].rotation.x = .42*sin(t*5)
-            person.legs[1].rotation.x = -.42*sin(t*5)
+            body.rotation.y = -PI*.5*signf(cos(t*.5))
+            preload("res://world/people.gd").step(body,.42*sin(t*5))
         elif person.action=="guest":
             body.position.z=person.origin.z+1.35*smoothstep(.15,.95,sin(t*.45))
-            body.rotation.y=PI if cos(t*.45)<0 else 0.
+            body.rotation.y=PI if cos(t*.45)>0 else 0.
+            preload("res://world/people.gd").step(body,.28*sin(t*5) if sin(t*.45)>.15 and sin(t*.45)<.95 else 0.)
         else:
             body.position.y = person.origin.y + .2*(1+sin(t*3))
 

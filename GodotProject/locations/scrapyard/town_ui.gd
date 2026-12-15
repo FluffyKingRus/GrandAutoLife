@@ -448,6 +448,9 @@ func _start() -> void:
     if start_with_prologue and str(story.profile.name).is_empty() and not story.save_blocked and not story.prologue_complete:
         _start_prologue()
         return
+    if start_with_prologue and story.prologue_complete and str(story.profile.name).is_empty():
+        go("intro")
+        return
     go("town")
     if str(story.profile.name).is_empty():
         new_profile = true
@@ -884,6 +887,10 @@ func pick_place(point: Vector2) -> void:
                 return
 
 func enter_yard() -> void:
+    if page=="intro" and str(story.profile.name).is_empty():
+        dialog_line=0
+        _open_external("Создание персонажа","profile","dialog")
+        return
     result = ""
     if story.stage == 0:
         dialog_line = 0
@@ -1017,18 +1024,15 @@ func _dialog() -> void:
     _text(list,str(line.text),24)
     var face: Control
     if hero:
-        var avatar := preload("res://ui/hero_preview.gd").new()
-        frame.add_child(avatar)
-        avatar.setup(player.visual)
-        avatar.apply(story.profile.outfit,story.profile.hair)
-        avatar.viewport.transparent_bg=true
-        avatar.custom_minimum_size=Vector2.ZERO
-        var camera := avatar.viewport.get_camera_3d()
-        camera.size=1.04
-        camera.position.y=1.47
-        avatar.position=Vector2(446,492)
-        avatar.size=Vector2(168,168)
-        face=avatar
+        var portrait:=TextureRect.new()
+        portrait.texture=preload("res://ui/hero.png")
+        portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        portrait.position=Vector2(385,433)
+        portrait.size=Vector2(224,224)
+        portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        frame.add_child(portrait)
+        face=portrait
     else:
         face=Yard.sprite(frame,"owner",Rect2(28,492,168,168))
         face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED

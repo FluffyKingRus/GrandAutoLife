@@ -47,12 +47,4 @@ func setup(hero: Node3D) -> void:
     camera.current=true
 func apply(outfit: int,hair: int) -> void:
     if not is_instance_valid(model):return
-    var clothes:=StandardMaterial3D.new()
-    clothes.albedo_color=Color(["#657158","#475b83","#985746","#45474d"][posmod(outfit,4)])
-    clothes.roughness=.88
-    var hair_mat:=StandardMaterial3D.new()
-    hair_mat.albedo_color=Color(["#49382c","#242424","#ad835a","#8a4c34"][posmod(hair,4)])
-    for item in model.find_children("*","MeshInstance3D",true,false):
-        var mesh:=item as MeshInstance3D
-        if String(mesh.name) in ["Hoodie","Shoulders","Sleeve"]:mesh.material_override=clothes
-        elif String(mesh.name)=="Hair":mesh.material_override=hair_mat
+    preload("res://world/people.gd").dress(model,Color(["#657158","#475b83","#985746","#45474d"][posmod(outfit,4)]),hair)

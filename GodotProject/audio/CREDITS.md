@@ -15,3 +15,4 @@ The prologue uses filtered excerpts from the project owner's supplied reference
 `7039335016934520407.mp4`. The motor and road noise loops use 20.50–21.92 s and
 21.00–22.00 s respectively. The fence impact uses 1.57–2.77 s and the gulls
 use 16.95–19.28 s. These excerpts are specific to this project.
+The high-load engine layer uses a filtered loop from 35.00–36.38 s of the same recording.

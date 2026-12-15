@@ -62,13 +62,16 @@ func _initialize() -> void:
         ride._physics_process(1./60)
         frames+=1
     print("STRAIGHT ",frames," ticks speed=",ride.speed," y=",ride.position.y)
+    check(ride.gear>0,"Upshift at speed")
     check(ride.phase==ride.Phase.FALL,"Straight drive reaches jump")
     for i in 320:ride._physics_process(1./60)
-    check(ride.phase==ride.Phase.CHAPTER and ride.impact_count>0,"Impact and title")
+    check(ride.phase==ride.Phase.TUNNEL and ride.impact_count>0,"Impact and tunnel")
+    for i in 1050:ride._physics_process(1./60)
+    check(ride.phase==ride.Phase.CHAPTER,"Chapter after tunnel")
     for i in 255:
         if ride.phase==ride.Phase.DONE:break
         ride._physics_process(1./60)
-    check(ui.external and town.visible and town.camera.current,"Returned to town")
+    check(ui.page=="intro" and town.visible and town.camera.current,"Returned to town")
     check(ui.story.prologue_complete and ui.story.items.is_empty() and ui.player.vossens==0,"No prologue resources")
     await process_frame
     town.queue_free()

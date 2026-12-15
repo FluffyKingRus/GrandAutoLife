@@ -5,7 +5,8 @@ const Wake = preload("res://prologue/wake.gd")
 const Skyline = preload("res://prologue/skyline.glb")
 const Chapter = preload("res://prologue/chapter.png")
 const Map = preload("res://world/map.gd")
-enum Phase { DRIVE, FALL, CHAPTER, DONE }
+enum Phase { DRIVE, FALL, TUNNEL, CHAPTER, DONE }
+var tunnel:=preload("res://prologue/tunnel.gd").new()
 var phase := Phase.DRIVE
 var terrain := Coast.new()
 var wake := Wake.new()
@@ -18,6 +19,11 @@ var audio := {}
 var touch := {}
 var speed := 0.
 var rpm := 950.
+var gear := 0
+var shift_time := 0.
+var motor_time := 0.
+var throttle := 0.
+const SHIFT_SPEEDS := [7.6,13.4,19.5,25.8,34.5]
 var temperature := 43.
 var condition := 100
 var velocity := Vector3.ZERO
@@ -70,19 +76,21 @@ func _ready() -> void:
                     if mat.resource_name=="Lens":brake_material=lens
                     else:lamp_material=lens
     make_audio()
+    add_child(tunnel)
+    tunnel.hide()
     make_card()
     update_camera(0.)
     print("PROLOGUE_READY wheels=",wheels.size()," pitch=",camera.rotation_degrees.x)
 
 func make_audio() -> void:
-    for key in ["rev","grit","wood","gulls","surf","birds","horn","impact","bump","splash"]:
+    for key in ["rev","load","grit","wood","gulls","surf","birds","horn","impact","bump","splash"]:
         var channel := AudioStreamPlayer.new()
-        var custom:bool = key in ["rev","grit","wood","gulls"]
+        var custom:bool = key in ["rev","load","grit","wood","gulls"]
         channel.stream = load("res://prologue/"+key+".wav" if custom else "res://audio/"+key+".ogg")
         channel.volume_db = -8
         add_child(channel)
         audio[key]=channel
-        if key in ["rev","grit","surf","birds"]:
+        if key in ["rev","load","grit","surf","birds"]:
             channel.volume_db=-45
             play(key)
 
@@ -148,8 +156,18 @@ func _unhandled_input(event:InputEvent) -> void:
 
 func _physics_process(dt:float) -> void:
     clock+=dt
+    if phase==Phase.TUNNEL:
+        tunnel.update_time(clock)
+        if clock>=tunnel.END:
+            phase=Phase.CHAPTER
+            clock=0.
+            tunnel.hide()
+            splash.show()
+            print("PROLOGUE_CHAPTER impacts=",impact_count)
+        return
     if phase==Phase.CHAPTER:
-        card.modulate.a=smoothstep(.35,1.05,clock)*(1.-smoothstep(3.55,4.15,clock))
+        black.color=Color.WHITE.lerp(Color.BLACK,smoothstep(.0,.85,clock))
+        card.modulate.a=smoothstep(.0,.85,clock)*(1.-smoothstep(3.55,4.15,clock))
         if clock>4.18:finish()
         return
     if phase==Phase.DONE:return
@@ -256,11 +274,28 @@ func update_body(dt:float,slope:float,accel:float,braking:bool) -> void:
     if lamp_material:lamp_material.emission_energy_multiplier=3. if hud.cockpit.active else .0
 
 func sound(dt:float,gas:bool,shore:float) -> void:
-    var target:=950.+absf(speed)*168.+slide*105.+(1370. if gas else 0.)
-    rpm=lerpf(rpm,minf(target,7950.),1.-exp(-dt*(5. if gas else 3.)))
+    motor_time+=dt
+    shift_time=maxf(0.,shift_time-dt)
+    var road_speed:=absf(speed)
+    if shift_time<=0.:
+        var old_gear:=gear
+        if speed<0.:gear=0
+        elif gear<SHIFT_SPEEDS.size()-1 and road_speed>SHIFT_SPEEDS[gear]:gear+=1
+        elif gear>0 and road_speed<SHIFT_SPEEDS[gear-1]*.83:gear-=1
+        if gear!=old_gear:shift_time=.23
+    var drive:=smoothstep(.0,.17,.23-shift_time)
+    var effort:=clampf(.78+model.rotation.x*.8+slide*.025,.62,1.) if gas else .04
+    throttle=lerpf(throttle,effort*drive,1.-exp(-dt*12.))
+    var ratio:float=road_speed/SHIFT_SPEEDS[gear]
+    var target:=930.+ratio*5680.+slide*104.+throttle*480.
+    if airborne:target+=throttle*1450.
+    rpm=lerpf(rpm,clampf(target,930.,7820.),1.-exp(-dt*9.))
     temperature=move_toward(temperature,87. if gas else 72.,dt*1.3)
-    audio.rev.pitch_scale=.41+rpm*.000092
-    audio.rev.volume_db=lerpf(audio.rev.volume_db,-3. if gas else -12.,1.-exp(-dt*6.))
+    var surge:=sin(motor_time*2.7)+sin(motor_time*4.31)*.4
+    audio.rev.pitch_scale=.395+rpm*.000099+surge*.012
+    audio.rev.volume_db=-14.+throttle*10.-(1.-drive)*3.
+    audio.load.pitch_scale=.47+rpm*.000088-surge*.009
+    audio.load.volume_db=-37.+throttle*23.+surge*1.65+ratio*3.
     audio.grit.volume_db=-44.+minf(28.,absf(speed)+slide*.68)
     audio.grit.pitch_scale=.65+minf(1.,absf(speed)*.04)
     audio.surf.volume_db=-40.+31.*smoothstep(-52.,0.,shore)
@@ -309,6 +344,7 @@ func fall(dt:float) -> void:
         velocity.z*=.71
         impact_count+=1
         audio.rev.stop()
+        audio.load.stop()
         play("impact")
         if impact_count<=2:
             var bumper:=model.get_node("FrontBumper" if impact_count==1 else "RearBumper")
@@ -319,13 +355,14 @@ func fall(dt:float) -> void:
             plume.position=position
             plume.emitting=true
     audio.rev.volume_db-=dt*6.
+    audio.load.volume_db-=dt*9.
     if clock>=5.2:
-        phase=Phase.CHAPTER
+        phase=Phase.TUNNEL
         clock=0.
         stop_audio()
-        camera.cull_mask = 0
-        splash.show()
-        print("PROLOGUE_CHAPTER impacts=",impact_count)
+        camera.cull_mask=0
+        tunnel.show()
+        tunnel.setup(hud.player.visual)
 
 func finish() -> void:
     if phase==Phase.DONE:return
