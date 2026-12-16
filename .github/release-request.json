@@ -1,6 +1,6 @@
 {
-  "build": "045",
+  "build": "046",
   "map": "coastal-town",
-  "reason": "Post-crash tunnel and city tour, hero portrait, articulated residents and gear-dependent engine mix",
-  "source_commit": "263a7e9a1055ee76d45976daf2f584ee82598411"
+  "reason": "Chapter art, character setup, city tour audio, downtown plaza and destructible fence, 10000 damage limit",
+  "source_commit": "69e5dbce820b8c41fbcb404767c1179e93721333"
 }
