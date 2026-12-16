@@ -1,0 +1,18 @@
+# Town UI refactoring — after 053
+
+Baseline: 053 release commit e32660b0bbac6b8a32376b5e5cddc505560e0d9a; town_ui.gd contains 2164 lines and 127 functions. This branch is not a release.
+
+## Goal and constraints
+Single screen implementation, one owner for state, no duplicate legacy renderer. Preserve UI appearance, existing scene/node contracts, controls, economy, scenario and saved data. No new game features or publish request in this branch. Do not mix gameplay fixes with pure extraction. Keep callbacks used by tests and neighboring modules as thin delegates until their callers are migrated.
+
+## Stage 1
+Extract inventory view and actions (storage_view.gd), quest panel (quest_view.gd), common settings/finance/reset (shared_view.gd), collection (collection_view.gd) and route generation/drawing (route_view.gd) from Locations. Keep town_ui.gd as coordinator and existing state owner for this step; use explicit host APIs, no new second state. Existing guide.gd and arrivals.gd remain routing/arrival sources.
+
+Files: GodotProject/locations/scrapyard/town_ui.gd, GodotProject/ui/town/{storage_view,quest_view,shared_view,collection_view,route_view}.gd, .github/workflows/unified-ui.yml, this plan.
+Skills: godot-gdscript, godot-nodes-scenes, godot-ui-control and headless testing, pinned Godot 4.7.2. Acceptance: unchanged visuals/actions, no duplicate implementations, import/save integrity, Web export/browser startup; test inventory selection/scroll, finance/settings/reset, quests/collection, first trip, arrival and route. Report diagnostic failures without masking them.
+
+## Stage 2
+Move map pins/projection and picking to a map UI module; split camera/tour, yard/assembly, driving transitions/arrival triggers and lifecycle from town_ui. Consolidate arrival proximity and routing rules; separate persistent game state from ephemeral presentation. Move tutorial goal selection and stage transitions to one gameplay module (not screen rendering). Preserve existing APIs until references verified. Plan a separate test of each migrated subsystem before merging.
+
+## Known baseline issue
+053 diagnostic town_loop_check: sale sound count differs from old absolute expected count. Investigate cue source and assert per-transaction behavior, do not silently disable test. 12 other gameplay tests passed, required build checks passed. Real driving/route and audio perception still require manual acceptance.
