@@ -22,7 +22,13 @@ func run_loop() -> bool:
     var player = town.get_node("Player")
     check(ui.page=="prologue" and ui.hud.drive_group.visible and not town.visible,"New career starts at the wheel")
     var ride=town.get_node("GameUI/Prologue")
-    ride.finish()
+    # Exercise the actual transition, including detaching both bumpers.
+    ride.set_physics_process(false)
+    ui.hud._drive_press(1,"car_gas")
+    for tick in 4100:
+        if ride.phase==ride.Phase.DONE:break
+        ride._physics_process(1./60)
+    check(ride.phase==ride.Phase.DONE and ride.impact_count>=2,"Complete crash and chapter")
     await process_frame
     check(player.vossens==0 and player.rubles==0 and story.items.is_empty(),"Arrival without resources")
     var cues: Array[String] = []
@@ -177,17 +183,26 @@ func run_loop() -> bool:
     for part in story.assembly_slots():
         if part.actionable:ui._fit(part.id,part.slot)
     check(story.can_roll() and story.count_installed("wheel")==4,"Four independent wheels")
+    ui.go("town")
     ui._market()
     ui._stall(1)
     var metal: Dictionary = story._best_candidate("metal")
     check(not story.sell_part(metal.uid,100),"Metal rejected on market")
     ui.go("storage")
     check(not story.sell_selection({metal.uid:100}),"Metal rejected from storage")
-    story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal")[0])
+    var count_before:int=story.items.size()
+    var offer_metal=story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal")[0]
+    var yard_pos:Vector3=story.chassis.global_position
+    story.district.act(story,"Переработка",offer_metal)
+    check(story.items.size()==count_before,"Cannot carry loose metal on foot")
+    story.chassis.global_position=story.DELIVERY["Переработка"]
+    story.district.act(story,"Переработка",offer_metal)
+    check(story.items.size()==count_before-1 and story.district.state.cargo==1,"Unload at plant")
+    story.chassis.global_position=yard_pos
     story.district.dispatch(story)
     ui.go("market")
     ui.go(ui.market_return)
-    check(ui.visible and ui.page=="garage","Return from market to garage")
+    check(ui.visible and ui.page=="town","Return from market to map")
     ui.go("town")
     check(town._focus==focus,"Keep city camera")
     var parked: Vector3 = story.chassis.global_position
@@ -251,6 +266,21 @@ func run_loop() -> bool:
     check(not story.sell_first_car(true),"Cannot sell without doors or radiator")
     player.rubles+=2000
     ui._parts_market()
+    check(ui.page=="heat" and ui.destination=="Рынок","Warn and route instead of teleport")
+    ui.list.get_child(-1).pressed.emit()
+    check(story.is_driving(),"Drive to parts counter")
+    var car=story.chassis
+    car.set_hold("car_gas",true)
+    for tick in 240:
+        car._physics_process(1./60)
+        if car.overheated:break
+    car.set_hold("car_gas",false)
+    check(car.overheated and car.heat_learned and not story.car_at_delivery("Рынок"),"First overheat before arrival")
+    for step in 65:car._physics_process(.1)
+    check(not car.overheated and engine.condition==condition,"Cool without damage")
+    car.global_position=story.DELIVERY["Рынок"]
+    ui._check_bay(1.)
+    check(ui.page=="market" and story.market_stall==0,"Park and open parts counter")
     ui._basket(story.career.basket(story))
     ui.go("garage")
     for slot in story.assembly_slots():
@@ -302,7 +332,7 @@ func run_loop() -> bool:
     check(story.business.scrap==3,"Residual scrap stays until factory visit")
     story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="ship")[0])
     story.district.dispatch(story)
-    check(story.business.scrap==0 and player.rubles==balance+1260+435,"Sell residual scrap once")
+    check(story.business.scrap==3 and player.rubles==balance+1260,"No shipping after selling car")
     var path := "user://town_loop_test.json"
     check(Store.write(path,story.capture())==OK,"Persist yard")
     var restored := Store.read(path)

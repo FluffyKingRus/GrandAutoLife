@@ -77,6 +77,7 @@ func offers(story,site: String) -> Array:
 
 func act(story,site: String,row: Array) -> String:
     if story.save_blocked or not offers(story,site).has(row):return "Условия изменились"
+    if row[0] in ["metal","ship"] and not story.car_at_delivery("Переработка"):return "Привези металл на машине к заводу"
     if story.player.rubles+row[2]<0:return "Не хватает рублей"
     var before: Dictionary = story.capture().duplicate(true)
     var b = story.business

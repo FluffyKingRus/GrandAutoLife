@@ -22,12 +22,20 @@ func _initialize() -> void:
     audio._process(.02)
     check(audio.voices.yard.playing,"Scrapyard ambience")
     ui._market()
+    check(ui.page=="yard","No direct market from scrapyard")
+    ui.go("town")
+    ui._market()
+    var start:Vector3=story.chassis.global_position
+    ui._stall(0)
+    check(not story.buy_part("wheel",story.career.price(story,"wheel")) and hero.rubles==50000,"No remote parts")
+    ui._stall(-1)
     audio._process(.02)
     check(audio.voices.market.playing and not audio.voices.yard.playing,"Market has distinct ambience")
     ui.frame.get_node("TradingRow/Sign5").pressed.emit()
     check(story.market_stall==-1 and story.market_catalog().is_empty(),"Future stall is locked")
     var names := {}
     for i in 5:
+        story.chassis.global_position=story.DELIVERY["Рынок"] if i==0 else start
         ui.frame.get_node("TradingRow/Stall"+str(i)).pressed.emit()
         var offers: Array = story.market_catalog()
         check(not offers.is_empty() and story.market_stall==i,"Open stall "+str(i))
@@ -49,7 +57,7 @@ func _initialize() -> void:
         ui._stall(-1)
     check(names.size()==story.economy.CATALOG.size(),"Every catalog item has a stall")
     ui.go(ui.market_return)
-    check(ui.page=="yard","Return to origin")
+    check(ui.page=="town","Return to origin")
     audio.set_process(false)
     audio.silence()
     town.queue_free()

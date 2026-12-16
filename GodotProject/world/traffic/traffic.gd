@@ -10,7 +10,7 @@ const BOTTLENECKS := [
     [Vector3(-18.63,0,-13.3),110.25,-1],[EAST_CROSSING,110.25,-1],
     [Vector3(-49,0,-24),49.,-1],[Vector3(-27,0,15),110.25,0],[Vector3(-62,0,31),110.25,1]
 ]
-const MODELS := ["sedan","hatchback","convertible","crossover","offroad","sportcoupe"]
+const MODELS = preload("res://game/fleet.gd").IDS
 var cars: Array[Node3D] = []
 var routes: Array[Dictionary] = []
 var states: Array[Dictionary] = []

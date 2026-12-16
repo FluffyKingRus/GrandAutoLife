@@ -29,6 +29,28 @@ func _initialize():
     var cash=p.rubles
     s.business_action("shell1")
     check(s.business.needs_shell and p.rubles==cash,"Tier gate")
+    var test_fleet=s.Fleet.new()
+    for tier in 3:
+        for id in s.Fleet.TIERS[tier]:
+            test_fleet.choose(id,false)
+            test_fleet.choose(7,true)
+            var restored=s.Fleet.new()
+            restored.restore(test_fleet.snapshot())
+            check(not restored.shell_pool(tier).has(id),"Last shell excluded across save and used car")
+            restored.draw(tier)
+            check(restored.model!=id and restored.shell_pool(tier).has(id),"A-B-A allowed")
+    var initial=s.fleet.snapshot()
+    s.fleet.counts={"fourteen":10}
+    s.reputation=6000
+    s.fleet.choose(5,false)
+    s.business_action("shell2",5)
+    check(s.business.needs_shell and p.rubles==cash,"No repeat premium selection or charge")
+    s.business_action("shell2",8)
+    check(s.fleet.model==8 and p.rubles==cash-3200,"Other premium available")
+    s.business.needs_shell=true
+    s.fleet.restore(initial)
+    s.reputation=0
+    p.rubles=cash
     s.fleet.counts={"classic":9,"nine":1}
     s.business_action("shell1")
     check(not s.business.needs_shell and p.rubles==cash-1200,"Ten cheap builds")

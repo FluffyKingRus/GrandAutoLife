@@ -46,6 +46,9 @@ func _initialize() -> void:
     story.firms.tick(story,61.)
     check(story.business.scrap==1,"Staff dismantle")
     district.act(story,"Переработка",district.offers(story,"Переработка")[0])
+    check(story.business.scrap==1,"Remote delivery blocked")
+    story.chassis.global_position=story.DELIVERY["Переработка"]
+    district.act(story,"Переработка",district.offers(story,"Переработка")[0])
     town.get_node("Railway").advance(60.)
     check(district.state.shipped==1,"Rail shipment")
     var island = town.get_node("ReferenceLayer/island_lv5")

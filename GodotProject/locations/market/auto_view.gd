@@ -117,6 +117,11 @@ static func _district(ui,id: String) -> void:
             if ui.story.firms.owned(ui.story,company):
                 ui._button(ui.list,company+" · ур. %d" % ui.story.firms.level(ui.story,company),ui._manage.bind(company))
         if id=="Центр занятости":ui._button(ui.list,"Хостел",ui._visit.bind("Хостел"))
+    var need_trip:=false
     for row in area.offers(ui.story,id):
+        if row[0] in ["metal","ship"] and not ui.story.car_at_delivery("Переработка"):
+            if not need_trip:ui._button(ui.list,"Привезти металл на машине",ui._delivery.bind("Переработка"),true)
+            need_trip=true
+            continue
         var caption: String = row[1]+(" · %d ₽" % abs(int(row[2])) if row[2]!=0 else "")
         ui._button(ui.list,caption,ui._district_action.bind(row))

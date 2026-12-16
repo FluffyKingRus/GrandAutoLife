@@ -55,16 +55,15 @@ func _ready() -> void:
     camera.make_current()
     position = Coast.at(0.,0.)
     model = Skyline.instantiate()
-    add_child(model)
     for child in model.get_children():
         if child.name.ends_with("Left") or child.name.ends_with("Right"):
             wheels.append(child)
-        if child.name=="Coachwork":
+        if child is MeshInstance3D:
             for i in child.mesh.get_surface_count():
                 var mat:StandardMaterial3D = child.mesh.surface_get_material(i)
                 if mat.resource_name=="Garnet":
                     var lacquer:StandardMaterial3D=mat.duplicate()
-                    lacquer.albedo_color=Color("#721126")
+                    lacquer.albedo_color=Color("#90132a")
                     lacquer.metallic=.55
                     lacquer.roughness=.19
                     child.set_surface_override_material(i,lacquer)
@@ -75,6 +74,7 @@ func _ready() -> void:
                     lens.emission=lens.albedo_color
                     if mat.resource_name=="Lens":brake_material=lens
                     else:lamp_material=lens
+    add_child(model)
     make_audio()
     add_child(tunnel)
     tunnel.hide()

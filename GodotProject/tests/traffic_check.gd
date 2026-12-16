@@ -36,9 +36,10 @@ func _initialize() -> void:
             car.call("roll",.25)
             var step := angle_difference(old_angle,pivot.rotation.x)
             check(step<0.0 and step>-.63,"Forward wheel step without aliasing: "+id)
-    check(types.size()==6,"Six independent types")
-    for id in types:
-        check(types[id]==2,"Two cars per type: "+str(id))
+    var catalog=preload("res://game/fleet.gd").IDS
+    check(types.size()==catalog.size(),"Collectible vehicle types")
+    for id in catalog:
+        check(types.get(id,0)==1,"Catalog vehicle in traffic: "+str(id))
     var space := scene.get_world_3d().direct_space_state
     var samples := 0
     var misses := 0

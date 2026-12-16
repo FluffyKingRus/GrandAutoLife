@@ -14,7 +14,6 @@ const Regions=preload("res://game/regions.gd")
 const Economy=preload("res://game/economy.gd")
 const CarController=preload("res://game/car_controller.gd")
 const SedanScene = preload("res://locations/scrapyard/salvage_sedan.glb")
-const SedanPaint = preload("res://locations/scrapyard/sedan_paint.tres")
 signal calendar_changed
 signal sound_requested(cue: String)
 var sound_enabled := true
@@ -185,6 +184,8 @@ func _make_yard() -> void:
         blocker.add_child(shape)
     # First chassis is a visible story prop, not yet an assembled/driveable car.
     chassis=_anchor("BareChassis",Vector3(-5,0,-6),"Первая машина",Vector3(1.95,1.8,4.1),Vector3(-2,0,-6))
+    if world.has_node("GameUI/Locations"):
+        chassis.look_at(garage.to_global(Vector3(5.5,0,0)))
     chassis.call("setup",self,player,world)
     var collision:=CollisionShape3D.new()
     var bounds:=BoxShape3D.new()
@@ -195,8 +196,6 @@ func _make_yard() -> void:
     var sedan := SedanScene.instantiate() as Node3D
     sedan.name = "SalvageSedan"
     chassis.add_child(sedan)
-    for panel: MeshInstance3D in sedan.find_children("*","MeshInstance3D",true,false):
-        panel.material_override = SedanPaint
     door_panels = sedan.get_node("Doors")
     wheel_template = sedan.get_node("WheelTemplate")
     wheel_template.hide()
@@ -217,6 +216,14 @@ func _make_market() -> void:
     var anchor:=_anchor("Market",local,"Рынок запчастей",Vector3(2.4,2.4,2.4),local)
     anchor.global_rotation.y=district.global_rotation.y
     market_ready=true
+# Roadside loading points, plus the market forecourt for drivers who park inside.
+const DELIVERY = {"Рынок":Vector3(-74.6,.1,8.),"Переработка":Vector3(-.86,.1,-35.27)}
+func car_at_delivery(site:String) -> bool:
+    if stage<=0 or business.needs_shell or chassis.water.active or absf(chassis.speed)>.3:return false
+    var pos:Vector3=chassis.global_position
+    if site=="Рынок" and pos.distance_to(Vector3(-66,0,18))<8.:return true
+    return DELIVERY.has(site) and pos.distance_to(DELIVERY[site])<5.5
+
 func at_market() -> bool:
     if not location.is_empty():return location == "market"
     if not market_ready or not targets.has("Market"):return false
@@ -273,6 +280,9 @@ func _trade_allowed() -> bool:
         return false
     return true
 func buy_part(id: String,quoted_price: int) -> bool:
+    if id in COMPLETE and not car_at_delivery("Рынок"):
+        trade_feedback="За запчастями нужно приехать на машине."
+        return false
     if not _trade_allowed():return false
     if not stall_accepts(id):
         trade_feedback="Этот товар продают за другим прилавком."
@@ -818,7 +828,8 @@ func _rebuild_car() -> void:
     door_panels.visible = count_installed("doors") > 0
     _clear_parts(component_root)
     if fleet.model!=0:return
-    var positions: Array[Vector3]=[Vector3(-.74,.32,-1.25),Vector3(.74,.32,-1.25),Vector3(-.74,.32,1.25),Vector3(.74,.32,1.25)]
+    chassis.get_node("SalvageSedan/Seats").visible=count_installed("seat")>0
+    var positions:=Fleet.CLASSIC_HUBS
     for part: Dictionary in installed:
         var id:=str(part["id"])
         match id:
@@ -835,13 +846,12 @@ func _rebuild_car() -> void:
                     pivot.add_child(spin)
                     var wheel := MeshInstance3D.new()
                     wheel.mesh = wheel_template.mesh
-                    wheel.material_override = SedanPaint
+                    if wheel_slot%2==1:wheel.rotation.y=PI
                     spin.add_child(wheel)
             "engine":_part_model(component_root,id,Vector3(0,.49,-1.22))
             "suspension":
                 _part_model(component_root,id,Vector3(0,.23,-1.25))
                 _part_model(component_root,id,Vector3(0,.23,1.25))
-            "seat":_part_model(component_root,id,Vector3(-.34,.59,.22))
             "battery":_part_model(component_root,id,Vector3(.49,.65,-1.05))
             "starter":_part_model(component_root,id,Vector3(.29,.50,-.88))
             "radiator":_part_model(component_root,id,Vector3(0,.65,-1.65))
@@ -995,7 +1005,7 @@ func business_action(action: String,choice := -1) -> String:
             amount = -Fleet.PRICES[tier]
             if not business.needs_shell or balance+amount<0:return "Нет места или не хватает рублей."
             if choice>=0:
-                if tier!=2 or career.rank(self)<5 or not choice in Fleet.TIERS[2]:return "Выбор недоступен"
+                if tier!=2 or career.rank(self)<5 or not choice in fleet.shell_pool(tier):return "Выбор недоступен"
                 fleet.choose(choice,false)
             else:fleet.draw(tier)
             registry.new_car("Свалка")

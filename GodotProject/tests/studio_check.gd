@@ -34,6 +34,7 @@ func _initialize() -> void:
     u.go("vehicle")
     u._request_drive()
     check(u.page=="heat","Missing radiator")
+    s.chassis.global_position=s.DELIVERY["Рынок"]
     u._parts_market()
     u._trade("radiator",s.career.price(s,"radiator"))
     check(u.purchase.get("id","")=="radiator","Purchased part")

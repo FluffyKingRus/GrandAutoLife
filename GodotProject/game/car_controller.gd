@@ -40,6 +40,9 @@ func update_gear(dt:float) -> void:
 var steering:=0.0
 var temperature:=25.0
 var overheated:=false
+var heat_distance:=0.
+var heat_learned:=false
+var heat_lesson:=false
 var wear_timer:=0.0
 var impact_timer:=0.0
 var wheel_angle:=0.0
@@ -240,12 +243,42 @@ func _steering_motion(delta: float, brake: bool, gas: bool) -> Vector3:
     var rear_step := (old_forward+forward)*(.5*speed*delta)
     return rear_step + (forward-old_forward)*(.5*WHEELBASE) + global_basis.x*lateral_speed*delta
 
+func _steam() -> void:
+    var plume:=CPUParticles3D.new()
+    plume.amount=34
+    plume.lifetime=1.6
+    plume.one_shot=true
+    plume.direction=Vector3.UP
+    plume.gravity=Vector3(0,.35,0)
+    plume.initial_velocity_min=.6
+    plume.initial_velocity_max=1.3
+    plume.spread=32.
+    plume.scale_amount_min=.15
+    plume.scale_amount_max=.45
+    var puff:=SphereMesh.new()
+    puff.radial_segments=8
+    puff.rings=4
+    var mat:=StandardMaterial3D.new()
+    mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    mat.vertex_color_use_as_albedo=true
+    puff.material=mat
+    plume.mesh=puff
+    plume.color_ramp=Gradient.new()
+    plume.color_ramp.colors=PackedColorArray([Color(1,1,1,.42),Color(1,1,1,0)])
+    plume.position=Vector3(0,.95,-1.45)
+    plume.finished.connect(plume.queue_free)
+    add_child(plume)
+    plume.restart()
+
 func _physics_process(delta: float) -> void:
     if story==null:return
     var radiator:=int(story.call("component_condition","radiator"))>0
     if not driving:
         temperature=move_toward(temperature,25.0,delta*1.6)
-        if temperature<85.0:overheated=false
+        if temperature<85.0:
+            overheated=false
+            heat_lesson=false
         return
     if water.active:
         var ready := water.tick(self,delta,world)
@@ -358,15 +391,24 @@ func _physics_process(delta: float) -> void:
             if spin:spin.rotation.x=-wheel_angle
             if int(pivot.get_meta("slot",0))<2:pivot.rotation.y=wheel_steer
     var target_temp:=25.0 if not gas else (84.0 if radiator else 132.0)
-    temperature=move_toward(temperature,target_temp,delta*(2.8 if gas else 1.8))
+    var teaching:bool=assembly_ready and not story.business.first_sale and not heat_learned and not radiator
+    temperature=move_toward(temperature,target_temp,delta*(5. if heat_lesson else (2.8 if gas else 1.8)))
+    if teaching:
+        heat_distance+=minf(start.distance_to(global_position),absf(speed)*delta)
+        temperature=maxf(temperature,25.+minf(8.,heat_distance)*11.)
     if temperature>=112.0 and not radiator and not overheated:
+        if teaching:
+            heat_lesson=true
+            heat_learned=true
+        _steam()
         story.sound_requested.emit("steam")
         overheated=true
         status_text="Перегрев! Остановись и дай мотору остыть."
     if overheated and temperature<85.0:
         overheated=false
+        heat_lesson=false
         status_text="Мотор остыл. Можно ехать."
-    if temperature>100.0:
+    if temperature>100.0 and not (teaching or heat_lesson):
         wear_timer+=delta
         if wear_timer>=2.0:
             wear_timer=0.0
@@ -377,7 +419,7 @@ func _physics_process(delta: float) -> void:
     if exit_requested and absf(speed)<.15:_leave()
 func snapshot() -> Dictionary:
     var safe := initial_transform if water.active else global_transform
-    return {"position":[safe.origin.x,safe.origin.y,safe.origin.z],"yaw":safe.basis.get_euler().y,"temperature":temperature,"overheated":overheated,"was_driving":driving}
+    return {"position":[safe.origin.x,safe.origin.y,safe.origin.z],"yaw":safe.basis.get_euler().y,"temperature":temperature,"overheated":overheated,"heat_distance":heat_distance,"heat_learned":heat_learned,"heat_lesson":heat_lesson,"was_driving":driving}
 func restore(data: Dictionary) -> void:
     var pos: Variant=data.get("position",[])
     if pos is Array and pos.size()==3:
@@ -387,6 +429,9 @@ func restore(data: Dictionary) -> void:
             rotation.y=wrapf(float(data.get("yaw",rotation.y)),-PI,PI)
     temperature=clampf(float(data.get("temperature",25)),25.0,132.0)
     overheated=bool(data.get("overheated",false))
+    heat_distance=clampf(float(data.get("heat_distance",0)),0,8)
+    heat_learned=bool(data.get("heat_learned",false))
+    heat_lesson=overheated and bool(data.get("heat_lesson",false))
     if bool(data.get("was_driving",false)):
         driver.global_position=to_global(Vector3(3,.03,0))
         driver.set("last_safe",driver.global_position)
@@ -400,6 +445,9 @@ func reset_car() -> void:
     steering=0.0
     temperature=25.0
     overheated=false
+    heat_distance=0.
+    heat_learned=false
+    heat_lesson=false
     driving=false
     exit_requested=false
     touch.clear()

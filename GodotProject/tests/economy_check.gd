@@ -33,6 +33,8 @@ func _initialize() -> void:
     check(int(player.get("rubles"))==quote,"Sale credits once")
     check(quote<int(econ.call("buy_price","radiator")),"One worn radio cannot finance a radiator")
     player.set("rubles",quote+1500)
+    check(not story.buy_part("radiator",econ.buy_price("radiator")),"Player alone cannot collect parts")
+    story.chassis.global_position=story.DELIVERY["Рынок"]
     var sum:=0
     for id in ["radiator","doors"]:
         var price:=int(econ.call("buy_price",id))

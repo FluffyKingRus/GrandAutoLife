@@ -6,29 +6,30 @@ const PRICES = [250,1200,3200]
 const VALUES = [0,400,1250,1800,2100,5100,550,300,4150,2000,4500,5300]
 const POWER = [1.,1.05,1.08,.94,1.12,1.24,1.04,1.02,1.15,1.06,.98,1.3]
 const MASS = [1150,990,1000,1280,1090,1580,1250,1000,1300,1550,1900,1250]
+const CLASSIC_HUBS = [Vector3(-.69,.304,-1.255),Vector3(.69,.304,-1.255),Vector3(-.69,.304,1.169),Vector3(.69,.304,1.169)]
 const WHEELS = ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]
 const PAINT = ["","af343c","4794af","e7a847","537861","573c78","e3e3db","263040"]
 var paint := 0
 var model := 0
 var counts := {}
 var credited := false
-var previous := -1
+var last_shell := 0
 var tune := false
 var wheels := []
 
 func snapshot() -> Dictionary:
-    return {"paint":paint,"model":model,"counts":counts.duplicate(),"credited":credited,"previous":previous,"tune":tune}
+    return {"paint":paint,"model":model,"counts":counts.duplicate(),"credited":credited,"last_shell":last_shell,"tune":tune}
 
 func restore(data: Dictionary) -> void:
     paint = clampi(int(data.get("paint",0)),0,PAINT.size()-1)
     model = clampi(int(data.get("model",0)),0,IDS.size()-1)
     counts = data.get("counts",{}).duplicate()
     credited = data.get("credited",false)
-    previous = int(data.get("previous",-1))
+    last_shell = clampi(int(data.get("last_shell",model)),0,IDS.size()-1)
     tune = data.get("tune",false)
 
 func choose(id: int, used: bool) -> void:
-    previous = model
+    if not used:last_shell = id
     model = id
     paint = randi_range(1,PAINT.size()-1)
     credited = used
@@ -42,10 +43,13 @@ func built(tier: int) -> int:
 func unlocked(tier: int) -> bool:
     return tier==0 or built(tier-1)>=10
 
-func draw(tier: int) -> void:
+func shell_pool(tier: int) -> Array:
     var pool: Array = TIERS[tier].duplicate()
-    if previous==model:pool.erase(model)
-    choose(pool.pick_random(),false)
+    pool.erase(last_shell)
+    return pool
+
+func draw(tier: int) -> void:
+    choose(shell_pool(tier).pick_random(),false)
 
 func award(story) -> void:
     if credited or not story.trade.sellable(story):return
@@ -56,6 +60,20 @@ func award(story) -> void:
     counts[IDS[model]] = int(counts.get(IDS[model],0))+1
 
 static func build(id: int,story=null) -> Node3D:
+    if id==0:
+        var classic:=preload("res://locations/scrapyard/salvage_sedan.glb").instantiate() as Node3D
+        var template:=classic.get_node("WheelTemplate") as MeshInstance3D
+        template.hide()
+        for i in 4:
+            var pivot:=Node3D.new()
+            pivot.name=WHEELS[i]
+            classic.add_child(pivot)
+            pivot.position=CLASSIC_HUBS[i]
+            var tyre:=MeshInstance3D.new()
+            pivot.add_child(tyre)
+            tyre.mesh=template.mesh
+            if i%2:tyre.rotation.y=PI
+        return classic
     var car := (load("res://world/assets/fleet/"+IDS[id]+".glb") as PackedScene).instantiate() as Node3D
     if story:
         if story.fleet.paint>0:
@@ -78,9 +96,15 @@ func refresh(story) -> void:
         old.queue_free()
     wheels.clear()
     for part in chassis.get_node("SalvageSedan").find_children("*","MeshInstance3D",true,false):
-        var coat = story.SedanPaint.duplicate()
-        if model==0 and paint>0 and part.name!="WheelTemplate":coat.albedo_color=Color(PAINT[paint]).lightened(.28)
-        part.material_override=coat
+        for i in part.mesh.get_surface_count():
+            var mat=part.mesh.surface_get_material(i)
+            if not mat.resource_name.begins_with("Paint"):continue
+            if model!=0 or paint==0:
+                if part.get_surface_override_material(i):part.set_surface_override_material(i,null)
+                continue
+            var coat=mat.duplicate()
+            coat.albedo_color=Color(PAINT[paint])
+            part.set_surface_override_material(i,coat)
     chassis.get_node("SalvageSedan").visible = model==0
     if model==0:return
     var car := build(model,story)

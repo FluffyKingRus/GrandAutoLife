@@ -177,6 +177,7 @@ static func plates(parent:Node3D,number:String) -> void:
         parent.remove_child(prior)
         prior.queue_free()
     if number=="":return
+    var classic=parent.has_node("WheelTemplate") or (parent.has_node("SalvageSedan") and parent.get_node("SalvageSedan").visible)
     var bounds:=AABB()
     for node in parent.find_children("*","MeshInstance3D",true,false):
         if not node.visible or node.name=="WheelTemplate":continue
@@ -199,6 +200,9 @@ static func plates(parent:Node3D,number:String) -> void:
         board.mesh=mesh
         root.add_child(board)
         board.position=Vector3(0,.53,(bounds.end.z if side==1 else bounds.position.z)+side*.012)
+        if classic:
+            board.position=Vector3(0,.39,-2.131) if side<0 else Vector3(0,.617,2.014)
+            board.scale=Vector3(.67,.61,1)
         if side==-1:board.rotation.y=PI
         var text:=Label3D.new()
         board.add_child(text)
@@ -212,21 +216,7 @@ static func plates(parent:Node3D,number:String) -> void:
 
 func vehicle(row:Dictionary) -> Node3D:
     var model:=int(row.model)
-    var car:Node3D
-    if model==0:
-        car=s.SedanScene.instantiate()
-        for part in car.find_children("*","MeshInstance3D",true,false):
-            var coat=s.SedanPaint.duplicate()
-            if row.paint>0 and part.name!="WheelTemplate":coat.albedo_color=Color(s.Fleet.PAINT[row.paint]).lightened(.28)
-            part.material_override=coat
-        car.get_node("WheelTemplate").hide()
-        for x in [-.74,.74]:
-            for z in [-1.25,1.25]:
-                var wheel=car.get_node("WheelTemplate").duplicate()
-                car.add_child(wheel)
-                wheel.show()
-                wheel.position=Vector3(x,.32,z)
-    else:car=s.Fleet.build(model)
+    var car=s.Fleet.build(model)
     for mesh in car.find_children("*","MeshInstance3D",true,false):
         for i in mesh.mesh.get_surface_count():
             var mat=mesh.mesh.surface_get_material(i)

@@ -15,7 +15,12 @@ func _initialize() -> void:
     var p=s.player
     s.stage=2
     p.rubles=300000
-    ui.go("garage")
+    ui.go("town")
+    ui._market()
+    ui._stall(0)
+    ui._basket(s.career.basket(s))
+    check(p.rubles==300000 and s.items.is_empty(),"No remote basket")
+    s.chassis.global_position=s.DELIVERY["Рынок"]
     ui._parts_market()
     var basket=s.career.basket(s)
     ui._basket(basket)

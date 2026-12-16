@@ -96,6 +96,7 @@ func basket(story) -> Dictionary:
 
 func buy_all(story,offer: Dictionary) -> String:
     if story.location!="market" or story.market_stall!=0 or not story._trade_allowed():return "Открой прилавок запчастей"
+    if not story.car_at_delivery("Рынок"):return "За запчастями нужно приехать на машине"
     if offer!=basket(story) or not offer.available or offer.total==0:return "Проверь список и остатки"
     if story.player.rubles<offer.total:return "Не хватает %d ₽. Продай лишние детали." % (offer.total-story.player.rubles)
     var old: Dictionary = story.economy.snapshot()

@@ -1,11 +1,10 @@
 extends CharacterBody3D
 ## Original Blender-authored mesh, with separate wheel pivots.
-const RADII := {"sedan":.30,"hatchback":.30,"convertible":.30,"crossover":.33,"offroad":.35,"sportcoupe":.30}
+const Fleet=preload("res://game/fleet.gd")
 var wheels: Array[Node3D] = []
 var used_reference := false
 var asset_id := ""
 var radius := .30
-const MASSES := {"sedan":1250,"hatchback":1000,"convertible":1300,"crossover":1550,"offroad":1900,"sportcoupe":1250}
 var mass_kg := 1250.0
 const Water = preload("res://world/water_recovery.gd")
 var water := Water.new()
@@ -63,14 +62,13 @@ func road_velocity() -> Vector3:
     return velocity
 
 func make(id: String) -> bool:
-    var resource := load("res://world/assets/"+id+".glb") as PackedScene
-    if resource == null:
-        return false
-    var body := resource.instantiate() as Node3D
+    var model:=Fleet.IDS.find(id)
+    if model<0:return false
+    var body:=Fleet.build(model)
     add_child(body)
     collision_layer = 16
     collision_mask = 17
-    mass_kg = float(MASSES[id])
+    mass_kg = float(Fleet.MASS[model])
     var solid := CollisionShape3D.new()
     var shape := BoxShape3D.new()
     shape.size = Vector3(1.76,1.23,3.85)
@@ -78,7 +76,7 @@ func make(id: String) -> bool:
     solid.position.y = .82
     add_child(solid)
     asset_id = id
-    radius = float(RADII[id])
+    radius = Fleet.CLASSIC_HUBS[0].y if model==0 else .30
     for key in ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]:
         var pivot := body.find_child(key,true,false) as Node3D
         if pivot == null:

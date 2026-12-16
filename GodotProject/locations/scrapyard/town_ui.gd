@@ -290,8 +290,8 @@ func _render() -> void:
             _text(list,"Ехать можно, но двигатель быстро перегреется. Остановись, если температура растёт.",23)
             if story.items.any(func(part):return part.id=="radiator" and part.condition>0):
                 _button(list,"Установить радиатор",_radiator_slot,true)
-            else:_button(list,"На рынок за радиатором",_parts_market,true)
-            _button(list,"Всё равно ехать",_drive)
+            elif destination not in story.DELIVERY:_button(list,"На рынок за радиатором",_parts_market,true)
+            _button(list,"Ехать · "+destination if destination in story.DELIVERY else "Всё равно ехать",_drive,destination in story.DELIVERY)
         "mentor":_mentor()
         "garage":_garage()
         "business":_business()
@@ -1155,14 +1155,14 @@ func _garage() -> void:
         if not result.is_empty():_text(list,result)
         for i in 3:
             var names := PackedStringArray()
-            for id in story.Fleet.TIERS[i]:names.append(story.Fleet.NAMES[id])
+            for id in story.fleet.shell_pool(i):names.append(story.Fleet.NAMES[id])
             if not story.fleet.unlocked(i):
                 _text(list,("Стандарт" if i==1 else "Премиум")+" · собрано %d/10 предыдущего класса"%story.fleet.built(i-1),22)
                 continue
             _button(list,"%s · %d ₽" % [["Бюджетный","Стандарт","Премиум"][i],story.Fleet.PRICES[i]],_work.bind(["shell","shell1","shell2"][i]),true)
             _text(list,"Случайный кузов · "+", ".join(names),19)
         if story.career.rank(story)>=5 and story.fleet.unlocked(2):
-            for id in story.Fleet.TIERS[2]:_button(list,story.Fleet.NAMES[id]+" · 3 200 ₽",_work.bind("shell2",id))
+            for id in story.fleet.shell_pool(2):_button(list,story.Fleet.NAMES[id]+" · 3 200 ₽",_work.bind("shell2",id))
         _button(list,"К участку",go.bind("business"))
         return
     var model_label := _text(frame,story.Fleet.NAMES[story.fleet.model],21)
@@ -1373,7 +1373,7 @@ func _goal() -> Array:
         return ["Купи детали на рынке",_market]
     if not story.trade.sellable(story):
         if _next_slot()>=0:return ["Установи детали для продажи",_install_next]
-        return ["Для продажи нужны детали с рынка",_parts_market]
+        return ["Купи запчасти" if story.car_at_delivery("Рынок") else "Доедь до рынка за деталями",_parts_market]
     if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_request_drive]
     if story.business.level==0 and player.rubles>=1200:return ["Предложение хозяина · выкуп",go.bind("business")]
     if story.business.level in [1,2] and player.rubles>=Business.PRICES[story.business.level]:return ["Улучши свалку",_manage.bind("Свалка")]
@@ -1512,6 +1512,9 @@ func _sell_stock() -> void:
     _notice("Продано" if success else "Проверь цену и повтори продажу")
 
 func _market() -> void:
+    if story.location=="yard" and not story.car_at_delivery("Рынок"):
+        _delivery("Рынок")
+        return
     market_return = page
     go("market")
 
@@ -1638,6 +1641,7 @@ func _check_bay(delta: float) -> void:
     if waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
         spot="Дом бабушки"
     if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and story.trade.near(story,destination):spot=destination
+    if spot=="" and destination in story.DELIVERY and story.car_at_delivery(destination):spot=destination
     if spot=="":serviced = ""
     var tunnel := spot in ["Переезд","Гонки"]
     if spot=="" or spot==serviced or (not tunnel and absf(car.speed)>.3) or car.exit_requested:
@@ -1651,6 +1655,11 @@ func _check_bay(delta: float) -> void:
     if tunnel:
         car.speed = 0.0
     if spot==destination or spot=="Дом бабушки":_clear_guide()
+    if spot in story.DELIVERY:
+        car._leave()
+        if spot=="Рынок":_parts_market()
+        else:_visit(spot)
+        return
     if spot in ["МРЭО","Мои гаражи","Автосалон","Дом бабушки","Гаражи"]:
         car._leave()
         _visit(spot)
@@ -1745,8 +1754,21 @@ func _daily_claim(id: String) -> void:
     story.career.claim(story,id)
     _render()
 
+func _delivery(target:String) -> void:
+    if not story.trade.ready(story):
+        _notice("Сначала собери машину на свалке.")
+        return
+    var warned:=page=="heat"
+    _route(target)
+    if destination!=target:return
+    if warned:_drive()
+    else:_request_drive()
+
 func _parts_market() -> void:
-    _market()
+    if not story.car_at_delivery("Рынок"):
+        _delivery("Рынок")
+        return
+    if page!="market":_market()
     _stall(0)
 
 func _basket(offer: Dictionary) -> void:
@@ -1859,11 +1881,18 @@ func _clear_guide() -> void:
 func _route(target:String) -> void:
     _clear_guide()
     var start:Vector3=story.chassis.global_position
-    var end:Vector3=story.trade.sites[target]
+    var end:Vector3=story.DELIVERY[target] if target in story.DELIVERY else story.trade.sites[target]
     if target=="Автосалон" and story.first_trip()==target:end=waterfront.BUYER+Vector3.LEFT*3.
     if target=="МРЭО":end=preload("res://world/civic.gd").DRIVE
     if target=="Автосервис":end=world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
-    var path:=roads.route(world,start,end)
+    var local_start:=yard_site.to_local(start)
+    var inside:=local_start.x>-13 and local_start.x<13 and local_start.z<0 and local_start.z>-21.
+    var gate:=yard_site.to_global(Vector3(5.5,0,0))
+    var exit_lane:=yard_site.to_global(Vector3(8.,0,5.))
+    var path:=roads.route(world,exit_lane if inside else start,end)
+    if inside and not path.is_empty():
+        path.insert(0,exit_lane)
+        path.insert(0,gate)
     if path.is_empty():path=PackedVector3Array(world.get_node("WalkRouter").route(start,end))
     if path.is_empty():
         _notice("Проезд не найден")
@@ -1881,6 +1910,12 @@ func _route(target:String) -> void:
         var side:=(b-a).cross(Vector3.UP).normalized()*.32
         for v in [a-side,a+side,b+side,a-side,b+side,b-side]:mesh.surface_add_vertex(v)
         a=b
+    if target in story.DELIVERY:
+        var center:=end+Vector3.UP*.15
+        for i in 48:
+            var u:=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/48.)
+            var v:=Vector3.RIGHT.rotated(Vector3.UP,(i+1)*TAU/48.)
+            for offset in [u*3.,u*3.25,v*3.25,u*3.,v*3.25,v*3.]:mesh.surface_add_vertex(center+offset)
     mesh.surface_end()
     guide=MeshInstance3D.new()
     guide.mesh=mesh

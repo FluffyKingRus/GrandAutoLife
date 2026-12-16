@@ -82,6 +82,10 @@ static func _counter(ui) -> void:
     var sell: Button = ui._at("Продать",Rect2(326,186,298,66),ui._trade_mode.bind(true),ui.selling)
     ui._card(Rect2(16,266,608,466),"Со склада" if ui.selling else "В наличии сегодня")
     for node in [header,buy,sell,ui.sheet.get_parent()]:node.set_meta("below_vendor",true)
+    if index==0 and not ui.selling and not story.car_at_delivery("Рынок"):
+        ui._text(ui.list,"За запчастями нужно приехать на машине. Остановись у въезда на рынок.",23)
+        ui._button(ui.list,"Поехать на рынок",ui._parts_market,true)
+        return
     var offers: Array = story.items if ui.selling else story.market_catalog()
     var basket: Dictionary = story.career.basket(story)
     if index==0 and not ui.selling and story.stage>0:
