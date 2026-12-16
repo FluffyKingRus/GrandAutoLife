@@ -297,7 +297,7 @@ func run_loop() -> bool:
     check(car.overheated and car.heat_learned and not story.car_at_delivery("Рынок"),"First overheat before arrival")
     for step in 65:car._physics_process(.1)
     check(not car.overheated and engine.condition==condition,"Cool without damage")
-    car.global_position=story.DELIVERY["Рынок"]
+    car.global_position=story.delivery_point("Рынок")
     ui._check_bay(1.)
     check(ui.page=="market" and story.market_stall==0,"Park and open parts counter")
     ui._basket(story.career.basket(story))
@@ -305,22 +305,31 @@ func run_loop() -> bool:
     for slot in story.assembly_slots():
         if slot.current.is_empty():ui._fit(slot.id,slot.slot)
     check(story.trade.sellable(story) and ui.page=="complete","Completion screen")
-    check(ui._objective()=="Обслужи машину","Assembly advances to service")
+    check(ui._objective()=="Помой машину","Assembly advances to wash")
+    player.rubles+=1000 # Isolate service sequencing from earlier fixture spending.
     ui._do_goal()
-    check(story.is_driving() and ui.destination=="Автосервис","Route to first service")
-    story.chassis.global_position=town.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
+    check(story.is_driving() and ui.destination=="Автомойка","First route to wash")
+    for stop in ["Автомойка","Автосервис","Шиномонтаж"]:
+        check(story.first_trip()==stop,"Ordered first trip "+stop)
+        story.chassis.global_position=ui._arrival_point(stop)
+        story.chassis.speed=0
+        ui._check_bay(1.)
+        check(ui.page=="bay" and ui.site_id==stop,"Correct bay "+stop)
+        ui._deal(stop,"prepare",story.trade.quote(story,stop,"prepare"))
+        check(story.trade.prepared.has(stop),"Preparation completed "+stop)
+        ui._leave_bay()
+        check(story.is_driving() and ui.destination==story.first_trip(),"Next objective routed on return")
+    check(story.first_trip()=="Автосалон" and not ui.waterfront.buyer.visible,"Dealer before buyer")
+    story.chassis.global_position=ui._arrival_point("Автосалон")
     story.chassis.speed=0
     ui._check_bay(1.)
-    check(ui.page=="bay","Service bay")
-    ui._deal("Автосервис","prepare",story.trade.quote(story,"Автосервис","prepare"))
-    check(ui._objective()=="Продай машину","Service advances to sale")
-    ui._do_goal()
-    await process_frame
-    check(ui.waterfront.buyer.visible and story.is_driving() and ui.destination=="Автосалон","Buyer on dealer route")
-    story.chassis.global_position=ui.waterfront.BUYER+Vector3.LEFT*3.
+    check(ui.page=="site" and ui.site_id=="Автосалон" and story.first_trip()=="Дом бабушки","Dealer referral")
+    ui._request_drive()
+    check(story.is_driving() and ui.destination=="Дом бабушки","Automatic cottage route")
+    story.chassis.global_position=ui._arrival_point("Дом бабушки")
     story.chassis.speed=0
     ui._check_bay(1.)
-    check(ui.page=="site" and ui.site_id=="Дом бабушки","Street sale encounter")
+    check(ui.page=="site" and ui.site_id=="Дом бабушки","Sale encounter at cottage")
     ui._sell(true)
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")

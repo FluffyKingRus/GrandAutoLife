@@ -34,6 +34,13 @@ func _group(at: Vector3) -> Node3D:
     node.position = at
     return node
 
+func _breakable(parent:Node3D,at:Vector3,kind:int,dimensions:Vector3,center:Vector3) -> StaticBody3D:
+    var prop:=preload("res://world/road_prop.gd").new()
+    parent.add_child(prop)
+    prop.build_existing(kind,at,dimensions,center)
+    ui.story.calendar_changed.connect(prop.reset_day)
+    return prop
+
 func _round(parent, at: Vector3, radius: float, height: float, color: String, top := -1.0) -> MeshInstance3D:
     var mesh := CylinderMesh.new()
     mesh.bottom_radius = radius
@@ -54,8 +61,9 @@ func _beach() -> void:
         for z in range(30,52,5):
             var height := -5.7*smoothstep(29.,55.,z)
             var post := Vector3(-105-1.8*sin((z-29)*.122)+side*3.65,height+.45,z)
-            _box(self,post,Vector3(.14,.9,.14),STEEL)
-            _box(self,post+Vector3.UP*.35,Vector3(.16,.15,.16),SUN)
+            var pole:=_breakable(self,post-Vector3.UP*.45,11,Vector3(.22,.9,.22),Vector3.UP*.45)
+            _box(pole,Vector3.UP*.45,Vector3(.14,.9,.14),STEEL)
+            _box(pole,Vector3.UP*.8,Vector3(.16,.15,.16),SUN)
     var sites := [Vector2(-124,58),Vector2(-117,58),Vector2(-87,58),Vector2(-141,58),Vector2(-172,58),Vector2(-201,58),
         Vector2(22,5),Vector2(31,6),Vector2(25.5,16),Vector2(19.6,26.5),Vector2(28.8,26)]
     _plaza()
@@ -77,10 +85,12 @@ func _beach() -> void:
             _round(shop,Vector3(0,3.17,0),.09,1.65,"#d68738",.78)
             for k in 3:
                 _round(shop,Vector3(0,4.1+k*.31,0),.85-.18*k,.4,["#fa8da9","#ffefcd","#9be0ca"][k],.68-.19*k)
-        _round(shop,Vector3(-1.3,.46,3.26),.09,.92,STEEL)
-        _round(shop,Vector3(-1.3,.94,3.26),.73,.11,WOOD)
+        var table:=_breakable(shop,Vector3(-1.3,0,3.26),9,Vector3(1.46,1.,1.46),Vector3.UP*.5)
+        _round(table,Vector3.UP*.46,.09,.92,STEEL)
+        _round(table,Vector3.UP*.94,.73,.11,WOOD)
         for side in [-1,1]:
-            _round(shop,Vector3(-1.3+side,.29,3.26),.32,.58,tint)
+            var chair:=_breakable(shop,Vector3(-1.3+side,0,3.26),9,Vector3(.64,.58,.64),Vector3.UP*.29)
+            _round(chair,Vector3.UP*.29,.32,.58,tint)
         _person(shop.position+Vector3(1,.08,2.52),"guest",["#427da1","#dc6943",SUN][i%3])
         _box(shop,Vector3(0,1,0),Vector3(5,2,2.6),tint)
         _box(shop,Vector3(0,1.43,1.31),Vector3(4.4,.95,.1),STEEL)
@@ -107,7 +117,7 @@ func _beach() -> void:
     var spots := [-211,-203,-188,-181,-175,-152,-145,-139,-125,-119,-113,-97,-91,-85]
     for i in spots.size():
         var base := Vector3(spots[i],-5.7,63)
-        var shade := _group(base)
+        var shade := _breakable(self,base,10,Vector3(.26,2.4,.26),Vector3.UP*1.2)
         _round(shade,Vector3(0,1.2,0),.06,2.4,WOOD)
         _round(shade,Vector3(0,2.35,0),1.68,.64,["#dd4736","#1c9eac",SUN][i%3],.09)
         _round(shade,Vector3(0,2.58,0),.68,.26,"#ffefcc",.05)
@@ -408,10 +418,12 @@ func _restaurant(shop:Node3D,i:int,caption:String) -> void:
         _box(shop,Vector3(side*2.6,1.67,1.97),Vector3(.11,.41,.13),"#ffda88")
     _box(shop,Vector3(0,.046,3.28),Vector3(5.7,.09,2.84),"#967457")
     for x in [-1.85,.21]:
-        _round(shop,Vector3(x,.5,3.66),.075,.85,frame)
-        _round(shop,Vector3(x,.91,3.66),.54,.085,"#bb905f")
+        var table:=_breakable(shop,Vector3(x,0,3.66),9,Vector3(1.08,.96,1.08),Vector3.UP*.48)
+        _round(table,Vector3.UP*.5,.075,.85,frame)
+        _round(table,Vector3.UP*.91,.54,.085,"#bb905f")
         for side in [-1,1]:
-            _round(shop,Vector3(x+side*.69,.32,3.66),.24,.47,trim)
+            var chair:=_breakable(shop,Vector3(x+side*.69,0,3.66),9,Vector3(.48,.55,.48),Vector3.UP*.32)
+            _round(chair,Vector3.UP*.32,.24,.47,trim)
     _person(shop.position+Vector3(1.83,.1,2.85),"guest",["#796858","#515a65","#826555"][i%3])
 
 const BUYER:=Vector3(70.45,.15,20.9)

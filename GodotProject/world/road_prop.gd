@@ -1,5 +1,5 @@
 extends StaticBody3D
-const DAMAGE = [0,.28,.36,.48,.74,1.05,.4,.85]
+const DAMAGE = [0,.28,.36,.48,.74,1.05,.4,.85,.8,.3,.22,.42]
 var kind := 0
 var rest_yaw := 0.0
 var animation: Tween
@@ -59,13 +59,27 @@ func build(id: int,point: Vector3) -> void:
             get_parent()._box(self,Vector3(.44,h,0),Vector3(1.02,.16,.29),"#475161")
             get_parent()._box(self,Vector3(.7,h-.11,0),Vector3(.49,.08,.28),"#ffe394")
 
+# Attach the same damage lifecycle to authored visual objects without rebuilding them.
+func build_existing(id:int,point:Vector3,dimensions:Vector3,center:Vector3) -> void:
+    kind=id
+    start=point
+    position=point
+    collision_layer=64
+    collision_mask=0
+    var collider:=CollisionShape3D.new()
+    var shape:=BoxShape3D.new()
+    shape.size=dimensions
+    collider.shape=shape
+    collider.position=center
+    add_child(collider)
+
 func knock(direction: Vector3,today: int,speed: float) -> int:
     if day>=0:return 0
     day = today
     collision_layer = 0
     var axis := direction.normalized()
     rotation.y = atan2(axis.x,axis.z)
-    if kind>=6:rotation.y=rest_yaw
+    if kind in [6,7]:rotation.y=rest_yaw
     if animation:animation.kill()
     animation=create_tween().set_parallel()
     var tween := animation
@@ -96,6 +110,10 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
             spark.mesh=cube
             spark.finished.connect(spark.queue_free)
             spark.emitting=true
+    if kind>=8:
+        tween.tween_property(self,"rotation:x",PI*.5,.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+        tween.tween_property(self,"position",start+axis*minf(speed*.18,2.)+Vector3.UP*.1,.5)
+        return roundi(clampf(speed*DAMAGE[kind],1,15))
     if kind==7:
         var side:=1. if axis.dot(basis.z)>0 else -1.
         tween.tween_property(self,"rotation:x",side*1.57,.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

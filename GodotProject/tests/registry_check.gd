@@ -119,6 +119,10 @@ func _initialize():
     u.go("town")
     u._drive()
     check(s.is_driving(),"Enter before incident")
+    s.business.first_sale=false
+    await civic.seize(true)
+    check(s.is_driving() and not civic.pending and d.jail=="","No pedestrian sentence before first sale")
+    s.business.first_sale=true
     await civic.seize(true)
     check(not s.is_driving() and u.page=="jail","Stop driving on sentence")
     check(s.business.needs_shell and d.cars.back().deadline==-1,"Pending sentence")

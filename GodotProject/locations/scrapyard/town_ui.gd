@@ -2083,7 +2083,8 @@ func _draw_route(target:String,show_map:bool) -> void:
     mat.albedo_color=Color("#ffb41f")
     mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-    var a:=start+Vector3.UP*.22
+    var a:=path[0]+Vector3.UP*.22
+    if inside:a=start+Vector3.UP*.22
     for point in path:
         var b:=point+Vector3.UP*.22
         var side:=(b-a).cross(Vector3.UP).normalized()*.32

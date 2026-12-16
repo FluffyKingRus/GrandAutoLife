@@ -2,6 +2,7 @@ extends RefCounted
 ## Directed right-hand traffic lanes generated from the road centre lines.
 ## Connections between lanes exist only at named junctions, never by proximity.
 var roads:=AStar3D.new()
+var directions:Dictionary={}
 
 func to_world(layout:Dictionary,p:Array) -> Vector3:
     var px:float=layout.pixels_per_metre
@@ -9,6 +10,7 @@ func to_world(layout:Dictionary,p:Array) -> Vector3:
 
 func build(_traffic:Array) -> void:
     roads.clear()
+    directions.clear()
     var layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/layout.json"))
     var incoming:Dictionary={}
     var outgoing:Dictionary={}
@@ -33,6 +35,7 @@ func build(_traffic:Array) -> void:
                 point+=forward.cross(Vector3.UP).normalized()*float(layout.lane_width_m)*.5
                 var id:=roads.get_point_count()
                 roads.add_point(id,point)
+                directions[id]=forward
                 if i==0:
                     if not outgoing.has(source):outgoing[source]=[]
                     outgoing[source].append({"id":id,"road":target})
@@ -49,6 +52,18 @@ func build(_traffic:Array) -> void:
 func route(world:Node,start:Vector3,target:Vector3) -> PackedVector3Array:
     if roads.get_point_count()==0:build(world.get_node("Traffic").routes)
     if roads.get_point_count()==0:return PackedVector3Array()
-    var path:=roads.get_point_path(roads.get_closest_point(start),roads.get_closest_point(target))
+    var first:=roads.get_closest_point(start)
+    var last:=roads.get_closest_point(target)
+    var car:Node3D=world.get_node("Story").chassis
+    var heading:Vector3=-car.global_basis.z
+    # When already on the road, prefer the lane in the current travel direction.
+    if start.distance_to(roads.get_point_position(first))<3.2:
+        var distance:=4.5
+        for id in roads.get_point_ids():
+            var d:=start.distance_to(roads.get_point_position(id))
+            if d<distance and heading.dot(directions[id])>.55:
+                distance=d
+                first=id
+    var path:=roads.get_point_path(first,last)
     if not path.is_empty():path.append(target)
     return path

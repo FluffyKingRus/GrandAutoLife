@@ -30,9 +30,10 @@ func _signals() -> void:
     for curb in curbs:
         var pair := []
         for axis in 2:
-            var head := Node3D.new()
+            var head := preload("res://world/road_prop.gd").new()
             add_child(head)
-            head.position = Vector3(curb[axis*2],0,curb[axis*2+1])
+            head.build_existing(8,Vector3(curb[axis*2],0,curb[axis*2+1]),Vector3(.3,3.,.3),Vector3(0,1.5,0))
+            get_parent().get_node("Story").calendar_changed.connect(head.reset_day)
             east._box(head,Vector3(0,1.5,0),Vector3(.13,3,.13),"#354352")
             east._box(head,Vector3(0,3.35,0),Vector3(.55,1.48,.55),"#17232f")
             var lamps := []

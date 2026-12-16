@@ -23,6 +23,9 @@ func _initialize() -> void:
             story.next_item_id+=1
     story._rebuild_car()
     ui.go("town")
+    check(not story.sell_first_car(true),"First sale gated by preparation and dealer referral")
+    for stop in ["Автомойка","Автосервис","Шиномонтаж"]:trade.prepared[stop]=true
+    story.registry.mark("first_dealer_referral")
     ui._visit("Дом бабушки")
     ui._sell(true)
     check(hero.rubles==202500 and story.business.needs_shell,"First sale at cottage")
