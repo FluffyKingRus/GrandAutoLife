@@ -8,6 +8,26 @@ func check(ok:bool,label:String):
         push_error(label)
         failures+=1
 
+# Fail at commit time, after mutations, without touching any player's save.
+class WriteFailure:
+    var live
+    var writes:=0
+    var save_status:="write failed"
+    func _init(story):
+        live=story
+    func _get(key:StringName):
+        return live.get(key)
+    func _set(key:StringName,value) -> bool:
+        live.set(key,value)
+        return true
+    func can_roll():return live.can_roll()
+    func component_condition(id):return live.component_condition(id)
+    func car_at_delivery(id):return live.car_at_delivery(id)
+    func capture():return live.capture()
+    func _save():
+        writes+=1
+        return false
+
 func _initialize():
     var r:=Registry.new()
     r.data.region="777"
@@ -70,6 +90,10 @@ func _initialize():
     Paint.apply(s,3,id)
     s.save_blocked=false
     check(s.player.rubles==10000 and events.is_empty(),"Wrong id and blocked save")
+    var broken:=WriteFailure.new(s)
+    var journal=s.economy.journal.duplicate(true)
+    check(Paint.apply(broken,3,id)=="write failed" and broken.writes==1,"Save failure reached")
+    check(s.player.rubles==10000 and s.fleet.paint==4 and events.is_empty() and journal==s.economy.journal,"Paint rollback")
     Paint.apply(s,3,id)
     var gain:int=s.trade.price(s,"Автосалон")-before
     check(gain>0 and gain<=Paint.RANDOM_PRICE and s.player.rubles==9750 and events==["spray"],"Price and event")
@@ -78,12 +102,31 @@ func _initialize():
         Paint.apply(s,0,id)
         check(old!=s.fleet.paint,"No repeats")
     check(s.installed==parts and s.player.rubles==5250,"Condition and payments")
+    s.chassis.global_position=s.delivery_point("Переработка")
+    s.business.scrap=3
+    var row=s.district.offers(s,"Переработка")[0]
+    var batch_events:=events.size()
+    s.district.act(broken,"Переработка",row)
+    check(broken.writes==2 and s.business.scrap==3 and s.district.state.cargo==0 and events.size()==batch_events,"Unload rollback")
+    s.district.act(s,"Переработка",row)
+    s.district.dispatch(broken)
+    check(broken.writes==3 and s.player.rubles==5250 and s.district.state.cargo==3 and events.size()==batch_events+1,"Payout rollback")
     s.district.state.shelf=[1,1]
     s.trade.owned["Склад"]=true
     var path:="user://build055-test.json"
-    check(Store.write(path,s.capture())==OK,"Save")
+    var saved:Dictionary=s.capture()
+    saved.registry=r.data
+    check(Store.write(path,saved)==OK,"Save")
     var state:=Store.read(path)
     check(state.fleet.paint==s.fleet.paint and state.district.shelf.size()==2 and state.auto_trade.owned.has("Склад"),"Restore")
+    var restored:=Registry.new()
+    restored.data=state.registry
+    restored.migrate_plates()
+    check(restored.data.active.plate==r.data.active.plate and restored.data.plates==r.data.plates and restored.data.active.candidate==r.data.active.candidate,"Plate round trip")
+    check(state.district.cargo==3,"Cargo persists")
+    s.district.dispatch(s)
+    s.district.dispatch(s)
+    check(s.player.rubles==5250+3*145 and events.size()==batch_events+2,"Single payout")
     var trees=town.find_children("RoadTree*","MeshInstance3D",true,false)
     check(trees.size()==124,"Forest split")
     var fence=town.get_node("Districts/recycling_plant_lv5").get_children().filter(func(n):return n.has_method("knock"))
@@ -102,6 +145,14 @@ func _initialize():
     for tick in 130:car._physics_process(1./60.)
     car.clear_input()
     check(s.garage.to_local(car.global_position).z< -2.0,"Physical yard entry")
+    for start in [Vector3(100,.15,-35),ui.arrivals.approach("Переработка")[0]+Vector3.BACK*4]:
+        car.global_position=start
+        car.global_rotation.y=0
+        car.speed=0
+        car.set_hold("car_gas",true)
+        for tick in 130:car._physics_process(1./60.)
+        car.clear_input()
+        check(car.global_position.z<start.z-5.,"Free drive from "+str(start))
     for a in ["Покрасочная","Склад","Рынок","Переработка","Автомойка","Автосервис","Шиномонтаж","Автосалон","Дом бабушки"]:
         for b in ["Рынок","Автосалон","Переработка"]:
             if a==b:continue
