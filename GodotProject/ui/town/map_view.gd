@@ -104,12 +104,12 @@ static func sign(ui, caption: String, action: Callable) -> Button:
     return button
 
 static func roof_corners(ui, site: Node3D, mesh_names: Array) -> PackedVector3Array:
-    ui.varui. ui.cornersui. := ui.PackedVector3Arrayui.()
-    ui.forui. ui.mesh_nameui.: ui.Stringui. ui.inui. ui.mesh_namesui.:
-        ui.varui. ui.roofui. := ui.siteui..find_childui.(ui.mesh_nameui.,ui.trueui.,ui.falseui.) ui.asui. ui.MeshInstance3Dui.
-        ui.varui. ui.boundsui. := ui.roofui..get_aabbui.()
-        ui.forui. ui.iui. ui.inui. ui.8ui.:ui.cornersui..appendui.(ui.roofui..to_globalui.(ui.boundsui..get_endpointui.(ui.iui.)))
-    ui.returnui. ui.cornersui.
+    var corners := PackedVector3Array()
+    for mesh_name: String in mesh_names:
+        var roof := site.find_child(mesh_name,true,false) as MeshInstance3D
+        var bounds := roof.get_aabb()
+        for i in 8:corners.append(roof.to_global(bounds.get_endpoint(i)))
+    return corners
 
 static func focus_place(ui, place: Dictionary) -> void:
     if place.has("coast"):
