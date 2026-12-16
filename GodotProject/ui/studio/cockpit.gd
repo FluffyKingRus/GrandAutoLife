@@ -54,7 +54,7 @@ func attach(host) -> void:
     host.drive_exit.accessibility_name="Выйти из машины"
     host.drive_exit.custom_minimum_size=Vector2.ZERO
     host.drive_exit.flat=true
-    for name in ["Настройки","Уведомления","Задания","Инвентарь","Магазин","Профиль","Фары"]:
+    for name in ["Настройки","Уведомления","Задания","Магазин","Профиль","Фары"]:
         buttons[name]=Atlas.hit(self,Rect2(),name,action.bind(name))
     buttons["Руль"]=Atlas.hit(self,Rect2(),"Руль или стрелки",toggle_mode)
     buttons["МагазинV"]=Atlas.hit(self,Rect2(),"Воссены",action.bind("Магазин"))
@@ -123,12 +123,8 @@ func action(page:String) -> void:
         queue_redraw()
         return
     var locations=hud.get_node_or_null("../Locations")
-    if page=="Профиль" and locations:
-        if absf(hud.story.chassis.speed)>.3:
-            hud.story.chassis.status_text="Остановись, чтобы открыть профиль"
-            return
-        hud.story.chassis._leave()
-        if not hud.story.is_driving():locations.go("profile")
+    if locations:
+        locations.open_shared_menu(page)
         return
     hud.story.chassis.clear_input()
     hud._open(page)
@@ -347,9 +343,9 @@ func top(s,p) -> void:
     for i in 2:
         plate(Rect2(453+65*i,129,60,61))
         icon("exit" if i else "settings",483+65*i,164,39)
-    for i in 3:
+    for i in 2:
         plate(Rect2(16,209+74*i,62,63))
-        icon(["phone","quest","bag"][i],47,244+74*i,42)
+        icon(["phone","quest"][i],47,244+74*i,42)
         if (i==0 and not s.registry.data.mail.is_empty()) or (i==1 and not s.claimed.has("trial")):
             draw_circle(Vector2(69,221+74*i),9,Color.ORANGE_RED)
 

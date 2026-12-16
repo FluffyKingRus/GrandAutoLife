@@ -685,6 +685,10 @@ func _sync_tabs() -> void:
         caption.add_theme_color_override("font_color",tint)
 
 func _open(page: String) -> void:
+    var locations:=get_parent().get_node_or_null("Locations")
+    if locations and page not in ["Создание персонажа","Настройка персонажа"]:
+        locations.call("open_shared_menu",page)
+        return
     sheet_finger=-1
     sheet_drag=false
     menu_open=true

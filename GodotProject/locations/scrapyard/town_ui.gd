@@ -77,6 +77,7 @@ var scrap_button: Button
 var job_info: Label
 var external := false
 var market_return := "town"
+var shared_return := "town"
 
 var car_pin: Button
 var car_ring: Line2D
@@ -284,6 +285,7 @@ func _render() -> void:
                 _button(list,item[0],go.bind(item[1]))
             _button(list,"История операций",_open_external.bind("Финансы","profile","property"))
             _button(list,"Подсказки во дворе · "+("вкл" if story.guided else "выкл"),_toggle_guide)
+        "settings","finance","reset":_shared_screen()
         "details":_details_page()
         "vehicle":Studio.build(self,false)
         "heat":
@@ -1598,7 +1600,94 @@ func _trade(key: String, price: int) -> void:
     _render()
     sheet.set_deferred("scroll_vertical",offset)
 
+# Shared navigation: one production screen for every feature, regardless of entry point.
+func open_shared_menu(title: String) -> void:
+    if busy or external or page=="prologue" or story.registry.data.jail!="":return
+    if story.is_driving():
+        # Keep the existing profile rule for all full-screen menus: stop before parking.
+        if absf(story.chassis.speed)>.3 or story.chassis.water.active:
+            story.chassis.status_text="Остановись, чтобы открыть меню"
+            return
+        if page in ["bay","move","races"]:_leave_bay()
+        if page!="drive":return
+        story.chassis.clear_input()
+        story.chassis._leave()
+        if story.is_driving():return
+        # The drive visibility signal normally restores the town synchronously.
+        if page=="drive":_drive_changed()
+        if page!="town":go("town")
+    if page=="jail":return
+    match title:
+        "Инвентарь":go("storage")
+        "Задания":go("tasks")
+        "Уведомления":go("messages")
+        "Профиль","Ещё":go("profile")
+        "Авто","Сборка автомобиля":_open_garage()
+        "Рынок запчастей":_market()
+        "Разговор","Свалка":enter_yard()
+        "Настройки","Финансы":
+            if page not in ["settings","finance","reset"]:shared_return=page
+            go("settings" if title=="Настройки" else "finance")
+        "Сброс прогресса":
+            if page!="settings":shared_return=page
+            go("reset")
+        "Магазин":
+            go("town")
+            if page=="town":_show_reward_info()
+
+func _shared_screen() -> void:
+    _head("‹ Назад","settings" if page=="reset" else shared_return)
+    _card(Rect2(15,100,610,735),{"settings":"Настройки","finance":"Доходы и расходы","reset":"Сброс прогресса"}[page])
+    sheet.get_parent().set_meta("stretch",735)
+    match page:
+        "settings":
+            _text(list,"Игровое время",25)
+            var row:=HBoxContainer.new()
+            list.add_child(row)
+            for value in [1,2,4]:
+                var option:=_button(row,"×%d"%value,_shared_speed.bind(value),story.economy.speed==value)
+                option.size_flags_horizontal=SIZE_EXPAND_FILL
+            _button(list,"Звук · "+("включён" if story.sound_enabled else "выключен"),_shared_sound)
+            _text(list,"Касание — открыть участок. Два пальца — поворот и масштаб карты.",20)
+            _button(list,"Сбросить тестовый прогресс",go.bind("reset")).modulate=Color("#ff7468")
+        "finance":
+            _text(list,"Баланс · "+Metal.amount(player.rubles),24)
+            _text(list,story.economy.clock_text(),20)
+            if story.economy.journal.is_empty():_text(list,"Пока нет операций.",22)
+            for entry in story.economy.journal:
+                var amount:=int(entry["amount"])
+                _text(list,str(entry["name"])+" · "+("+" if amount>=0 else "−")+Metal.amount(absi(amount)),22).modulate=Color("#a1d6a0") if amount>=0 else Color("#efad95")
+                _text(list,str(entry["time"]),18)
+        "reset":
+            _text(list,"Удалить персонажа, деньги, детали, автомобили и задания на этом устройстве?",24).modulate=Color("#efad95")
+            if not result.is_empty():_text(list,result,20)
+            _button(list,"Отмена",go.bind("settings"),true)
+            _button(list,"Удалить и начать заново",_shared_reset).modulate=Color("#ff7468")
+
+func _shared_speed(value: int) -> void:
+    story.set_time_speed(value)
+    _render()
+
+func _shared_sound() -> void:
+    story.sound_enabled=not story.sound_enabled
+    if not story.sound_enabled:world.get_node("GameAudio").silence()
+    story._save()
+    _render()
+
+func _shared_reset() -> void:
+    if page!="reset":return
+    if story.reset_progress():
+        get_tree().reload_current_scene.call_deferred()
+    else:
+        result=story.save_status
+        _render()
+
 func _open_external(title: String, place: String, return_to: String) -> void:
+    # The identity editor is the approved studio component. Other shared pages use Locations.
+    if title in ["Настройки","Финансы"]:
+        shared_return=return_to
+        go("settings" if title=="Настройки" else "finance")
+        return
     market_return = return_to
     story.location = place
     external = true
@@ -1668,6 +1757,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
         "storage","tasks","profile":go(previous)
         "details":go("vehicle")
         "property":go("profile")
+        "settings","finance":go(shared_return)
+        "reset":go("settings")
         "mentor","business","garage":go("yard")
         "site":go("town")
         "bay":_leave_bay()
