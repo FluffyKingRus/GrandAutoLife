@@ -94,7 +94,7 @@ static func handle(host, event: InputEvent) -> void:
             host.get_viewport().set_input_as_handled()
             return
 static func focus_notification(host, what: int) -> void:
-    if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(host.drive_group):
+    if what==Node.NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(host.drive_group):
         for id in host.drive_fingers.keys():release(host, int(id))
         if is_instance_valid(host.prologue_car):host.prologue_car.clear_input()
         elif is_instance_valid(host.story) and bool(host.story.call("is_driving")):host.story.get("chassis").call("clear_input")
