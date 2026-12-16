@@ -457,11 +457,11 @@ func set_driving(value: bool) -> void:
         drive_refresh=0.0
     else:
         drive_group.hide()
-        main_group.show()
+        main_group.visible=not get_parent().has_node("Locations")
         _close()
     _layout()
 func _process(delta: float) -> void:
-    if not is_instance_valid(drive_group) or not drive_group.visible:return
+    if not is_instance_valid(drive_group) or not drive_group.is_visible_in_tree():return
     drive_refresh+=delta
     if drive_refresh<.12:return
     drive_refresh=0.0
@@ -492,6 +492,7 @@ func _drive_release(id: int) -> void:
     if not drive_fingers.has(id):return
     var action:=str(drive_fingers[id])
     drive_fingers.erase(id)
+    if action=="steer_idle":return
     if action=="wheel":
         cockpit.steering_id=-999
         cockpit.wheel_angle=0.
@@ -520,6 +521,17 @@ func _drive_input(event: InputEvent) -> void:
         var action:=str(drive_fingers[id])
         if action=="wheel":
             cockpit.steer_at(point,false)
+        elif action in ["car_left","car_right","steer_idle"]:
+            var next_arrow := "steer_idle"
+            if not cockpit.wheel_mode:
+                for arrow in ["car_left","car_right"]:
+                    if drive_buttons[arrow].get_global_rect().has_point(point):
+                        next_arrow=arrow
+                        break
+            if next_arrow!=action:
+                _drive_release(id)
+                if next_arrow=="steer_idle":drive_fingers[id]=next_arrow
+                else:_drive_press(id,next_arrow)
         elif action in ["car_gas","car_brake","car_handbrake"]:
             for next in ["car_handbrake","car_gas","car_brake"]:
                 if drive_buttons[next].get_global_rect().has_point(point):
@@ -1157,7 +1169,7 @@ func _close() -> void:
     if current_page=="Создание персонажа" and str(story.get("profile").get("name","")).is_empty():return
     sheet_finger=-1
     sheet_drag=false
-    main_group.show()
+    main_group.visible=not get_parent().has_node("Locations")
     main_group.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_INHERITED
     if current_page in ["Создание персонажа","Настройка персонажа"]:
         var data: Dictionary=story.get("profile")
@@ -1215,7 +1227,8 @@ func _cancel_sheet_buttons() -> void:
     for node in overlay.find_children("*","Button",true,false):
         if node.has_method("cancel_touch"):node.call("cancel_touch")
 func _input(event: InputEvent) -> void:
-    if is_instance_valid(drive_group) and drive_group.visible and not menu_open:
+    if not is_visible_in_tree():return
+    if is_instance_valid(drive_group) and drive_group.is_visible_in_tree() and not menu_open:
         _drive_input(event)
         return
     if is_instance_valid(identity) or not menu_open or not is_instance_valid(overlay_scroll):return
@@ -1255,6 +1268,7 @@ func _input(event: InputEvent) -> void:
                 overlay_scroll.scroll_vertical=maxi(0,roundi(sheet_scroll_start-delta.y))
             get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
+    if not is_visible_in_tree():return
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and menu_open:
         _select(0)
         get_viewport().set_input_as_handled()
