@@ -10,10 +10,13 @@ const LEVELS := {
 @onready var world := get_parent()
 @onready var story := get_node("../Story")
 var voices: Dictionary = {}
+var exhaust:=AudioStreamPlayer.new()
 var horn_time := 0.0
 
 func _ready() -> void:
     add_child(tour_fx)
+    exhaust.stream=preload("res://audio/exhaust.wav")
+    add_child(exhaust)
     for cue in LEVELS:
         var voice := AudioStreamPlayer.new()
         voice.name = cue
@@ -55,6 +58,7 @@ func _loop(cue: String, audible: bool) -> void:
     elif not audible and voice.playing:voice.stop()
 
 func silence() -> void:
+    exhaust.stop()
     tour_fx.stop()
     horn_time = 0.0
     for voice: AudioStreamPlayer in voices.values():voice.stop()
@@ -72,7 +76,7 @@ func _process(delta: float) -> void:
         if touring:
             var d:float=world._display_focus.distance_to(tour_sources.get(cue,Vector2.INF))
             active=d<30.
-            voices[cue].volume_db=lerpf(voices[cue].volume_db,LEVELS[cue]-4.-minf(45.,d*1.55),1.-exp(-delta*6.))
+            voices[cue].volume_db=lerpf(voices[cue].volume_db,LEVELS[cue]-minf(45.,d*1.55),1.-exp(-delta*6.))
         else:
             voices[cue].volume_db=LEVELS[cue]
         _loop(cue,active)
@@ -102,13 +106,19 @@ func _process(delta: float) -> void:
         var traffic: AudioStreamPlayer = voices.traffic
         traffic.volume_db = lerpf(traffic.volume_db,LEVELS.traffic-distance*.48,1.0-exp(-delta*5.0))
     var running: bool = driving and car.assembly_ready and not car.overheated and story.component_condition("engine")>0
-    _loop("engine",running)
+    var classic:bool=story.fleet.model==0
+    _loop("engine",running and not classic)
+    if running and classic:
+        if not exhaust.playing:exhaust.play()
+    elif exhaust.playing:exhaust.stop()
     if running:
-        var engine: AudioStreamPlayer = voices.engine
-        var revs := clampf(absf(car.speed)/13.0,0.0,1.0)
-        var load_factor := .21 if car._held("car_gas") or car.speed<-.1 else 0.0
-        engine.pitch_scale = lerpf(engine.pitch_scale,.80+revs*1.35+load_factor,1.0-exp(-delta*8))
-        engine.volume_db = LEVELS.engine-6.0+revs*5.0+load_factor*11.0
+        var engine:AudioStreamPlayer=exhaust if classic else voices.engine
+        var revs:=clampf(absf(car.speed)/float(car.GEARS[car.gear]),0.,1.15)
+        var cut:=smoothstep(.0,.18,car.shift_left)
+        var gas:=1. if car._held("car_gas") or car.speed<-.1 else 0.
+        var pitch:=.44+revs*1.48+gas*.1-cut*.21 if classic else .81+revs*.79-cut*.14
+        engine.pitch_scale=lerpf(engine.pitch_scale,pitch,1.-exp(-delta*14.))
+        engine.volume_db=-17.+revs*3.+gas*5.-cut*7.
     horn_time = maxf(0.0,horn_time-delta)
     _loop("horn",(in_city and horn_time>0) or (driving and car._held("car_horn")))
 
@@ -117,7 +127,7 @@ var tour_fx:=AudioStreamPlayer.new()
 func visit(cue:String) -> void:
     if story.location!="intro" or not is_processing() or not story.sound_enabled:return
     tour_fx.stream=voices[cue].stream
-    tour_fx.volume_db=minf(-18.,LEVELS[cue])
+    tour_fx.volume_db=LEVELS[cue]
     tour_fx.play()
 
 var calls := 2.

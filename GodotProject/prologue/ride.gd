@@ -23,7 +23,7 @@ var gear := 0
 var shift_time := 0.
 var motor_time := 0.
 var throttle := 0.
-const SHIFT_SPEEDS := [7.6,13.4,19.5,25.8,34.5]
+const SHIFT_SPEEDS := [7.6,13.4,19.5,25.8,31.,38.]
 var temperature := 43.
 var condition := 100
 var velocity := Vector3.ZERO
@@ -87,6 +87,7 @@ func make_audio() -> void:
         var channel := AudioStreamPlayer.new()
         var custom:bool = key in ["rev","load","grit","wood","gulls"]
         channel.stream = load("res://prologue/"+key+".wav" if custom else "res://audio/"+key+".ogg")
+        if key=="rev":channel.stream=preload("res://audio/six.wav")
         channel.volume_db = -8
         add_child(channel)
         audio[key]=channel
@@ -125,7 +126,9 @@ func make_card() -> void:
     card.modulate.a=0.
     splash.hide()
 
+var wheel_input:=0.
 func clear_input() -> void:
+    wheel_input=0.
     touch.clear()
     fingers.clear()
 
@@ -187,6 +190,7 @@ func drive(dt:float) -> void:
     var brake := held("car_brake")
     var hand := held("car_handbrake")
     var turn := float(held("car_left"))-float(held("car_right"))
+    if turn==0.:turn=wheel_input
     steering=move_toward(steering,turn,dt*(3.25 if turn!=0 else 5.3))
     var shore := Coast.offshore(position.x,position.z)
     var sand := smoothstep(-30.,-16.,shore)
@@ -297,13 +301,13 @@ func sound(dt:float,gas:bool,shore:float) -> void:
     rpm=lerpf(rpm,clampf(target,930.,7820.),1.-exp(-dt*9.))
     temperature=move_toward(temperature,87. if gas else 72.,dt*1.3)
     var surge:=sin(motor_time*2.7)+sin(motor_time*4.31)*.4
-    audio.rev.pitch_scale=.395+rpm*.000099+surge*.012
-    audio.rev.volume_db=-14.+throttle*10.-(1.-drive)*3.
+    audio.rev.pitch_scale=clampf(rpm/3000.,.32,2.55)+surge*.008
+    audio.rev.volume_db=-15.+throttle*8.-(1.-drive)*6.
     audio.load.pitch_scale=.47+rpm*.000088-surge*.009
-    audio.load.volume_db=-37.+throttle*23.+surge*1.65+ratio*3.
-    audio.grit.volume_db=-44.+minf(28.,absf(speed)+slide*.68)
+    audio.load.volume_db=-36.+throttle*17.+surge*1.1+ratio*2.
+    audio.grit.volume_db=-60.+minf(14.,road_speed)+minf(14.,slide+smoothstep(3.,7.,absf(position.x))*8.)
     audio.grit.pitch_scale=.65+minf(1.,absf(speed)*.04)
-    audio.surf.volume_db=-40.+31.*smoothstep(-52.,0.,shore)
+    audio.surf.volume_db=-55.+36.*smoothstep(-52.,0.,shore)
     audio.birds.volume_db=-23.-absf(speed)*.55
 
 func update_camera(dt:float) -> void:

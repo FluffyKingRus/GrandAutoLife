@@ -1,6 +1,21 @@
 extends Control
 const Atlas=preload("res://ui/studio/atlas.gd")
-const Dial=preload("res://ui/studio/instruments.svg")
+const ART=preload("res://ui/studio/controls.png")
+const WHEEL=preload("res://ui/studio/steering.png")
+const HINTS=["Температура двигателя","Остаток топлива","Состояние автомобиля","Рыночная стоимость авто"]
+var wheel_mode:=false
+var prefs:=ConfigFile.new()
+var hint:=-1
+var hint_until:=0
+var last_fine:=-1
+var damage_until:=0
+var parked:=false
+var wheel_center:=Vector2.ZERO
+var wheel_angle:=0.
+var steering_id:=-999
+var last_angle:=0.
+var wheel_touch:=Rect2()
+
 const Gold=Color("#ffcc52")
 var hud
 var beam:SpotLight3D
@@ -11,6 +26,8 @@ var active:=false
 
 func attach(host) -> void:
     hud=host
+    prefs.load("user://controls.cfg")
+    wheel_mode=prefs.get_value("drive","wheel",false)
     mouse_filter=MOUSE_FILTER_IGNORE
     host.drive_group.add_child(self)
     host.drive_group.move_child(self,0)
@@ -35,11 +52,12 @@ func attach(host) -> void:
     host.drive_exit.flat=true
     for name in ["Настройки","Уведомления","Задания","Инвентарь","Магазин","Профиль","Фары"]:
         buttons[name]=Atlas.hit(self,Rect2(),name,action.bind(name))
+    buttons["Руль"]=Atlas.hit(self,Rect2(),"Руль или стрелки",toggle_mode)
     buttons["МагазинV"]=Atlas.hit(self,Rect2(),"Воссены",action.bind("Магазин"))
 
 func setup_ride(prologue:bool) -> void:
     for key in buttons:
-        buttons[key].visible = not prologue or key == "Фары"
+        buttons[key].visible = not prologue or key in ["Фары","Руль"]
     hud.drive_exit.visible = not prologue
     if is_instance_valid(beam):beam.queue_free()
     beam = null
@@ -81,11 +99,12 @@ func layout(w:float,h:float) -> void:
     position=Vector2((w-590*factor)/2.,0)
     scale=Vector2.ONE*factor
     size=Vector2(590,h/factor)
-    meter_scale=clampf(size.y/1280.,.77,1.)
-    cluster=size.y-194-207*meter_scale
-    var areas:={"Профиль":Rect2(10,12,204,101),"Настройки":Rect2(453,133,59,61),"Уведомления":Rect2(16,213,62,63),"Задания":Rect2(16,287,62,63),"Инвентарь":Rect2(16,361,62,63),"Магазин":Rect2(393,23,186,48),"МагазинV":Rect2(427,73,152,48),"Фары":Rect2(497,cluster-202,80,61)}
+    cluster=size.y-378.
+    wheel_center=Vector2(123,cluster+180)
+    wheel_touch=Rect2(position+Vector2(5,cluster+72)*factor,Vector2(239,222)*factor)
+    var areas:={"Профиль":Rect2(10,12,204,101),"Настройки":Rect2(453,133,59,61),"Уведомления":Rect2(16,213,62,63),"Задания":Rect2(16,287,62,63),"Инвентарь":Rect2(16,361,62,63),"Магазин":Rect2(393,23,186,48),"МагазинV":Rect2(427,73,152,48),"Руль":Rect2(497,cluster-232,80,61),"Фары":Rect2(497,cluster-163,80,61)}
     for key in buttons:rect(buttons[key],areas[key])
-    for pair in [[hud.drive_exit,Rect2(518,133,60,61)],[hud.drive_buttons.car_horn,Rect2(497,cluster-130,80,61)],[hud.drive_buttons.car_handbrake,Rect2(497,cluster-58,80,65)],[hud.drive_buttons.car_left,Rect2(26,size.y-147,105,92)],[hud.drive_buttons.car_right,Rect2(146,size.y-147,105,92)],[hud.drive_buttons.car_brake,Rect2(375,size.y-127,90,81)],[hud.drive_buttons.car_gas,Rect2(482,size.y-181,79,137)],[hud.drive_right,Rect2(375,size.y-184,190,154)]]:
+    for pair in [[hud.drive_exit,Rect2(518,133,60,61)],[hud.drive_buttons.car_horn,Rect2(497,cluster-94,80,61)],[hud.drive_buttons.car_handbrake,Rect2(384,cluster+11,72,72)],[hud.drive_buttons.car_left,Rect2(10,cluster+96,116,146)],[hud.drive_buttons.car_right,Rect2(126,cluster+96,117,146)],[hud.drive_buttons.car_brake,Rect2(255,cluster+104,166,142)],[hud.drive_buttons.car_gas,Rect2(456,cluster+56,123,195)],[hud.drive_right,Rect2(250,cluster+9,334,254)]]:
         rect(pair[0],Rect2(position+pair[1].position*factor,pair[1].size*factor))
     queue_redraw()
 
@@ -126,62 +145,69 @@ func _draw() -> void:
     var p=hud.player
     var car=hud.drive_target()
     var prologue:bool=is_instance_valid(hud.prologue_car)
-    drawing_meter=true
-    var y:=0.
-    draw_set_transform(Vector2(295.*(1.-meter_scale),cluster),0,Vector2.ONE*meter_scale)
+    var y:=cluster
     var speed:float=absf(car.speed)*3.6
-    var angle:=deg_to_rad(145+clampf(speed,0,180)*250./180.)
-    var c:=Vector2(295,y+116)
-    draw_texture_rect(Dial,Rect2(0,y,590,210),false)
-    for i in 37:
-        var v:=Vector2.from_angle(deg_to_rad(145+i*250./36.))
-        draw_line(c+v*89,c+v*(79 if i%4==0 else 85),Color("#fff6e2"),2 if i%4==0 else 1,true)
-        if i%4==0:
-            var q:=c+v*67
-            txt(str(i*5),q.x,q.y+4,13)
-    var tip:=Vector2.from_angle(angle)
-    for w in [10,6,3,1]:
-        draw_line(c+tip*43,c+tip*98,Color("#ff420637") if w>3 else (Color.ORANGE_RED if w==3 else Gold),w,true)
-    txt(str(roundi(speed)),295,y+111,44)
-    txt("км/ч",295,y+135,16)
-    txt("N" if speed<.4 else ("R" if car.speed<0 else "D"),295,y+177,22,Gold)
-    txt("%d°C"%roundi(car.temperature),137,y+99,19)
-    line_bar(47,y+115,117,car.temperature/120.,Color.ORANGE_RED if car.temperature>=100 else Color.GREEN_YELLOW)
-    if prologue:
-        txt("%d"%roundi(car.rpm),107,y+151,19)
-        txt("об/мин",107,y+173,14,Gold)
-    else:
-        draw_texture_rect_region(Atlas.CAR,Rect2(42,y+134,30,29),Rect2(673,16,45,46))
-        txt(hud.Metal.amount(s.trade.price(s,"Автосалон")),125,y+151,17,Color.WHITE,103)
-        txt("Рыночная стоимость",106,y+173,13,Gold,139)
-    var fuel:float=100. if prologue else s.district.state.fuel
-    txt("%d%%"%fuel,497,y+99,19)
-    line_bar(426,y+115,116,fuel/100.,Color.GREEN_YELLOW)
-    txt("%d%%"%(car.condition if prologue else s.car_condition()),508,y+151,19)
-    txt("Состояние авто",487,y+173,13,Gold,127)
-    draw_set_transform(Vector2.ZERO)
-    drawing_meter=false
-    y=cluster
-    for i in 2:
-        var key:String=["car_left","car_right"][i]
-        var start:=26+120*i
-        plate(Rect2(start,size.y-151,105,92),false,hud.drive_buttons[key].button_pressed)
-        var a:=Vector2(start+52,size.y-100)
-        var b:=Vector2(21 if i else -21,0)
-        draw_multiline(PackedVector2Array([a-b,a+b,a+b,a+Vector2(0,18),a+b,a-Vector2(0,18)]),Gold,5,true)
-        var ped:Button=hud.drive_buttons["car_gas" if i else "car_brake"]
-        var r:=Rect2((ped.position-position)/scale,ped.size/scale)
-        draw_texture_rect(gas if i else brake,r,false,Color("#ffca7a") if ped.button_pressed else Color.WHITE)
+    var gear:String="N" if speed<.4 else ("R" if car.speed<0 else str(car.gear+1))
+    var rim=hud._box(Color("#211d1a"),Color("#bc853a"),3,49)
+    draw_style_box(rim,Rect2(0,y,590,294))
+    draw_texture_rect_region(ART,Rect2(253,y+102,172,146),Rect2(376,1489,235,160))
+    draw_texture_rect_region(ART,Rect2(452,y+43,117,208),Rect2(660,1389,146,260))
+    if not wheel_mode:
+        draw_texture_rect_region(ART,Rect2(10,y+96,234,147),Rect2(14,1442,340,207))
+    plate(Rect2(201,y-24,188,55))
+    txt("%d км/ч"%roundi(speed),271,y+14,21,Atlas.IVORY,118)
+    draw_line(Vector2(335,y-11),Vector2(335,y+22),Gold,1.)
+    txt(gear,360,y+15,24,Gold)
+    if wheel_mode:
+        var vertices:=PackedVector2Array()
+        var uv:=PackedVector2Array()
+        for i in 64:
+            var v:=Vector2.from_angle(TAU*i/64.)
+            vertices.append(wheel_center+v.rotated(wheel_angle)*112.)
+            uv.append((Vector2(182,1520)+v*159.)/WHEEL.get_size())
+        draw_polygon(vertices,PackedColorArray([Color.WHITE]),uv,WHEEL)
+    for id in ["car_left","car_right","car_brake","car_gas"]:
+        if wheel_mode and id in ["car_left","car_right"]:continue
+        if hud.drive_buttons[id].button_pressed:
+            var r:Rect2=hud.drive_buttons[id].get_global_rect()
+            draw_style_box(hud._box(Color("#ffab3530"),Gold,2,18),Rect2((r.position-position)/scale,r.size/scale).grow(-4))
+    draw_circle(Vector2(421,y+46),27,Color("#af9e8e"))
+    draw_circle(Vector2(421,y+46),25,Color("#191817"))
+    icon("handbrake",421,y+46,38,Color("#decfc0"))
+    if parked or hud.drive_buttons.car_handbrake.button_pressed:
+        draw_circle(Vector2(421,y+46),26,Color("#4f1515"))
+        icon("handbrake",421,y+46,41,Color("#ff6448"))
+    var count:=3 if prologue else 4
+    var w:=568./count
+    var values:=["%d°C"%roundi(car.temperature),"%d%%"%(100 if prologue else s.district.state.fuel),"%d%%"%(car.condition if prologue else s.car_condition())]
+    if not prologue:values.append(hud.Metal.amount(s.trade.price(s,"Автосалон")))
+    plate(Rect2(8,size.y-82,574,70))
+    for i in count:
+        var x:=11.+w*i
+        if i:draw_line(Vector2(x,size.y-64),Vector2(x,size.y-23),Gold,1.)
+        var src:Rect2=[Rect2(58,1746,50,51),Rect2(263,1746,48,51),Rect2(449,1746,53,51),Rect2(640,1746,54,51)][i]
+        draw_texture_rect_region(ART,Rect2(x+6,size.y-60,32,33),src)
+        txt(values[i],x+w*.5+16,size.y-35,20,Atlas.IVORY,w-44)
+    if hint>=0 and hint<count and Time.get_ticks_msec()<hint_until:
+        var hx:=clampf(11.+w*(hint+.5),144,446)
+        plate(Rect2(hx-140,size.y-134,280,45))
+        txt(HINTS[hint],hx,size.y-100,18,Gold,259)
     for i in 3:
-        var off:=y-206+72*i
-        plate(Rect2(497,off,80,61),false,active if i==0 else hud.drive_buttons["car_horn" if i==1 else "car_handbrake"].button_pressed)
-        icon(["lamp","horn","handbrake"][i],537,off+34,49,Color("#ff624e") if i==2 else (Color.WHITE if i==0 and active else Gold))
+        var off:=y-236+69*i
+        plate(Rect2(497,off,80,61),false,active if i==1 else (i==2 and hud.drive_buttons.car_horn.button_pressed))
+        if i==0 and wheel_mode:txt("← →",537,off+42,28,Gold)
+        else:icon(["steer","lamp","horn"][i],537,off+34,44,Color.WHITE if i==1 and active else Gold)
     if prologue:return
     top(s,p)
     var msg:String=hud.drive_notice.text.get_slice("\n",0)
     if not msg.is_empty() and not msg.begins_with("Обзор"):
         plate(Rect2(94,211,382,44))
         txt(msg,285,243,17,Gold,366)
+
+func track_damage(fine:int,now:int) -> void:
+    if last_fine==fine:return
+    if last_fine>=0:damage_until=now+10000
+    last_fine=fine
 
 func top(s,p) -> void:
     plate(Rect2(22,25,196,63))
@@ -201,12 +227,14 @@ func top(s,p) -> void:
         else:draw_texture_rect_region(Atlas.CAR,Rect2(405,32,34,32),Rect2(673,16,45,46))
         draw_texture_rect_region(Atlas.CAR,Rect2(538,30+48*i,36,34),Rect2(897,5,77,66))
         txt(str(p.vossens) if i else hud.Metal.amount(p.rubles),501 if i else 488,54+48*i,17,Color.WHITE,90)
-    plate(Rect2(13,133,433,61),true)
-    txt("⚠",54,177,30,Color.ORANGE_RED)
-    txt("Ущерб · "+hud.Metal.amount(s.registry.data.fine).trim_suffix(" ₽")+" / "+hud.Metal.amount(s.registry.DAMAGE_LIMIT),173,158,16,Gold,211)
-    icon("car",315,152,28)
-    txt("Штрафстоянка",389,158,13,Atlas.IVORY,99)
-    txt("При достижении лимита · 15 суток / Штрафстоянка",251,182,13,Atlas.IVORY,348)
+    track_damage(s.registry.data.fine,Time.get_ticks_msec())
+    if Time.get_ticks_msec()<damage_until:
+        plate(Rect2(13,133,433,61),true)
+        txt("⚠",54,177,30,Color.ORANGE_RED)
+        txt("Ущерб · "+hud.Metal.amount(s.registry.data.fine).trim_suffix(" ₽")+" / "+hud.Metal.amount(s.registry.DAMAGE_LIMIT),173,158,16,Gold,211)
+        icon("car",315,152,28)
+        txt("Штрафстоянка",389,158,13,Atlas.IVORY,99)
+        txt("При достижении лимита · 15 суток / Штрафстоянка",251,182,13,Atlas.IVORY,348)
     for i in 2:
         plate(Rect2(453+65*i,129,60,61))
         icon("exit" if i else "settings",483+65*i,164,39)
@@ -216,5 +244,30 @@ func top(s,p) -> void:
         if (i==0 and not s.registry.data.mail.is_empty()) or (i==1 and not s.claimed.has("trial")):
             draw_circle(Vector2(69,221+74*i),9,Color.ORANGE_RED)
 
-const gas=preload("res://ui/studio/gas.svg")
-const brake=preload("res://ui/studio/brake.svg")
+
+func toggle_mode() -> void:
+    for finger in hud.drive_fingers.keys():
+        if hud.drive_fingers[finger] in ["car_left","car_right","wheel"]:hud._drive_release(finger)
+    wheel_mode=not wheel_mode
+    prefs.set_value("drive","wheel",wheel_mode)
+    prefs.save("user://controls.cfg")
+    queue_redraw()
+
+func status_at(point:Vector2) -> bool:
+    var local:Vector2=(point-position)/scale
+    if not Rect2(8,size.y-82,574,70).has_point(local):return false
+    var count:=3 if is_instance_valid(hud.prologue_car) else 4
+    hint=clampi(int((local.x-11)*count/568.),0,count-1)
+    hint_until=Time.get_ticks_msec()+3000
+    queue_redraw()
+    return true
+
+func steer_at(point:Vector2,first:bool) -> void:
+    var offset:Vector2=(point-position)/scale-wheel_center
+    if offset.length()<20:return
+    var angle:=offset.angle()
+    if not first:
+        wheel_angle=clampf(wheel_angle+angle_difference(last_angle,angle),-2.2,2.2)
+        hud.drive_target().wheel_input=-wheel_angle/2.2
+    last_angle=angle
+    queue_redraw()

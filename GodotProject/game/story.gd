@@ -249,6 +249,7 @@ func set_time_speed(value: int) -> void:
         economy.speed=value
         _save()
 func stall_accepts(id: String) -> bool:
+    if id=="metal":return false
     if location!="market":return true
     return market_stall>=0 and market_stall<Economy.STALLS.size() and id in Economy.STALLS[market_stall]
 
@@ -259,7 +260,7 @@ func market_catalog() -> Array:
         rows.append({"id":id,"name":PARTS[id],"price":career.price(self,id),"condition":economy.condition(id),"stock":economy.available(id)})
     return rows
 func market_sale_price(item: Dictionary) -> int:
-    return economy.sell_price(item)
+    return 0 if item.id=="metal" else economy.sell_price(item)
 func _trade_allowed() -> bool:
     if save_blocked:
         trade_feedback="Сохранение недоступно."
@@ -512,7 +513,21 @@ func _restore_loot(data: Dictionary) -> void:
     for id in remaining:
         if saved.get(id) is Array:remaining[id] = saved[id].duplicate()
 
+func first_trip() -> String:
+    if stage==0 or business.first_sale or not trade.sellable(self):return ""
+    return "Автосалон" if trade.prepared.has("Автосервис") else "Автосервис"
+
+func quest_title() -> String:
+    match first_trip():
+        "Автосервис":return "Обслужи машину"
+        "Автосалон":return "Продай машину"
+    return "Первые детали" if not business.first_sale else "Развитие бизнеса"
+
 func quest_text() -> String:
+    match first_trip():
+        "Автосервис":return "Заедь в бокс автосервиса и пройди обслуживание."
+        "Автосалон":return "Поезжай в автосалон. По пути присмотрись к прохожим."
+    if business.first_sale:return "Развивай своё дело и собирай следующие машины."
     if stage==0:return "Поговори с владельцем свалки."
     if stage==1:return "Обыщи одну из куч хлама."
     if installed_total()==total_slots():return "Первая машина полностью собрана. Садись за руль!"
@@ -1006,11 +1021,7 @@ func business_action(action: String,choice := -1) -> String:
             amount = business.dismantle()
             if amount == 0:return "Нужна поставка кузовов."
             label = "Проданы извлечённые запчасти"
-        "scrap":
-            if business.scrap == 0:return "Нет остатков металла."
-            amount = business.scrap * Business.SCRAP_VALUE
-            business.scrap = 0
-            label = "Металл сдан на переработку"
+        "scrap":return "Сдай металл на заводе переработки"
         _:return "Неизвестное действие."
     registry.mark(action)
     economy.record("sell" if amount > 0 else "buy", {"name":label}, amount)

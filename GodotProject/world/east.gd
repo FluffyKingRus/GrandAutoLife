@@ -223,11 +223,10 @@ func _split_props(site: Node3D,key: String,lamps: Array,garage: bool) -> void:
             var end: Vector2 = line[1]
             bounds.append(Rect2(start,Vector2.ZERO).expand(end).grow(.16))
             if start.x>0:continue # Replaced by the concrete divider at the plaza.
-            var n := ceili(start.distance_to(end)/2)
-            for i in n:
-                var piece := _obstacle(site,start.lerp(end,(i+.5)/n),6)
-                piece.rotation.y = site.global_rotation.y-(end-start).angle()
-                piece.rest_yaw=piece.rotation.y
+            for i in 7:
+                var piece:=_obstacle(self,Vector2(1.+2*i,32.95),6)
+                piece.rotation.y=0.
+                piece.rest_yaw=0.
     var mesh := ArrayMesh.new()
     for i in node.mesh.get_surface_count():
         var arrays := node.mesh.surface_get_arrays(i)
@@ -248,6 +247,14 @@ func _split_props(site: Node3D,key: String,lamps: Array,garage: bool) -> void:
                 keep.append(ids[j+1])
                 keep.append(ids[j+2])
         if keep.is_empty():continue
+        if garage:
+            # The canopy, table and legs are baked into the yard mesh.
+            var offset:=node.global_basis.inverse()*Vector3(2.6,0,0)
+            for k in verts.size():
+                var p:=node.global_transform*verts[k]
+                if p.x>10.9 and p.x<18.1 and p.z>9.1 and p.z<15.8:
+                    verts[k]-=offset
+            arrays[Mesh.ARRAY_VERTEX]=verts
         arrays[Mesh.ARRAY_INDEX]=keep
         var mat := node.get_active_material(i)
         mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)

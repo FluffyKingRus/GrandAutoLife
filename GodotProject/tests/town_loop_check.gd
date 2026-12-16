@@ -180,7 +180,12 @@ func run_loop() -> bool:
     ui._market()
     ui._stall(1)
     var metal: Dictionary = story._best_candidate("metal")
-    check(story.sell_part(metal.uid,story.market_sale_price(metal)),"Visit market without walking")
+    check(not story.sell_part(metal.uid,100),"Metal rejected on market")
+    ui.go("storage")
+    check(not story.sell_selection({metal.uid:100}),"Metal rejected from storage")
+    story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal")[0])
+    story.district.dispatch(story)
+    ui.go("market")
     ui.go(ui.market_return)
     check(ui.visible and ui.page=="garage","Return from market to garage")
     ui.go("town")
@@ -251,7 +256,22 @@ func run_loop() -> bool:
     for slot in story.assembly_slots():
         if slot.current.is_empty():ui._fit(slot.id,slot.slot)
     check(story.trade.sellable(story) and ui.page=="complete","Completion screen")
-    ui.go("sale")
+    check(ui._objective()=="Обслужи машину","Assembly advances to service")
+    ui._do_goal()
+    check(story.is_driving() and ui.destination=="Автосервис","Route to first service")
+    story.chassis.global_position=town.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
+    story.chassis.speed=0
+    ui._check_bay(1.)
+    check(ui.page=="bay","Service bay")
+    ui._deal("Автосервис","prepare",story.trade.quote(story,"Автосервис","prepare"))
+    check(ui._objective()=="Продай машину","Service advances to sale")
+    ui._do_goal()
+    await process_frame
+    check(ui.waterfront.buyer.visible and story.is_driving() and ui.destination=="Автосалон","Buyer on dealer route")
+    story.chassis.global_position=ui.waterfront.BUYER+Vector3.LEFT*3.
+    story.chassis.speed=0
+    ui._check_bay(1.)
+    check(ui.page=="site" and ui.site_id=="Дом бабушки","Street sale encounter")
     ui._sell(true)
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")
@@ -259,7 +279,7 @@ func run_loop() -> bool:
     check(story.claim_quest("deal") and not story.claim_quest("deal"),"Claim sale reward once")
     ui.go("storage")
     var stock_before: int = story.items.size()
-    for part in story.items.slice(0,2):ui._toggle_part(part.uid,story.market_sale_price(part))
+    for part in story.items.filter(func(i):return i.id!="metal").slice(0,2):ui._toggle_part(part.uid,story.market_sale_price(part))
     var stale: Dictionary = ui.selected_items.duplicate()
     stale[stale.keys()[0]]+=1
     var old_money: int = player.rubles
@@ -279,7 +299,10 @@ func run_loop() -> bool:
     ui._work("work")
     check(player.rubles==balance+1260,"No second payout")
     ui._work("scrap")
-    check(story.business.scrap==0 and player.rubles==balance+1260+255,"Sell residual scrap once")
+    check(story.business.scrap==3,"Residual scrap stays until factory visit")
+    story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="ship")[0])
+    story.district.dispatch(story)
+    check(story.business.scrap==0 and player.rubles==balance+1260+435,"Sell residual scrap once")
     var path := "user://town_loop_test.json"
     check(Store.write(path,story.capture())==OK,"Persist yard")
     var restored := Store.read(path)

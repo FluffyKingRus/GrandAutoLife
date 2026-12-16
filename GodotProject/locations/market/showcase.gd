@@ -71,7 +71,9 @@ static func service(ui,id:String) -> void:
     bonus.autowrap_mode=TextServer.AUTOWRAP_OFF
     bonus.modulate=Color("#9bec70")
     if ui.result!="":ui._text(ui.list,ui.result,19)
-    if done:
+    if done and s.first_trip()=="Автосалон":
+        ui._button(ui.list,"Продай машину · в автосалон",ui._first_trip,true)
+    elif done:
         ui._button(ui.list,"В автосалон",ui._visit.bind("Автосалон"),true)
     elif not s.trade.ready(s):
         ui._text(ui.list,"Услуга стоит %d ₽. Сначала собери машину на ходу."%spec[0],20)

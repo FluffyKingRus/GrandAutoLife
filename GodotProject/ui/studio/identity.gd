@@ -52,19 +52,24 @@ func build(owner_hud) -> void:
     selector.name="RegionWheel"
     A.hit(row,Rect2(798,76,149,139),"Следующий регион",step.bind(1))
     A.hit(row,Rect2(192,76,605,139),"Ввести регион",_edit_code)
+    _editor(row,manual,"RegionCode",Rect2(246,99,130,65),42)
+    manual.alignment=HORIZONTAL_ALIGNMENT_CENTER
+    manual.max_length=3
+    manual.theme_type_variation="RegionInput"
+    manual.add_theme_constant_override("minimum_character_width",1)
+    manual.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
+    manual.add_theme_stylebox_override("normal",hud._box(Color("#171a1d"),A.GOLD,2,12))
+    manual.size=Vector2(130,65)
+    manual.text_changed.connect(_typed)
+    manual.focus_exited.connect(func():
+        manual.hide()
+        if manual.text.is_empty():manual.text=codes[index])
+    manual.text_submitted.connect(func(_value):manual.hide())
+    manual.hide()
+    manual.add_theme_color_override("font_color",A.GOLD)
     row=_row()
     _piece(row,Rect2(0,1297,992,83),0)
     A.hit(row,Rect2(64,0,864,86),"Ввести код вручную",_edit_code)
-    _editor(row,manual,"RegionCode",Rect2(180,0,632,84),38)
-    manual.placeholder_text="Код региона"
-    manual.alignment=HORIZONTAL_ALIGNMENT_CENTER
-    manual.max_length=3
-    manual.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
-    manual.add_theme_stylebox_override("normal",hud._box(Color("#171a1d"),A.GOLD,2,12))
-    manual.text_changed.connect(_typed)
-    manual.focus_exited.connect(manual.hide)
-    manual.text_submitted.connect(func(_value):manual.hide())
-    manual.hide()
     row=_row()
     _piece(row,Rect2(0,1383,992,203),0)
     if not creating:
@@ -91,6 +96,7 @@ func _patch(row:Control,r:Rect2,to:Rect2) -> void:
 
 func _arrange() -> void:
     if size.x<1 or rows.size()!=4:return
+    lift=0.
     var zoom:=minf(size.x/992.,size.y/1210.)
     var h:=size.y/zoom
     var top:=minf(784.,h-801.)
@@ -125,19 +131,13 @@ func _label(row:Control,l:Label,r:Rect2,pt:int,color:Color) -> void:
     l.size=r.size
 
 func _focus(field:LineEdit) -> void:
-    if OS.has_feature("web"):
-        var prompt: String="Имя персонажа" if field==editor else "Код региона"
-        var answer:Variant=JavaScriptBridge.eval("window.prompt("+JSON.stringify(prompt)+","+JSON.stringify(field.text)+")",true)
-        if answer is String:
-            field.text=answer.strip_edges()
-            field.text_changed.emit(field.text)
-        return
     field.show()
     field.grab_focus()
     field.edit()
     field.select_all()
 
 func _edit_code() -> void:
+    manual.text=""
     _focus(manual)
 
 func _typed(value:String) -> void:
@@ -169,3 +169,21 @@ func _save() -> void:
         hud._close()
     else:
         hint.text="Укажи имя от 2 до 32 символов"
+
+var lift:=0.
+func _process(_delta:float) -> void:
+    if rows.size()!=4:return
+    var field:=manual if manual.visible else editor
+    var target:=0.
+    if field.has_focus() and field.is_editing():
+        var viewport_h:=get_viewport_rect().size.y
+        var fraction:=1.
+        if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and not OS.has_feature("web"):
+            fraction-=float(DisplayServer.virtual_keyboard_get_height())/maxf(1.,DisplayServer.window_get_size().y)
+        if OS.has_feature("web"):
+            fraction=JavaScriptBridge.eval("Math.min(window.visualViewport ? window.visualViewport.height / window.innerHeight : 1, matchMedia('(pointer:coarse)').matches ? 0.43 : 1)",true)
+        target=maxf(0.,field.get_global_rect().end.y+lift+32.-viewport_h*fraction)
+    if absf(target-lift)<.1:return
+    hero.position.y+=lift-target
+    for row in rows:row.position.y+=lift-target
+    lift=target

@@ -334,7 +334,7 @@ func _money_text(value: int) -> String:
 func _make_quest() -> void:
     quest=_square("",func():_select(3),"quest")
     quest.name="QuestCard"
-    quest.tooltip_text="Первые детали"
+    quest.tooltip_text="Задания"
     main_group.add_child(quest)
 func _make_nav() -> void:
     nav=HBoxContainer.new()
@@ -441,6 +441,9 @@ func _make_drive() -> void:
     cockpit.attach(self)
     drive_group.hide()
 func set_driving(value: bool) -> void:
+    cockpit.parked=false
+    cockpit.hint=-1
+    cockpit.last_fine=story.registry.data.fine
     for id in drive_fingers.keys():_drive_release(id)
     if value:
         _close()
@@ -471,6 +474,11 @@ func _process(delta: float) -> void:
     if story.location=="drive" and car.assembly_ready and not story.claimed.has("trial"):
         drive_notice.text += "\nОбкатка · %d / 50 м" % story.trial_meters
 func _drive_press(id: int, action: String) -> void:
+    if action=="car_handbrake" and absf(drive_target().get("speed"))<.2:
+        cockpit.parked=not cockpit.parked
+    if action in ["car_gas","car_brake"] and cockpit.parked:
+        cockpit.parked=false
+        drive_target().call("set_hold","car_handbrake",false)
     drive_fingers[id]=action
     drive_target().call("set_hold",action,true)
     (drive_buttons[action] as Button).set_pressed_no_signal(true)
@@ -478,9 +486,16 @@ func _drive_release(id: int) -> void:
     if not drive_fingers.has(id):return
     var action:=str(drive_fingers[id])
     drive_fingers.erase(id)
-    var held:=action in drive_fingers.values()
+    if action=="wheel":
+        cockpit.steering_id=-999
+        cockpit.wheel_angle=0.
+        drive_target().set("wheel_input",0.)
+        cockpit.queue_redraw()
+        return
+    var held:bool=action in drive_fingers.values() or (action=="car_handbrake" and cockpit.parked)
     drive_target().call("set_hold",action,held)
-    (drive_buttons[action] as Button).set_pressed_no_signal(held)
+    (drive_buttons[action] as Button).set_pressed_no_signal(action in drive_fingers.values())
+    cockpit.queue_redraw()
 func _drive_input(event: InputEvent) -> void:
     var id:=-999
     var point:=Vector2.ZERO
@@ -493,18 +508,22 @@ func _drive_input(event: InputEvent) -> void:
         id=-1
         point=event.position
         pressed=event.pressed
-    elif event is InputEventScreenDrag and drive_fingers.has(event.index):
-        var b: Button=drive_buttons[drive_fingers[event.index]]
-        var action := str(drive_fingers[event.index])
-        if action in ["car_gas","car_brake"]:
-            var next := "car_brake" if action=="car_gas" else "car_gas"
-            if drive_buttons[next].get_global_rect().has_point(event.position):
-                _drive_release(event.index)
-                _drive_press(event.index,next)
-            elif not drive_right.get_global_rect().grow(12).has_point(event.position):
-                _drive_release(event.index)
-        elif not b.get_global_rect().grow(12).has_point(event.position):
-            _drive_release(event.index)
+    elif (event is InputEventScreenDrag and drive_fingers.has(event.index)) or (event is InputEventMouseMotion and drive_fingers.has(-1)):
+        id=event.index if event is InputEventScreenDrag else -1
+        point=event.position
+        var action:=str(drive_fingers[id])
+        if action=="wheel":
+            cockpit.steer_at(point,false)
+        elif action in ["car_gas","car_brake","car_handbrake"]:
+            for next in ["car_handbrake","car_gas","car_brake"]:
+                if drive_buttons[next].get_global_rect().has_point(point):
+                    if next!=action:
+                        _drive_release(id)
+                        _drive_press(id,next)
+                    break
+            if not drive_right.get_global_rect().grow(16).has_point(point):_drive_release(id)
+        elif not drive_buttons[action].get_global_rect().grow(12).has_point(point):
+            _drive_release(id)
         get_viewport().set_input_as_handled()
         return
     else:return
@@ -513,7 +532,18 @@ func _drive_input(event: InputEvent) -> void:
             _drive_release(id)
             get_viewport().set_input_as_handled()
         return
+    if cockpit.status_at(point):
+        get_viewport().set_input_as_handled()
+        return
+    if cockpit.wheel_mode and cockpit.wheel_touch.has_point(point):
+        if cockpit.steering_id==-999:
+            cockpit.steering_id=id
+            drive_fingers[id]="wheel"
+            cockpit.steer_at(point,true)
+        get_viewport().set_input_as_handled()
+        return
     for action in drive_buttons:
+        if cockpit.wheel_mode and action in ["car_left","car_right"]:continue
         var b: Button=drive_buttons[action]
         if b.get_global_rect().has_point(point):
             _drive_press(id,action)
@@ -722,7 +752,7 @@ func _open(page: String) -> void:
             _copy(chapter,"01  /  Заколдобино",28,GOLD)
             _copy(chapter,"Начало истории на свалке",21,MUTED)
             var task:=_surface(overlay_body,"QuestEntry")
-            _copy(task,"Первые детали",26)
+            _copy(task,story.quest_title(),26)
             _copy(task,str(story.call("quest_text")),23,MUTED)
             if int(story.get("stage"))>0:
                 task.add_child(_progress(float(story.call("installed_total")),float(story.call("total_slots"))))
@@ -1084,12 +1114,6 @@ func _profile_form() -> void:
     name_input.expand_to_text_length=false
     left.add_child(name_input)
     _copy(left,"2–32 символа. Можно использовать имя и фамилию.",19,MUTED)
-    if OS.has_feature("web"):
-        var fallback:=_button("Ввести имя",func():
-            var result: Variant=JavaScriptBridge.eval("window.prompt('Имя персонажа (до 32 символов)')",true)
-            if result is String:name_input.text=result.substr(0,32),"person")
-        fallback.add_theme_font_size_override("font_size",21)
-        left.add_child(fallback)
     _copy(right,"02 / Регион",22,GOLD)
     var wheel:=RegionWheel.new()
     wheel.name="RegionWheel"
@@ -1103,12 +1127,6 @@ func _profile_form() -> void:
     code.custom_minimum_size.y=54
     right.add_child(code)
     wheel.changed.connect(func(value):code.text=value)
-    if OS.has_feature("web"):
-        right.add_child(_button("Ввести код",func():
-            var answer: Variant=JavaScriptBridge.eval("window.prompt('Код региона')",true)
-            if answer is String:
-                code.text=answer.strip_edges()
-                code.text_changed.emit(code.text),"person"))
     code.text_changed.connect(func(value):
         if Regions.canonical(value)!="":wheel.call("select_code",Regions.canonical(value)))
 

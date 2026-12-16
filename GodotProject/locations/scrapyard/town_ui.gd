@@ -511,14 +511,14 @@ func _intro() -> void:
     _at("Пропустить",Rect2(418,24,198,62),_finish_intro)
     var stops := [places[0].center,places[1].center,places[3].center,places[4].center,
         places[5].center,story.trade.sites["АЗС"],market_site.global_position,_yard_center()]
-    var lines := ["На мойке можно привести машину в порядок перед продажей.",
-        "Здесь автосервис и шиномонтаж. За ремонтом и колёсами приезжай сюда.",
-        "Это гаражи. Здесь собираются местные автолюбители.",
-        "На заводе принимают металл со свалки и отправляют его поездом.",
-        "В автосалоне присмотришь себе новую машину.",
-        "Запомни, где заправка. До неё ещё надо доехать!",
-        "За деталями загляни на рынок. Здесь всегда есть чем поживиться.",
-        "А вот и свалка. Хозяину как раз нужен помощник."]
+    var lines := ["В Заколдобино полно предприятий. Только взгляни, до чего их довели!",
+        "У сервиса краска облезла, станки еле дышат. Хозяина бы сюда…",
+        "А что, если ты возьмёшься за дело? Накопишь денег и купишь свой первый бизнес.",
+        "Обновляй оборудование, нанимай людей, налаживай поставки. Сюда на завод вези металлолом.",
+        "Приведи фасады в порядок, смени вывески. Глядишь, и город преобразится!",
+        "А пока у тебя ни машины, ни денег даже на бензин.",
+        "На рынке найдутся запчасти. А где взять первый кузов?",
+        "Знакомься — местная свалка. Хозяину как раз нужен помощник."]
     var mixer=world.get_node("GameAudio")
     mixer.tour_sources={"market":Vector2(stops[6].x,stops[6].z),"yard":Vector2(stops[7].x,stops[7].z)}
     var cues:=["splash","fit","bump","container","counter","fit","counter","search"]
@@ -604,11 +604,15 @@ func _town() -> void:
         pins.append(_map_sign(site_title(place.caption),_focus_place.bind(place)))
     if story.stage>0 and not story.business.needs_shell:
         car_pin = _map_sign("Моё авто",_car_action)
-        car_pin.add_theme_stylebox_override("normal",hud._box(Color("#073f43"),Color("#63ffce"),3,16))
-        car_pin.get_child(-1).color = Color("#63ffce")
+        car_pin.add_theme_stylebox_override("normal",Metal.skin("key"))
+        car_pin.icon=hud._icon("car",Metal.AMBER)
+        car_pin.expand_icon=true
+        car_pin.add_theme_constant_override("icon_max_width",27)
+        car_pin.size=Vector2(169,54)
+        car_pin.get_child(-1).color = Metal.AMBER
         car_ring = Line2D.new()
         car_ring.width = 4
-        car_ring.default_color = Color("#63ffce")
+        car_ring.default_color = Metal.AMBER
         car_ring.antialiased = true
         for i in 41:
             var a := TAU*i/40
@@ -686,7 +690,7 @@ func _map_sign(caption: String, action: Callable) -> Button:
         var icons:={"Свалка":"hook","Рынок":"store","Автосервис":"tool","Автомойка":"drop","Автосалон":"car","Шиномонтаж":"suspension","Банк":"coins","МРЭО":"shield","Тюрьма":"shield","Дом бабушки":"house","Дом игрока":"house","Мой дом":"house","Штрафстоянка":"car","Склад":"bag"}
         var goal:=_objective().to_lower()
         var target:="Свалка"
-        var destinations:={"рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
+        var destinations:={"обслужи":"Автосервис","продай машину":"Автосалон","рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
         for key in destinations:
             if key in goal:target=destinations[key]
         button.accessibility_name=caption
@@ -742,6 +746,7 @@ func _visit(id: String) -> void:
     story.registry.mark("visit"+id)
     result = ""
     var center: Vector3 = story.trade.sites[id]
+    if id=="Дом бабушки" and waterfront.buyer.visible:center=waterfront.BUYER
     world._yaw = .12 if id in ["Автосалон","Дом бабушки"] else world.INITIAL_YAW
     world._distance = 29.0 if id=="Дом бабушки" else (42.0 if id=="Автосалон" else 60.0)
     var back := Vector2(sin(world._yaw),cos(world._yaw))
@@ -778,6 +783,7 @@ func _park_for_purchase(id:String) -> void:
 func _deal(id: String,action: String,amount: int) -> void:
     if action=="acquire":_park_for_purchase(id)
     result = story.trade.transact(story,id,action,amount)
+    waterfront.refresh_buyer()
     player.hide()
     _render()
     if action=="prepare" and story.trade.prepared.has(id) and is_instance_valid(car_preview):_service_fx()
@@ -1113,6 +1119,9 @@ func _found(index: int,part: Dictionary) -> void:
     fly.tween_property(icon,"position",Vector2(124,frame.size.y-105),.47).set_trans(Tween.TRANS_QUAD)
     fly.parallel().tween_property(icon,"scale",Vector2.ONE*.45,.47)
     fly.tween_callback(icon.queue_free)
+    if part.id=="metal":
+        _notice("Металлолом принимают на заводе переработки")
+        return
     var value: int = story.market_sale_price(part)
     var quality := "%d%%" % part.condition
     var best: int = story.component_condition(part.id)
@@ -1223,7 +1232,7 @@ func _garage() -> void:
         else:_button(list,"Мой автопарк · состояние %d%%"%story.car_condition(),go.bind("park"))
         if result!="":_text(list,result,20)
     var drive := _at("За руль",Rect2(14,766,300,72),_request_drive,true)
-    var sell := _at("Продать",Rect2(326,766,300,72),_visit.bind("Автосалон" if story.business.first_sale else "Дом бабушки"))
+    var sell := _at("Продать" if story.business.first_sale else story.quest_title(),Rect2(326,766,300,72),_visit.bind("Автосалон") if story.business.first_sale else _first_trip)
     sell.disabled = not story.trade.sellable(story)
     if sell.disabled:sell.text="Продажа · нужно 11/11"
     sell.add_theme_font_size_override("font_size",20)
@@ -1256,6 +1265,7 @@ func _fit(id: String, slot: int,uid := "") -> void:
 
 func _sell(honest: bool) -> void:
     if story.sell_first_car(honest):
+        waterfront.refresh_buyer()
         go("business")
         _notice("Продано · награда в заданиях")
     else:_text(list,story.save_status)
@@ -1285,7 +1295,7 @@ func _business() -> void:
         if not b.crew:
             _button(list,"Разобрать один кузов · +420 ₽",_work.bind("work"))
 
-        scrap_button = _button(list,"Сдать остатки металла · %d ₽" % (b.scrap*Business.SCRAP_VALUE),_work.bind("scrap"))
+        scrap_button = _button(list,"На завод · партий лома: %d" % b.scrap,_visit.bind("Переработка"))
 
     if b.first_sale:
         _text(list,"Восточный район",26)
@@ -1300,7 +1310,7 @@ func _business() -> void:
 func _business_changed() -> void:
     if is_instance_valid(job_info):
         var b = story.business
-        if is_instance_valid(scrap_button):scrap_button.text = "Сдать остатки металла · %d ₽" % (b.scrap*Business.SCRAP_VALUE)
+        if is_instance_valid(scrap_button):scrap_button.text = "На завод · партий лома: %d" % b.scrap
         job_info.text = "Кузовов: %d   ·   Металл: %d\n%s" % [b.stock,b.scrap,
             ("Механик · %.0f с на кузов" % b.cycle_seconds()) if b.crew else "Ручной разбор"]
 
@@ -1334,7 +1344,18 @@ func _install_next() -> void:
     go("garage")
     if index>=0:_choose_slot(index)
 
+func _first_trip() -> void:
+    var target:String=story.first_trip()
+    if target=="":return
+    if target=="Автосервис" and story.trade.near(story,target):
+        _visit(target)
+        return
+    _park_for_menu()
+    _route(target)
+    if destination==target:_request_drive()
+
 func _goal() -> Array:
+    if story.first_trip()!="":return [story.quest_title(),_first_trip]
     if story.stage==0:return ["Поговори с владельцем свалки",enter_yard]
     for id in ["trial","deal"]:
         if story.quest_done(id) and not story.claimed.has(id):
@@ -1354,7 +1375,6 @@ func _goal() -> Array:
         if _next_slot()>=0:return ["Установи детали для продажи",_install_next]
         return ["Для продажи нужны детали с рынка",_parts_market]
     if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_request_drive]
-    if not story.business.first_sale:return ["Встреть покупательницу",_visit.bind("Дом бабушки")]
     if story.business.level==0 and player.rubles>=1200:return ["Предложение хозяина · выкуп",go.bind("business")]
     if story.business.level in [1,2] and player.rubles>=Business.PRICES[story.business.level]:return ["Улучши свалку",_manage.bind("Свалка")]
     if story.business.level>=3 and not story.firms.first_hire:return ["Найми разборщика",_manage.bind("Свалка")]
@@ -1439,6 +1459,9 @@ func _storage() -> void:
     for part in parts:
         var row := HBoxContainer.new()
         list.add_child(row)
+        if part.id=="metal":
+            _button(row,"Металлолом · На завод",_visit.bind("Переработка"))
+            continue
         var price: int = story.market_sale_price(part)
         var uid := str(part.uid)
         var pick := _button(row,"%s · %d%%\n%d ₽" % [part.name,part.condition,price],_toggle_part.bind(uid,price),selected_items.has(uid))
@@ -1612,6 +1635,8 @@ func _check_bay(delta: float) -> void:
     var car_position := Vector2(car.global_position.x,car.global_position.z)
     if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
     elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
+    if waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
+        spot="Дом бабушки"
     if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and story.trade.near(story,destination):spot=destination
     if spot=="":serviced = ""
     var tunnel := spot in ["Переезд","Гонки"]
@@ -1625,7 +1650,7 @@ func _check_bay(delta: float) -> void:
     site_id = spot
     if tunnel:
         car.speed = 0.0
-    if spot==destination:_clear_guide()
+    if spot==destination or spot=="Дом бабушки":_clear_guide()
     if spot in ["МРЭО","Мои гаражи","Автосалон","Дом бабушки","Гаражи"]:
         car._leave()
         _visit(spot)
@@ -1770,8 +1795,8 @@ func _guide(k:String):
     elif k in ["issue","saveplate","spin","gold"]:go("registry")
     elif k in ["sellplate","special"]:go("special")
     elif k in ["lift","hire","shift","train","workbench"] and story.business.level>0:_manage("Свалка")
-    elif k in ["yard","delivery","work","scrap","expand","manager","empire"]:go("business")
-    elif k in ["ship","rail"]:_visit("Переработка")
+    elif k in ["yard","delivery","work","expand","manager","empire"]:go("business")
+    elif k in ["scrap","ship","rail"]:_visit("Переработка")
     elif k=="dealer":_visit("Автосалон")
     elif k=="first":_visit("Дом бабушки")
     elif k in story.trade.PREP:_visit(k)
@@ -1835,6 +1860,7 @@ func _route(target:String) -> void:
     _clear_guide()
     var start:Vector3=story.chassis.global_position
     var end:Vector3=story.trade.sites[target]
+    if target=="Автосалон" and story.first_trip()==target:end=waterfront.BUYER+Vector3.LEFT*3.
     if target=="МРЭО":end=preload("res://world/civic.gd").DRIVE
     if target=="Автосервис":end=world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
     var path:=roads.route(world,start,end)

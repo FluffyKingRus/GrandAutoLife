@@ -19,6 +19,7 @@ func setup(view) -> void:
     east = ui.world.get_node("East")
     name = "Waterfront"
     ui.world.add_child(self)
+    _street_buyer()
     _beach()
     _rides()
     _park()
@@ -89,8 +90,12 @@ func _beach() -> void:
             _box(shop,Vector3(-2.25+k*.5,2,1.93),Vector3(.5,.12,1),tint if k%2 else "#fff2cd").rotation.x=.22
         var sign := Label3D.new()
         sign.text = types[i]+" · "+str(ids[i]).to_upper()
-        sign.pixel_size = .006
-        sign.position = Vector3(0,2.28,1.52)
+        _box(shop,Vector3(0,2.38,1.54),Vector3(5.35,.58,.1),"#252329")
+        sign.font=preload("res://ui/studio/atlas.gd").TYPE
+        sign.font_size=48
+        sign.pixel_size=minf(.008,5./sign.font.get_string_size(sign.text,0,-1,48).x)
+        sign.modulate=Color("#ffe3aa")
+        sign.position=Vector3(0,2.38,1.62)
         shop.add_child(sign)
         east._solid(shop,Vector3(0,1.24,0),Vector3(5.4,2.48,3))
     for i in 3:
@@ -158,6 +163,8 @@ func _person(at: Vector3, action: String, tint: String) -> void:
 func _process(delta: float) -> void:
     if not is_visible_in_tree():return
     clock += delta
+    if int(clock*4.)!=int((clock-delta)*4.):refresh_buyer()
+    if buyer.visible:beacon.position.y=3.45+.23*sin(clock*4.)
     _sail()
     for person in residents:
         var t: float = clock + person.origin.x
@@ -301,7 +308,7 @@ func _stone(mesh:MeshInstance3D,tint:String,plaza:=false) -> void:
     mesh.material_override=mat
 
 func _plaza() -> void:
-    var edge:=PackedVector2Array([Vector2(14.4,-1.45),Vector2(37.25,-1.45),Vector2(35.25,10),Vector2(32.9,21),Vector2(31.85,33.05),Vector2(15.6,33.05),Vector2(19.4,9)])
+    var edge:=PackedVector2Array([Vector2(12.9,-1.45),Vector2(37.25,-1.45),Vector2(35.25,10),Vector2(32.9,21),Vector2(31.85,33.05),Vector2(14.1,33.05),Vector2(17.9,9)])
     var paving:=SurfaceTool.new()
     paving.begin(Mesh.PRIMITIVE_TRIANGLES)
     for i in Geometry2D.triangulate_polygon(edge):
@@ -312,7 +319,7 @@ func _plaza() -> void:
     ground.mesh=paving.commit()
     add_child(ground)
     _stone(ground,"#b5aea2",true)
-    for run in [[Vector2(14.7,.1),Vector2(19.4,9),3],[Vector2(19.4,9),Vector2(15.6,32.8),8]]:
+    for run in [[Vector2(13.2,.1),Vector2(17.9,9),3],[Vector2(17.9,9),Vector2(14.1,32.8),8]]:
         var a:Vector2=run[0]
         var b:Vector2=run[1]
         var axis:Vector2=(b-a).normalized()
@@ -406,3 +413,38 @@ func _restaurant(shop:Node3D,i:int,caption:String) -> void:
         for side in [-1,1]:
             _round(shop,Vector3(x+side*.69,.32,3.66),.24,.47,trim)
     _person(shop.position+Vector3(1.83,.1,2.85),"guest",["#796858","#515a65","#826555"][i%3])
+
+const BUYER:=Vector3(46.1,.15,4.7)
+var buyer:Node3D
+var beacon:Label3D
+
+func refresh_buyer() -> void:
+    buyer.visible=ui.story.trade.prepared.has("Автосервис") and ui.story.first_trip()=="Автосалон"
+
+func _street_buyer() -> void:
+    buyer=_group(BUYER)
+    buyer.hide()
+    var body:=preload("res://world/people.gd").resident(ui.player.visual,"#734367",0)
+    buyer.add_child(body)
+    body.rotation.y=1.3
+    for part in body.find_children("*","MeshInstance3D",true,false):
+        if str(part.name) in ["Hair","Nape"] or str(part.name).begins_with("Fringe"):
+            var grey:=StandardMaterial3D.new()
+            grey.albedo_color=Color("#dad5cd")
+            part.material_override=grey
+    _round(body,Vector3(0,.61,0),.35,.76,"#473448",.245)
+    _round(body,Vector3(.4,.44,-.16),.024,.88,"#583523")
+    _box(body,Vector3(.4,.88,-.11),Vector3(.055,.058,.22),"#70482d")
+    _round(buyer,Vector3.ZERO,1.1,.04,"#ffb825")
+    _round(buyer,Vector3.UP*.025,.96,.035,"#5b402c")
+    beacon=Label3D.new()
+    beacon.text="!"
+    beacon.font=preload("res://ui/studio/atlas.gd").TYPE
+    beacon.font_size=120
+    beacon.outline_size=24
+    beacon.pixel_size=.022
+    beacon.modulate=Color("#ffcc28")
+    beacon.outline_modulate=Color("#612700")
+    beacon.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+    beacon.no_depth_test=true
+    buyer.add_child(beacon)

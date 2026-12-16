@@ -23,6 +23,20 @@ var driver: CharacterBody3D
 var world: Node3D
 var driving:=false
 var speed:=0.0
+const GEARS:=[3.6,6.2,9.3,12.5,16.5,22.]
+var gear:=0
+var shift_left:=0.
+func update_gear(dt:float) -> void:
+    shift_left=maxf(0.,shift_left-dt)
+    if speed<.4:
+        gear=0
+        shift_left=0.
+    elif shift_left<=0.:
+        var old:=gear
+        if gear<GEARS.size()-1 and speed>GEARS[gear]:gear+=1
+        elif gear>0 and speed<GEARS[gear-1]*.78:gear-=1
+        if old!=gear:shift_left=.21
+
 var steering:=0.0
 var temperature:=25.0
 var overheated:=false
@@ -86,7 +100,9 @@ func set_hold(id: String,value: bool) -> void:
         story.registry.mark("horn")
         story.sound_requested.emit("horn")
     touch[id]=value
+var wheel_input:=0.
 func clear_input() -> void:
+    wheel_input=0.
     touch.clear()
 func request_exit() -> void:
     if driving and not water.active:
@@ -248,6 +264,8 @@ func _physics_process(delta: float) -> void:
     var powered := assembly_ready and not exit_requested and not overheated and int(story.call("component_condition","engine")) > 0
     var gas := _held("car_gas") and powered and not brake
     var direction:=float(_held("car_left"))-float(_held("car_right"))
+    update_gear(delta)
+    if direction==0.:direction=wheel_input
     steering=move_toward(steering,direction,delta*4.0)
     var engine_quality:=float(story.call("component_condition","engine"))/100.0
     var power: float = story.Fleet.POWER[story.fleet.model]*((1.20 if story.career.rank(story)>=3 else 1.12) if story.fleet.tune else 1.0)

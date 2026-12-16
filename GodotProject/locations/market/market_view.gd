@@ -1,7 +1,7 @@
 extends RefCounted
 ## The six hit areas and their signs share the illustration's coordinate space.
 const BACKDROP = preload("res://locations/market/market.png")
-const LABELS := ["Запчасти","Металлолом","Техника","Украшения","Одежда","Особые товары"]
+const LABELS := ["Запчасти","Инструменты","Техника","Украшения","Одежда","Особые товары"]
 const SIGN_Y := [304,527,769]
 
 static func build(ui) -> void:

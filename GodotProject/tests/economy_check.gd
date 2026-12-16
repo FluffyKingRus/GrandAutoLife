@@ -24,10 +24,14 @@ func _initialize() -> void:
     player.global_position=yard.to_global(market["approach"])
     check(bool(story.call("at_market")),"Market proximity")
     check(not bool(story.call("buy_part","radiator",int(econ.call("buy_price","radiator")))),"No negative balance")
-    check(bool(story.call("sell_part","test-scrap",quote)),"Sell scrap")
+    check(not story.sell_part(scrap.uid,quote),"Metal rejected")
+    scrap.id="radio"
+    scrap.name="Радио"
+    quote=econ.sell_price(scrap)
+    check(bool(story.call("sell_part","test-scrap",quote)),"Sell radio")
     check(not bool(story.call("sell_part","test-scrap",quote)),"No duplicate sale")
     check(int(player.get("rubles"))==quote,"Sale credits once")
-    check(quote<int(econ.call("buy_price","radiator")),"One small scrap lot cannot finance a radiator")
+    check(quote<int(econ.call("buy_price","radiator")),"One worn radio cannot finance a radiator")
     player.set("rubles",quote+1500)
     var sum:=0
     for id in ["radiator","doors"]:
@@ -45,12 +49,13 @@ func _initialize() -> void:
     var copy:=Econ.new()
     copy.restore(save["economy"])
     check(copy.day()==2 and copy.journal.size()==3,"Economy restored")
+    scrap.id="metal"
     for day in range(1,100):
         copy.seconds=(day-1)*240.0
         for quality in [0,25,75,100]:
             scrap.condition=quality
             var value:=copy.sell_price(scrap)
-            check(value>=30 and value<=80 and value<copy.buy_price("radiator"),"Scrap price bounds")
+            check(value==0 and copy.buy_price("metal")==0,"No metal quotes on market")
     story.call("reset_progress")
     check(int(player.get("rubles"))==0 and int(story.get("economy").call("day"))==1,"Economy reset")
     print("ECONOMY_CHECK ",failures," failures")

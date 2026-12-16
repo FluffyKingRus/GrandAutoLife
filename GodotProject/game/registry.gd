@@ -46,7 +46,9 @@ func progress(s) -> void:
     if s.fleet.built(1)>=10:mark("twenty")
     if s.fleet.built(2)>0:mark("premium")
     if s.district.state.shipped>0:mark("rail")
-    if s.district.state.shipped+s.district.state.cargo>0:mark("ship")
+    if s.district.state.shipped+s.district.state.cargo>0:
+        mark("ship")
+        mark("scrap")
     if s.firms.workers.any(func(w):return w.skill>1 and w.get("trained",false)):mark("train")
     if special(s):mark("special")
     if s.trade.owned.has("Автосалон"):mark("empire")

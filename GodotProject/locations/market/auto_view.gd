@@ -35,8 +35,8 @@ static func show_site(ui) -> void:
             ui._button(ui.list,"К машине",ui._open_garage)
         return
     if not story.business.first_sale and not Trade.PREP.has(id):
-        ui._text(ui.list,"Первая покупательница ждёт тебя дома. После сделки хозяин предложит выкупить свалку.",23)
-        ui._button(ui.list,"К дому бабушки",ui._visit.bind(Trade.HOUSE),true)
+        ui._text(ui.list,"У дороги перед автосалоном стоит бабушка. Кажется, она ищет машину. После сделки хозяин предложит выкупить свалку.",23)
+        ui._button(ui.list,"Поговорить с бабушкой",ui._visit.bind(Trade.HOUSE),true)
         return
     if id in [Trade.PRIVATE,Trade.DEALER]:
         var wait: int = trade.wait_days(story.economy.day(),story) if id==Trade.PRIVATE else 0
@@ -88,7 +88,7 @@ static func ownership(ui,id: String) -> void:
     heading.modulate=ui.Metal.AMBER
     if not s.business.first_sale:
         ui._text(box,"Сначала продай первую машину бабушке.",20)
-        ui._button(box,"К дому бабушки",ui._visit.bind(Trade.HOUSE))
+        ui._button(box,"Поговорить с бабушкой",ui._visit.bind(Trade.HOUSE))
         return
     var missing:=maxi(0,cost-int(ui.player.rubles))
     for step in [[s.business.level>=3,"Свалка · уровень 3","Улучшить свалку до ур. 3"],[s.firms.first_hire,"Первый сотрудник нанят","Нанять сотрудника на свалку"],[missing==0,"Денег достаточно","Накопить ещё "+ui.Metal.amount(missing)]]:

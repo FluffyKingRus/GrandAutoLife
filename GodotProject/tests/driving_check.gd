@@ -48,7 +48,7 @@ func _initialize() -> void:
     var cues: Array[String] = []
     story.sound_requested.connect(func(cue):cues.append(cue))
     check(pedals.car_horn.get_global_rect().end.y+60<pedals.car_gas.get_global_rect().position.y,"Separate horn above gas")
-    check(pedals.car_handbrake.get_global_rect().end.y+60<pedals.car_gas.get_global_rect().position.y and pedals.car_horn.get_global_rect().end.y<pedals.car_handbrake.get_global_rect().position.y,"Handbrake between horn and pedals")
+    check(pedals.car_handbrake.get_global_rect().end.y<pedals.car_brake.get_global_rect().position.y and pedals.car_horn.get_global_rect().end.y<pedals.car_handbrake.get_global_rect().position.y,"Handbrake between horn and pedals")
     var press := InputEventScreenTouch.new()
     press.pressed=true
     press.position=pedals.car_horn.get_global_rect().get_center()
@@ -59,6 +59,40 @@ func _initialize() -> void:
     root.push_input(press,true)
     await create_timer(.3).timeout
     check(not audio.voices.horn.playing,"Horn releases")
+    press.pressed=true
+    press.position=pedals.car_gas.get_global_rect().get_center()
+    root.push_input(press,true)
+    var swipe:=InputEventScreenDrag.new()
+    swipe.position=pedals.car_handbrake.get_global_rect().get_center()
+    root.push_input(swipe,true)
+    check(car._held("car_handbrake") and not car._held("car_gas"),"Swipe from gas to handbrake")
+    swipe.position=press.position
+    root.push_input(swipe,true)
+    check(car._held("car_gas") and not car._held("car_handbrake"),"Return finger to gas")
+    press.pressed=false
+    root.push_input(press,true)
+    var panel=hud.cockpit
+    panel.track_damage(0,100)
+    check(panel.damage_until==0,"No initial damage notification")
+    panel.track_damage(150,200)
+    panel.track_damage(150,5200)
+    check(panel.damage_until==10200,"Damage lasts ten seconds without renewal")
+    panel.track_damage(250,6200)
+    check(panel.damage_until==16200,"Next damage resets the timer")
+    panel.last_fine=0
+    panel.damage_until=0
+    panel.wheel_mode=true
+    var center:Vector2=panel.position+panel.wheel_center*panel.scale
+    press.pressed=true
+    press.position=center+Vector2.UP*80*panel.scale
+    root.push_input(press,true)
+    swipe.position=center+Vector2.RIGHT*80*panel.scale
+    root.push_input(swipe,true)
+    check(absf(car.wheel_input)>.5,"Wheel swipe steers")
+    press.pressed=false
+    root.push_input(press,true)
+    check(car.wheel_input==0.,"Steering returns on release")
+    panel.wheel_mode=false
     car.temperature=112.2
     for tick in 5:await physics_frame
     check(cues.count("steam")==1,"Steam plays once on overheating")

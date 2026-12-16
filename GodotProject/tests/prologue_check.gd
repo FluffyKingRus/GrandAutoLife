@@ -19,7 +19,7 @@ func _initialize() -> void:
     check(absf(ride.camera.rotation_degrees.x+13.)<.01,"Drive angle")
     check(hud.drive_group.visible and not hud.main_group.visible and not hud.drive_exit.visible,"Only vehicle HUD")
     for key in hud.cockpit.buttons:
-        check(hud.cockpit.buttons[key].visible==(key=="Фары"),"Suppressed "+key)
+        check(hud.cockpit.buttons[key].visible==(key in ["Фары","Руль"]),"Suppressed "+key)
     hud.cockpit.action("Фары")
     check(hud.cockpit.beam.visible and hud.cockpit.beam.get_parent()==ride,"Headlights")
     var target=ride.terrain.props.front()

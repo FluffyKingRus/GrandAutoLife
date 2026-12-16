@@ -118,12 +118,14 @@ func act(story,site: String,row: Array) -> String:
             b.stock += 1
             state.shelf.pop_back()
         "repair":
+            if site=="Автосервис":story.trade.prepared[site]=true
             for part in story.installed:
                 if (part.id=="wheel")==(site=="Шиномонтаж"):part.condition = 100
         _:return "Недоступно"
     story.player.rubles += row[2]
     story.economy.record("sell" if row[2]>0 else "buy",{"name":row[1]},row[2])
     if not story._save():
+        story.trade.restore(before.auto_trade)
         restore(before.district)
         story.fleet.restore(before.fleet)
         story.installed = before.installed
