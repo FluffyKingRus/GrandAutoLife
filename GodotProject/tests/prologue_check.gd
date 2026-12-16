@@ -22,6 +22,8 @@ func _initialize() -> void:
         check(hud.cockpit.buttons[key].visible==(key in ["Фары","Руль"]),"Suppressed "+key)
     hud.cockpit.action("Фары")
     check(hud.cockpit.beam.visible and hud.cockpit.beam.get_parent()==ride,"Headlights")
+    check(hud.cockpit.beams.size()==2 and hud.cockpit.beams[0].position.x<-.5 and hud.cockpit.beams[1].position.x>.5,"Separate left and right beams")
+    check(ride.lamp_material!=null and ride.lamp_material.resource_name=="LensWhite","Dedicated front optics")
     var target=ride.terrain.props.front()
     check(ride.terrain.collide(target.position,Vector3.FORWARD*12.)=="hay","Movable hay roll")
     var tree=ride.terrain.natural.values().front().front()

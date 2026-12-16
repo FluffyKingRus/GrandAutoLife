@@ -12,7 +12,10 @@ const MUTED=Color("#b9b7b0")
 const NAV=["Карта","Инвентарь","Авто","Задания","Магазин","Ещё"]
 const ICONS={
  "phone":"<rect x='6' y='2' width='12' height='20' rx='2' transform='rotate(12 12 12)'/><path d='M9 18h2'/>",
- "exit":"<path d='M1 15v-4l3-6h10l3 6M2 11h11M4 14h2M3 16v2M14 18h9m-3-3 3 3-3 3'/><circle cx='19' cy='6' r='2'/><path d='M18 10l-5 3 4 2'/>",
+ "exit":"<path d='M2 14v-4l2-5h10l2 5M3 10h13l2 2M2 15h7M3 15v2M5 12h2M11 17h11m-4-4 4 4-4 4'/>",
+ "arrows":"<path d='M1 12l5-5v3.5h5v3H6V17zm22 0-5-5v3.5h-5v3h5V17z' fill='#ffcc52' stroke='none'/>",
+ "left_drive":"<path d='M2 12l9-8v6h11v4H11v6z' fill='#ffbc30' stroke='none'/>",
+ "right_drive":"<path d='M22 12l-9-8v6H2v4h11v6z' fill='#ffbc30' stroke='none'/>",
  "lamp":"<path d='M12 5Q22 4 22 12T12 19ZM2 6h7M1 10h8M1 14h8M2 18h7'/>",
  "steer":"<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='2'/><path d='M2 10q10 -4 20 0M3 11q8 1 8 11m10-11q-8 1-8 11'/>",
  "city":"<path d='M2 21h20M4 20V9h5m0 11V3h7v17m0-9h4v9M12 7h1m-1 4h1m-1 4h1'/>",
@@ -142,6 +145,8 @@ func _ready() -> void:
     print("HUD_READY tabs=6")
 func _box(fill: Color,border: Color,thickness: int=2,radius: int=13) -> StyleBoxFlat:
     var s:=StyleBoxFlat.new()
+    s.corner_detail=16
+    s.anti_aliasing=true
     s.bg_color=fill
     s.border_color=border
     s.set_border_width_all(thickness)
@@ -424,23 +429,23 @@ func _make_drive() -> void:
         var container: BoxContainer=spec[2]
         container.add_child(b)
         drive_buttons[spec[0]]=b
-    for spec in [["horn","Клаксон","H",GOLD],["handbrake","Ручник","Пробел",Color("#ff976b")]]:
+    for spec in [["horn","Клаксон",GOLD],["handbrake","Ручник",Color("#ff976b")]]:
         var control := Button.new()
         control.name = "car_"+spec[0]
-        control.icon = _icon(spec[0],spec[3])
+        control.icon = _icon(spec[0],spec[2])
         control.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
         control.focus_mode = Control.FOCUS_NONE
-        control.tooltip_text = spec[1]+" · "+spec[2]
         control.accessibility_name = spec[1]
         control.size = Vector2(94,90)
         control.add_theme_stylebox_override("normal",Metal.skin("key"))
-        control.add_theme_stylebox_override("pressed",_box(Color("#694931"),spec[3],4,28))
+        control.add_theme_stylebox_override("pressed",_box(Color("#694931"),spec[2],4,28))
         drive_group.add_child(control)
         drive_buttons[String(control.name)] = control
     cockpit=preload("res://ui/studio/cockpit.gd").new()
     cockpit.attach(self)
     drive_group.hide()
 func set_driving(value: bool) -> void:
+    if not value:cockpit.lights_off()
     cockpit.parked=false
     cockpit.hint=-1
     cockpit.last_fine=story.registry.data.fine
@@ -479,6 +484,7 @@ func _drive_press(id: int, action: String) -> void:
     if action in ["car_gas","car_brake"] and cockpit.parked:
         cockpit.parked=false
         drive_target().call("set_hold","car_handbrake",false)
+    cockpit.queue_redraw()
     drive_fingers[id]=action
     drive_target().call("set_hold",action,true)
     (drive_buttons[action] as Button).set_pressed_no_signal(true)
@@ -533,6 +539,10 @@ func _drive_input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
         return
     if cockpit.status_at(point):
+        get_viewport().set_input_as_handled()
+        return
+    if drive_buttons.car_horn.get_global_rect().has_point(point):
+        _drive_press(id,"car_horn")
         get_viewport().set_input_as_handled()
         return
     if cockpit.wheel_mode and cockpit.wheel_touch.has_point(point):

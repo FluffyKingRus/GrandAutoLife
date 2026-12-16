@@ -21,3 +21,7 @@ The high-load engine layer uses a filtered loop from 35.00–36.38 s of the same
 six.wav and exhaust.wav are original synthesized firing harmonics with filtered noise,
 load modulation and, for the classic car, irregular exhaust pulses. The six-cylinder
 layer replaces rev.wav in the opening drive. The recorded load layer is retained.
+
+## 049
+Original periodic pressure-pulse synthesis in tools/audio/motors.py replaces
+six.wav, exhaust.wav and prologue/load.wav. These loops contain no recordings.

@@ -69,6 +69,11 @@ def bake(classic):
   vs=[M@v.co for v in mesh.vertices]
   normals=mesh.corner_normals
   palette=[material(m,classic) for m in mesh.materials]
+  # Give only the lamp optics emissive surfaces. Plates share the silver pigment.
+  if n in ('Xenon lens','Reflector lip','Bulb shield','Convex glass'):
+   palette=['LensWhite']*len(palette)
+  else:
+   palette=['Bright' if key=='LensWhite' else key for key in palette]
   for tri in mesh.loop_triangles:
    key=group
    if classic and n in ['Monocoque','Waist rail']:

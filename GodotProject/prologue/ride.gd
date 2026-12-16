@@ -18,6 +18,7 @@ var brake_material: StandardMaterial3D
 var audio := {}
 var touch := {}
 var speed := 0.
+var horn_left:=0.
 var rpm := 950.
 var gear := 0
 var shift_time := 0.
@@ -134,7 +135,9 @@ func clear_input() -> void:
 
 func set_hold(action:String,pressed:bool) -> void:
     if phase!=Phase.DRIVE:return
-    if pressed and action=="car_horn":play("horn")
+    if pressed and action=="car_horn":
+        horn_left=.2
+        play("horn")
     touch[action]=pressed
 
 func held(action:String) -> bool:
@@ -185,7 +188,11 @@ func _physics_process(dt:float) -> void:
     update_camera(dt)
 
 func drive(dt:float) -> void:
-    if Input.is_action_just_pressed("car_horn"):play("horn")
+    if Input.is_action_just_pressed("car_horn"):
+        horn_left=.2
+        play("horn")
+    horn_left=maxf(0.,horn_left-dt)
+    if horn_left<=0. and not held("car_horn") and audio.horn.playing:audio.horn.stop()
     var gas := held("car_gas")
     var brake := held("car_brake")
     var hand := held("car_handbrake")
@@ -301,11 +308,13 @@ func sound(dt:float,gas:bool,shore:float) -> void:
     rpm=lerpf(rpm,clampf(target,930.,7820.),1.-exp(-dt*9.))
     temperature=move_toward(temperature,87. if gas else 72.,dt*1.3)
     var surge:=sin(motor_time*2.7)+sin(motor_time*4.31)*.4
-    audio.rev.pitch_scale=clampf(rpm/3000.,.32,2.55)+surge*.008
+    # Keep exhaust and intake in separate low registers throughout the rev range.
+    var rise:=smoothstep(900.,8000.,rpm)
+    audio.rev.pitch_scale=.64+.96*rise+surge*.006-(1.-drive)*.12
     audio.rev.volume_db=-15.+throttle*8.-(1.-drive)*6.
-    audio.load.pitch_scale=.47+rpm*.000088-surge*.009
-    audio.load.volume_db=-36.+throttle*17.+surge*1.1+ratio*2.
-    audio.grit.volume_db=-60.+minf(14.,road_speed)+minf(14.,slide+smoothstep(3.,7.,absf(position.x))*8.)
+    audio.load.pitch_scale=.76+.54*rise-surge*.009
+    audio.load.volume_db=-25.+throttle*14.+surge*.7
+    audio.grit.volume_db=-68.+minf(14.,road_speed)+minf(14.,slide+smoothstep(3.,7.,absf(position.x))*8.)
     audio.grit.pitch_scale=.65+minf(1.,absf(speed)*.04)
     audio.surf.volume_db=-55.+36.*smoothstep(-52.,0.,shore)
     audio.birds.volume_db=-23.-absf(speed)*.55
@@ -339,6 +348,7 @@ func launch() -> void:
     velocity.y=maxf(velocity.y,2.)
     look_yaw=0.
     wake.trail(self,speed,0.,false)
+    audio.horn.stop()
     audio.grit.stop()
     print("PROLOGUE_AIR")
 

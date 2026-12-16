@@ -54,7 +54,7 @@ static func caption(parent:Control,content:String,r:Rect2,pt:int,color:=IVORY,ce
     var l:=Label.new()
     parent.add_child(l)
     l.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    l.add_theme_font_override("font",TYPE)
+    l.add_theme_font_override("font",preload("res://ui/fonts/DejaVuSansCondensed-Bold.ttf") if "₽" in content else TYPE)
     l.add_theme_font_size_override("font_size",pt)
     l.add_theme_color_override("font_color",color)
     l.add_theme_color_override("font_shadow_color",Color(0,0,0,.8))

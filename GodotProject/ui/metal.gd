@@ -5,40 +5,15 @@ const BOLD = preload("res://ui/fonts/DejaVuSansCondensed-Bold.ttf")
 const AMBER = Color("#ffca55")
 const CREAM = Color("#fff1d7")
 
-# Reassemble the clean strips from either end of the original controls.
-# Cache just the small nine-slices, so menus never read textures on every tap.
+# Use complete vector outlines at all sizes, including touchscreen controls.
 static func prepare_frames() -> void:
-    if skins.has("gold") or DisplayServer.get_name()=="headless":return
-    var source:=preload("res://ui/studio/profile.png").get_image()
-    if source==null:return
-    if source.is_compressed():source.decompress()
-    for entry in [["gold",22,860,101,46,621,86,922,48],["key",21,1125,127,36,397,39,438,53],["panel",16,698,150,46,62,29,926,49]]:
-        var tex:=Image.create_empty(entry[4]+entry[6]+entry[8],entry[3],false,source.get_format())
-        var x:=0
-        for i in [4,6,8]:
-            var origin:int=entry[1] if i==4 else entry[i-1]
-            tex.blit_rect(source,Rect2i(origin,entry[2],entry[i],entry[3]),Vector2i(x,0))
-            x+=entry[i]
-        tex.resize(tex.get_width()/2,tex.get_height()/2,Image.INTERPOLATE_LANCZOS)
-        tex.convert(Image.FORMAT_RGBA8)
-        for j in tex.get_height():
-            for i in tex.get_width():
-                var edge:=Vector2(mini(i,tex.get_width()-i-1),mini(j,tex.get_height()-j-1))
-                if (Vector2(12,12)-edge).max(Vector2.ZERO).length()>12.:
-                    tex.set_pixel(i,j,Color.TRANSPARENT)
-        var box:=StyleBoxTexture.new()
-        box.texture=ImageTexture.create_from_image(tex)
-        box.set_texture_margin_all(15.)
-        box.set_content_margin_all(8.)
-        box.content_margin_top=6.
-        box.content_margin_bottom=6.
-        skins[entry[0]]=box
+    for key in ["key","gold","panel"]:skin(key)
 
 static func skin(id: String) -> StyleBoxTexture:
     if skins.has(id):return skins[id]
     var tones: Array = {
         "panel":["39332e","221f1e","141313","a48b64","4e4132"],
-        "key":["484540","292827","191817","f1dcb6","92663a"],
+        "key":["424449","22262b","121519","a5a097","544f49"],
         "hot":["684924","41311e","2a2016","ffe7a0","e4a032"],
         "gold":["fff1a7","ffc34a","e89717","fff6d2","975506"],
         "down":["c17f24","efa928","ffcd58","dfa338","ffdb8d"],
@@ -48,8 +23,8 @@ static func skin(id: String) -> StyleBoxTexture:
     <defs><linearGradient id="face" x1="0" x2="0" y1="0" y2="1">
     <stop stop-color="#%s"/><stop offset=".23" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient>
     <linearGradient id="rim" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient></defs>
-    <rect x="1" y="2" width="94" height="94" rx="15" fill="#060504"/>
-    <rect x="2" y="2" width="92" height="90" rx="14" fill="url(#face)" stroke="url(#rim)" stroke-width="1.7"/>
+    <rect x="0" y="0" width="96" height="96" rx="16" fill="#090a0d"/>
+    <rect x="2.5" y="2.5" width="91" height="91" rx="14" fill="url(#face)" stroke="url(#rim)" stroke-width="1.7"/>
     <rect x="5" y="5" width="86" height="84" rx="11" fill="none" stroke="#000000" stroke-opacity=".25"/>
     </svg>""" % tones
     var img := Image.new()

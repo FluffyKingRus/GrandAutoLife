@@ -33,10 +33,11 @@ func _effect(cue: String) -> void:
     if cue=="start":
         var engine: AudioStreamPlayer = voices.engine.duplicate()
         add_child(engine)
+        if story.fleet.model==0:engine.stream=exhaust.stream
         engine.pitch_scale=.73
         engine.play()
         var rev := engine.create_tween()
-        rev.tween_property(engine,"pitch_scale",1.48,.65)
+        rev.tween_property(engine,"pitch_scale",1.22,.65)
         rev.tween_property(engine,"pitch_scale",.83,.5)
         rev.tween_property(engine,"volume_db",-55,.6)
         rev.tween_callback(engine.queue_free)
@@ -116,7 +117,7 @@ func _process(delta: float) -> void:
         var revs:=clampf(absf(car.speed)/float(car.GEARS[car.gear]),0.,1.15)
         var cut:=smoothstep(.0,.18,car.shift_left)
         var gas:=1. if car._held("car_gas") or car.speed<-.1 else 0.
-        var pitch:=.44+revs*1.48+gas*.1-cut*.21 if classic else .81+revs*.79-cut*.14
+        var pitch:=.72+revs*.80+gas*.055-cut*.16 if classic else .78+revs*.62-cut*.14
         engine.pitch_scale=lerpf(engine.pitch_scale,pitch,1.-exp(-delta*14.))
         engine.volume_db=-17.+revs*3.+gas*5.-cut*7.
     horn_time = maxf(0.0,horn_time-delta)
