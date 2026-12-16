@@ -83,7 +83,7 @@ static func dialog(ui) -> void:
         portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         portrait.position=Vector2(385,433)
         portrait.size=Vector2(224,224)
-        portrait.mouse_filter=Control.Control.MOUSE_FILTER_IGNORE
+        portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
         ui.frame.add_child(portrait)
         face=portrait
     else:
