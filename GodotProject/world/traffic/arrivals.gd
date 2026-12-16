@@ -25,6 +25,9 @@ func configure(world:Node3D,story) -> void:
     var yard:=world.get_node("GarageBlockout") as Node3D
     var east:=world.get_node("East") as Node3D
     put("Свалка",yard.to_global(Vector3(5.5,.1,1.)))
+    var gate:=yard.to_global(Vector3(5.5,.1,0))
+    put("Склад",yard.to_global(Vector3(.5,.1,-11)),PackedVector3Array([gate,yard.to_global(Vector3(-.6,.1,-4))]))
+    put("Покрасочная",yard.to_global(preload("res://game/paint.gd").STOP),PackedVector3Array([gate,yard.to_global(Vector3(-1,.1,-4))]))
     put("Рынок",story.delivery_point("Рынок"))
     put("Автомойка",marker(wash,"WashBay2"),PackedVector3Array([marker(wash,"Entry"),marker(wash,"VehicleAccess2")]))
     put("Автосервис",island.to_global(Vector3(4.12,.1,-2.3)),PackedVector3Array([island.to_global(Vector3(4.12,.1,3.5))]))
@@ -34,6 +37,7 @@ func configure(world:Node3D,story) -> void:
     put("Автосалон",(east.get_node("Showroom") as Node3D).to_global(Vector3(0,.1,6.5)))
     put("Дом бабушки",story.first_buyer_point())
     for spec in east.SITES:
+        if spec[0]=="Склад":continue
         var node:=east.get_node(str(spec[0])) as Node3D
         var offset:float=float(spec[4])*.5+2.2
         if spec[0]=="АЗС":offset=0.
@@ -63,6 +67,7 @@ func detect(world:Node3D,story,destination:String,buyer_visible:bool) -> String:
     if absf(car.global_position.x-104)<2. and car.global_position.z>-.7 and car.global_position.z<14.4:spot="Мои гаражи"
     var tunnel:=tunnel_at(car.global_position)
     if tunnel!="":spot=tunnel
+    if spot=="" and entries.has("Покрасочная") and car.global_position.distance_to(point("Покрасочная"))<2.8:spot="Покрасочная"
     if spot=="" and buyer_visible and story.first_buyer_near():spot="Дом бабушки"
     if spot=="" and destination!="" and entries.has(destination) and destination not in story.trade.PREP and destination not in story.DELIVERY and (destination!="Дом бабушки" or story.business.first_sale or story.first_buyer_near()) and car.global_position.distance_to(point(destination))<3.5:spot=destination
     if spot=="" and story.car_at_delivery("Рынок"):spot="Рынок"

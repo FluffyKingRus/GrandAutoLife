@@ -81,6 +81,9 @@ func _initialize() -> void:
     print("IMPACT ",barrel.collision_layer," ",before," ",story.car_condition()," ",car.global_position," ",car.collision_mask)
     check(barrel.collision_layer==0 and story.car_condition()<before,"Breakaway prop impact")
     story.calendar_changed.emit()
+    check(barrel.collision_layer==0,"No respawn under player")
+    car.global_position+=Vector3.RIGHT*8
+    barrel.reset_day()
     check(barrel.collision_layer==64,"Daily reset")
     for path in [[Vector3(-55,0,-113),Vector3.RIGHT],[Vector3(-35,0,-103),Vector3.RIGHT],[Vector3(111,0,-51),Vector3.FORWARD]]:
         var point: Vector3 = path[0]

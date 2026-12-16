@@ -35,8 +35,12 @@ func _initialize() -> void:
     check(not s.trade.sellable(s),"Broken part blocks sale")
     s.installed[2].condition=90
     ui.go("town")
+    for stop in s.trade.PREP:s.trade.prepared[stop]=true
+    check(s.Tutorial.dealer_arrival(s,"Автосалон"),"Complete dealer referral")
+    s.chassis.global_position=s.first_buyer_point()
     ui._visit("Дом бабушки")
     ui._sell(true)
+    check(s.business.first_sale,"First sale before hiring")
     ui.go("daily")
     s.career.daily(s)
     for task in s.career.data.tasks:

@@ -249,7 +249,7 @@ func sync():
                 car.set_meta("sale_id",d.sold[i].id)
             else:
                 if car.has_meta("sale_id"):car.remove_meta("sale_id")
-                plates(car,"Т%03dГА77"%(i+1))
+                plates(car,"Т%03dКА77"%(i+1))
     tracked=reg
     revision=reg.revision
     tagged=d.active.plate

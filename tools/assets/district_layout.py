@@ -193,5 +193,6 @@ distances=[i*.60 for i in range(math.floor(rail.length/.60)+1)]+[rail.length]
 points=[list(rail.interpolate(d).coords[0]) for d in distances]
 result['railway']={'points':points,'length':rail.length,'ballast':tris(rail.buffer(1.48,cap_style=2)),'portal':[portal_x,portal_z],'portal_distance':portal_dist}
 print('RAIL_LAYOUT_OK',round(rail.length,2),'m clearance',round(rail.distance(walk),2))
+if len(sys.argv)>4:Path(sys.argv[4]).write_text(json.dumps(result["recycling_plant_lv5"]["fence"])+"\n")
 Path(sys.argv[2]).write_text(json.dumps(result,indent=2))
 Path(sys.argv[3]).write_text(json.dumps({'points':points,'length':rail.length,'portal_distance':portal_dist},separators=(',',':'))+'\n')

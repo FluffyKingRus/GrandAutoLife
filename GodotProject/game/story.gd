@@ -981,7 +981,8 @@ func _restore() -> void:
     else:firms.migrate(self)
     registry.data.merge(data.get("registry",{}),true)
     profile=data["profile"]
-    if registry.data.region=="":registry.data.region=Regions.canonical(profile.get("region",""))
+    if not Regions.NAMES.has(registry.data.region):registry.data.region=Regions.canonical(profile.get("region",""))
+    registry.migrate_plates()
     economy.restore(data.get("economy",{}))
     chassis.call("restore",data.get("car",{}))
     stage=clampi(int(data.get("stage",0)),0,2)

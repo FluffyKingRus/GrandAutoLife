@@ -113,6 +113,14 @@ func _ready() -> void:
     for n in $MapGeometry.find_children("*", "MeshInstance3D", true, false):
         var instance := n as MeshInstance3D
         var key := String(instance.name)
+        if key.begins_with("RoadTree"):
+            var tree:=preload("res://world/road_prop.gd").new()
+            add_child(tree)
+            tree.build_existing(12,instance.global_position,Vector3(.58,2.7,.58),Vector3.UP*1.35)
+            tree.set_meta("hit_sound","timber")
+            instance.reparent(tree)
+            $Story.calendar_changed.connect(tree.reset_day)
+            continue
         if key in ["grass","water","tunnel_hills"]:
             var material := ShaderMaterial.new()
             material.shader = SEA_SHADER if key == "water" else LAND_SHADER

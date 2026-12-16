@@ -26,6 +26,7 @@ func _ready() -> void:
             if key == "WashCanopy":
                 _wash_partitions(item,m)
             elif m:
+                if key=="FactoryFence":_split_fence(item,m)
                 m.create_trimesh_collision()
             else:
                 push_error("District solid missing "+str(key))
@@ -114,3 +115,38 @@ func _smoke(item: Node3D, key: String) -> void:
     p.mesh = smoke
     anchor.add_child(p)
     p.emitting = true
+
+# Keep the original blue gate leaves and brick gate piers. The other surfaces
+# are replaced by independent sections from district_layout.py's perimeter.
+func _split_fence(site:Node3D,source:MeshInstance3D) -> void:
+    var gate:=ArrayMesh.new()
+    var materials:Dictionary={}
+    for i in source.mesh.get_surface_count():
+        var mat:=source.mesh.surface_get_material(i)
+        materials[mat.resource_name]=mat
+        if mat.resource_name in ["metal","dark"]:continue
+        gate.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source.mesh.surface_get_arrays(i))
+        gate.surface_set_material(gate.get_surface_count()-1,mat)
+    source.mesh=gate
+    var segments=JSON.parse_string(FileAccess.get_file_as_string("res://world/factory_fence.json"))
+    for pair in segments:
+        var a:=Vector3(pair[0][0],0,pair[0][1])
+        var b:=Vector3(pair[1][0],0,pair[1][1])
+        var count:=ceili(a.distance_to(b)/2.5)
+        var step:=(b-a)/count
+        for j in count:
+            var prop:=preload("res://world/road_prop.gd").new()
+            site.add_child(prop)
+            prop.build_existing(13,a+step*(j+.5),Vector3(step.length(),1.72,.12),Vector3.UP*.88)
+            prop.rest_yaw=-atan2(step.z,step.x)
+            prop.rotation.y=prop.rest_yaw
+            prop.set_meta("hit_sound","barrier")
+            get_parent().get_node("Story").calendar_changed.connect(prop.reset_day)
+            for post in [false,true]:
+                var box:=BoxMesh.new()
+                box.size=Vector3(.12,1.72,.12) if post else Vector3(step.length(),1.55,.075)
+                box.material=materials["dark" if post else "metal"]
+                var part:=MeshInstance3D.new()
+                prop.add_child(part)
+                part.mesh=box
+                part.position=Vector3(-step.length()*.5,.88,0) if post else Vector3.UP*.85

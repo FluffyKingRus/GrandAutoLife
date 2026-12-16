@@ -211,12 +211,12 @@ func train_contact(rail_velocity:Vector3) -> void:
     var relative:=(-global_basis.z*speed+global_basis.x*lateral_speed)-rail_velocity
     var closing:=relative.length()
     if closing<=2.0:return
-    _impact_wear(maxf(4.,closing))
+    _impact_wear(maxf(4.,closing),"train_hit")
     speed=0.
     lateral_speed=0.
     status_text="Столкновение с поездом"
 
-func _impact_wear(closing: float) -> void:
+func _impact_wear(closing: float,cue:="impact") -> void:
     if closing>0:
         _finish_drift(true)
         story.career.event(story,"trip",-1)
@@ -224,7 +224,7 @@ func _impact_wear(closing: float) -> void:
     story.call("damage_car",maxi(1,roundi(closing*.55)))
     story.call("_save")
     impact_speed = closing
-    story.sound_requested.emit("impact")
+    story.sound_requested.emit(cue)
     impact_timer = .75
     status_text = "Удар — состояние деталей ухудшилось"
 
@@ -359,7 +359,8 @@ func _physics_process(delta: float) -> void:
                     train_contact(obstacle.get_meta("rail_velocity",Vector3.ZERO))
                     speed=0.
                     lateral_speed=0.
-                elif obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
+                elif obstacle and obstacle.has_method("knock") and absf(speed)>1.4 and obstacle.day<0:
+                    impact_speed=absf(speed)
                     var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
                     if obstacle.day>=0 and world.has_node("Civic"):
                         if story.registry.charge_damage(obstacle.kind):
@@ -370,8 +371,8 @@ func _physics_process(delta: float) -> void:
                         story.career.event(story,"trip",-1)
                         story.damage_car(wear)
                         _finish_drift(true)
-                    impact_speed = absf(speed)
-                    story.sound_requested.emit("impact" if wear>1 else "bump")
+                    var material:String=obstacle.get_meta("hit_sound","barrier" if obstacle.kind in [6,7] else ("timber" if obstacle.kind==4 else "pole"))
+                    story.sound_requested.emit(material if wear>1 else "bump")
                     speed *= .84
                 elif obstacle and obstacle.has_method("receive_impulse"):
                     resolve_vehicle_hit(obstacle,normal,motion/delta)

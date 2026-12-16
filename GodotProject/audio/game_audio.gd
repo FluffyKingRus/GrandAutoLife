@@ -1,6 +1,9 @@
 extends Node
 ## Short effects and independently mixed loops, one player per cue.
 const LEVELS := {
+    "service":-9.,"tyres":-11.,"wash":-10.,"spray":-9.,"dispatch":-9.,"scrap":-10.,
+    "search2":-9.,"found":-16.,"fit2":-9.,"train_hit":-5.,"light_hit":-9.,"heavy_hit":-6.,
+    "barrier":-9.,"timber":-9.,"pole":-8.,
     "siren":-13.0,"reel":-12.0,"container":-10.0,
     "birds":-24.,"surf":-19.,"counter":-19.,
     "city":-36.0,"traffic":-20.0,"engine":-12.0,"horn":-10.0,
@@ -16,9 +19,14 @@ var traffic_mix:=AudioStreamPlayer.new()
 var traffic_phase:=0.
 var traffic_gain:=-60.
 
+var last_hit:=-1000
+var search_serial:=0
+var motor:AudioStreamOggVorbis
+var sport:=preload("res://audio/sport.ogg") as AudioStreamOggVorbis
+
 func _ready() -> void:
     add_child(tour_fx)
-    exhaust.stream=preload("res://audio/exhaust.wav")
+    exhaust.stream=preload("res://audio/engine.ogg")
     add_child(exhaust)
     for cue in LEVELS:
         var voice := AudioStreamPlayer.new()
@@ -27,6 +35,8 @@ func _ready() -> void:
         voice.volume_db = LEVELS[cue]
         add_child(voice)
         voices[cue] = voice
+    motor=voices.engine.stream
+    sport.loop=true
     # Use two overlapping non-looping voices to conceal discontinuous loop boundaries.
     var clip:=voices.traffic.stream.duplicate() as AudioStreamOggVorbis
     clip.loop=false
@@ -40,10 +50,25 @@ func _ready() -> void:
 
 func _effect(cue: String) -> void:
     if not is_processing() or not story.sound_enabled:return
+    if cue in ["impact","bump","train_hit","pole","barrier","timber"]:
+        var now:=Time.get_ticks_msec()
+        if now-last_hit<100:return
+        last_hit=now
+        if cue in ["impact","bump"]:
+            cue="light_hit" if cue=="bump" or story.chassis.impact_speed<5.2 else "heavy_hit"
+        voices[cue].volume_db=LEVELS[cue]-clampf(10.-story.chassis.impact_speed,0.,8.)
+    if cue=="search":
+        search_serial+=1
+        var token:=search_serial
+        cue="search2" if token%2 else "search"
+        get_tree().create_timer(.72,false).timeout.connect(func():
+            if token==search_serial and story.sound_enabled:voices.found.play())
+    if cue=="fit" and randi()%2:cue="fit2"
+    if cue=="sell" and story.district.paying_cargo:cue="dispatch"
     if cue=="start":
         var engine: AudioStreamPlayer = voices.engine.duplicate()
         add_child(engine)
-        if story.fleet.model==0:engine.stream=exhaust.stream
+        engine.stream=sport if story.fleet.model in [5,8,11] else motor
         engine.pitch_scale=.73
         engine.play()
         var rev := engine.create_tween()
@@ -52,10 +77,9 @@ func _effect(cue: String) -> void:
         rev.tween_property(engine,"volume_db",-55,.6)
         rev.tween_callback(engine.queue_free)
         return
-    if cue=="impact" and story.chassis.impact_speed<5.2:cue = "bump"
+
     var voice: AudioStreamPlayer = voices[cue]
-    if cue in ["impact","bump"]:
-        voice.volume_db = LEVELS[cue]-clampf(10.0-story.chassis.impact_speed,0.0,8.0)
+
     if cue=="horn":
         horn_time = .19
         if voice.playing:return
@@ -69,6 +93,7 @@ func _loop(cue: String, audible: bool) -> void:
     elif not audible and voice.playing:voice.stop()
 
 func silence() -> void:
+    search_serial+=1
     exhaust.stop()
     traffic_mix.stop()
     traffic_phase=0.
@@ -112,15 +137,24 @@ func _process(delta: float) -> void:
         var listener: Vector2 = world._display_focus
         _neighborhood(listener,delta)
         var distance := 42.0
+        var traffic_pitch:=.85
         for other in world.get_node("Traffic").cars:
             if other.visible and other.velocity.length_squared()>1.0:
                 var pos: Vector3 = other.global_position
-                distance = minf(distance,listener.distance_to(Vector2(pos.x,pos.z)))
+                var range_m:=listener.distance_to(Vector2(pos.x,pos.z))
+                if range_m>=distance:continue
+                distance=range_m
+                var gear_pitch:=.73 if other.asset_id in ["offroad","crossover","niva"] else .86
+                traffic_pitch=gear_pitch+clampf(other.velocity.length()*.038,0.,.48)
+        voices.traffic.pitch_scale=lerpf(voices.traffic.pitch_scale,traffic_pitch,1.-exp(-delta*3.))
+        traffic_mix.pitch_scale=voices.traffic.pitch_scale
         traffic_gain=lerpf(traffic_gain,LEVELS.traffic-distance*.48,1.0-exp(-delta*5.0))
     else:traffic_gain=lerpf(traffic_gain,-60.,1.0-exp(-delta*5.0))
     _traffic_loop(delta,in_city)
     var running: bool = driving and car.assembly_ready and not car.overheated and story.component_condition("engine")>0
     var classic:bool=story.fleet.model==0
+    var selected:=sport if story.fleet.model in [5,8,11] else motor
+    if voices.engine.stream!=selected:voices.engine.stream=selected
     _loop("engine",running and not classic)
     if running and classic:
         if not exhaust.playing:exhaust.play()
@@ -130,7 +164,8 @@ func _process(delta: float) -> void:
         var revs:=clampf(absf(car.speed)/float(car.GEARS[car.gear]),0.,1.15)
         var cut:=smoothstep(.0,.18,car.shift_left)
         var gas:=1. if car._held("car_gas") or car.speed<-.1 else 0.
-        var pitch:=.72+revs*.80+gas*.055-cut*.16 if classic else .78+revs*.62-cut*.14
+        var pitch:=.72+revs*.80+gas*.055-cut*.16 if classic else .78+revs*.62+gas*.04-cut*.14
+        if story.fleet.model in [3,9,10]:pitch*=.84
         engine.pitch_scale=lerpf(engine.pitch_scale,pitch,1.-exp(-delta*14.))
         engine.volume_db=-17.+revs*3.+gas*5.-cut*7.
     horn_time = maxf(0.0,horn_time-delta)
@@ -205,7 +240,7 @@ func _traffic_loop(delta:float,audible:bool) -> void:
         traffic_phase=0.
         first.volume_db=-60.
         first.play()
-    traffic_phase+=delta
+    traffic_phase+=delta*first.pitch_scale
     var a:AudioStreamPlayer=first if int(traffic_phase/period)%2==0 else traffic_mix
     var b:AudioStreamPlayer=traffic_mix if a==first else first
     var elapsed:=fposmod(traffic_phase,period)

@@ -17,7 +17,7 @@ func _initialize() -> void:
     ride.set_physics_process(false)
     check(ride.wheels.size()==4 and ride.camera.current,"R34 and chase camera")
     check(absf(ride.camera.rotation_degrees.x+13.)<.01,"Drive angle")
-    check(hud.drive_group.visible and not hud.main_group.visible and not hud.drive_exit.visible,"Only vehicle HUD")
+    check(hud.drive_group.visible and not hud.overlay.visible and not hud.modal_shade.visible and not town.get_node("GameUI/Locations").visible and not hud.drive_exit.visible,"Only vehicle HUD")
     for key in hud.cockpit.buttons:
         check(hud.cockpit.buttons[key].visible==(key in ["Фары","Руль"]),"Suppressed "+key)
     hud.cockpit.action("Фары")

@@ -118,7 +118,7 @@ func refresh(story) -> void:
     chassis.add_child(car)
     for key in WHEELS:wheels.append(car.find_child(key,true,false))
 
-static func preview(parent: Control,id: int,story=null,spin:=false) -> void:
+static func preview(parent: Control,id: int,story=null,spin:=false,preview_color:=0) -> void:
     var holder := SubViewportContainer.new()
     holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
     holder.size = Vector2(560,260)
@@ -135,6 +135,15 @@ static func preview(parent: Control,id: int,story=null,spin:=false) -> void:
         vehicle.add_child(story.chassis.get_node("SalvageSedan").duplicate())
         vehicle.add_child(story.component_root.duplicate())
     else:vehicle=build(id,story)
+    if preview_color>0:
+        for part:MeshInstance3D in vehicle.find_children("*","MeshInstance3D",true,false):
+            if not part.mesh:continue
+            for i in part.mesh.get_surface_count():
+                var mat=part.mesh.surface_get_material(i)
+                if mat and mat.resource_name.begins_with("Paint"):
+                    var coat=mat.duplicate()
+                    coat.albedo_color=Color(PAINT[preview_color])
+                    part.set_surface_override_material(i,coat)
     vp.add_child(vehicle)
     if spin:
         vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS

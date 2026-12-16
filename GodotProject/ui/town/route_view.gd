@@ -24,10 +24,15 @@ static func draw(ui, target:String,show_map:bool) -> void:
     var inside:=local_start.x>-13 and local_start.x<13 and local_start.z<0 and local_start.z>-21.
     var gate: Vector3=ui.yard_site.to_global(Vector3(5.5,0,0))
     var exit_lane: Vector3=ui.yard_site.to_global(Vector3(8.,0,5.))
-    var path: PackedVector3Array=ui.roads.route(ui.world,exit_lane if inside else start,approach[0])
+    var local_service:=target in ["Склад","Покрасочная"]
+    var path:PackedVector3Array
+    if inside and local_service:
+        path=PackedVector3Array([start])
+    else:
+        path=ui.roads.route(ui.world,exit_lane if inside else start,approach[0])
     if not path.is_empty():
         for i in range(1,approach.size()):path.append(approach[i])
-    if inside and not path.is_empty():
+    if inside and not local_service and not path.is_empty():
         path.insert(0,exit_lane)
         path.insert(0,gate)
     if path.is_empty():

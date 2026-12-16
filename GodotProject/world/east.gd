@@ -128,7 +128,10 @@ func _paving() -> void:
         paving.mesh = surface.commit()
         var mat := StandardMaterial3D.new()
         mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-        mat.albedo_color = Color("#aea595" if i in [0,1,2,5] else "#777c80")
+        const Surfaces=preload("res://world/environment/town_surfaces.gd")
+        mat.albedo_texture=Surfaces.MEADOW if i==1 else (Surfaces.CONCRETE if i in [0,2,5] else Surfaces.ASPHALT)
+        mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+        mat.albedo_color=Color("#92af69" if i==1 else ("#d5c9b8" if i in [0,2,5] else "#777c80"))
         paving.material_override = mat
         add_child(paving)
 

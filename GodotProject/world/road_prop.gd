@@ -1,5 +1,5 @@
 extends StaticBody3D
-const DAMAGE = [0,.28,.36,.48,.74,1.05,.4,.85,.8,.3,.22,.42]
+const DAMAGE = [0,.28,.36,.48,.74,1.05,.4,.85,.8,.3,.22,.42,1.12,.52]
 var kind := 0
 var rest_yaw := 0.0
 var animation: Tween
@@ -79,7 +79,7 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
     collision_layer = 0
     var axis := direction.normalized()
     rotation.y = atan2(axis.x,axis.z)
-    if kind in [6,7]:rotation.y=rest_yaw
+    if kind in [6,7,13]:rotation.y=rest_yaw
     if animation:animation.kill()
     animation=create_tween().set_parallel()
     var tween := animation
@@ -112,7 +112,7 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
             spark.emitting=true
     if kind>=8:
         tween.tween_property(self,"rotation:x",PI*.5,.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-        tween.tween_property(self,"position",start+axis*minf(speed*.18,2.)+Vector3.UP*.1,.5)
+        tween.tween_property(self,"position",start+axis*minf(speed*(.025 if kind==12 else .18),2.)+Vector3.UP*.1,.5)
         return roundi(clampf(speed*DAMAGE[kind],1,15))
     if kind==7:
         var side:=1. if axis.dot(basis.z)>0 else -1.
@@ -125,6 +125,16 @@ func knock(direction: Vector3,today: int,speed: float) -> int:
 
 func reset_day() -> void:
     if day<0 and rotation.x==0:return
+    var node:=get_parent()
+    while node and not node.has_node("Story"):node=node.get_parent()
+    if node:
+        var car:Node3D=node.get_node("Story").chassis
+        var home:Vector3=get_parent().to_global(start)
+        if is_instance_valid(car) and car.global_position.distance_to(home)<3.6:
+            var fallen_day:=day
+            get_tree().create_timer(2.,false).timeout.connect(func():
+                if day==fallen_day:reset_day())
+            return
     if animation:animation.kill()
     if kind==5:get_child(-1).show()
     day = -1

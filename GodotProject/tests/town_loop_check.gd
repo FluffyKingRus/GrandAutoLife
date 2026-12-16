@@ -120,7 +120,7 @@ func run_loop() -> bool:
             ui.go("town")
     town._yaw = initial_yaw
     town._apply_camera()
-    check(ui.pins.size()==20+story.district.FOOD.size(),"Each additional building has a sign")
+    check(ui.pins.size()==21+story.district.FOOD.size(),"Each additional building has a sign")
     for i in ui.places.size():
         var place: Dictionary = ui.places[i]
         ui.pins[i].pressed.emit()

@@ -63,9 +63,11 @@ func wait_days(day: int,story=null) -> int:
 func price(story, id: String) -> int:
     var value: int = 500+story.installed_total()*175+story.car_condition()*28
     value += story.Fleet.VALUES[story.fleet.model]+(650 if story.fleet.tune else 0)
+    var premium:=preload("res://game/paint.gd").bonus(story.fleet.model,story.fleet.paint,value)
     for shop in prepared:value += PREP[shop][1]
     if id==DEALER and story.registry.data.offer=="Авто":value=roundi(value*1.25)
-    return roundi(value*1.22) if id==PRIVATE else value
+    if id==PRIVATE:value=roundi(value*1.22)
+    return value+premium
 
 func offer(story,id: String) -> int:
     return posmod(story.economy.day(),story.Fleet.IDS.size())
@@ -163,5 +165,7 @@ func transact(story, id: String, action: String, expected: int) -> String:
         if vehicle:story.chassis.restore(car)
         return story.save_status
     if vehicle:story._rebuild_car()
-    story.sound_requested.emit("sell" if amount>0 else "buy")
+    if action=="prepare":
+        story.sound_requested.emit({"Автомойка":"wash","Шиномонтаж":"tyres","Автосервис":"service"}[id])
+    else:story.sound_requested.emit("sell" if amount>0 else "buy")
     return "%s · %+d ₽" % [label,amount]

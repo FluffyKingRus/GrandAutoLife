@@ -17,7 +17,9 @@ static func register_sites(ui) -> void:
     ui.yard_roof = roof_corners(ui,ui.yard_site,["Roof_Left","Roof_Right","Chimney"])
     ui.market_roof = roof_corners(ui,ui.market_site,["MarketStalls","MarketRoofDetails"])
     var signs := PLACE_SIGNS.duplicate()
-    for entry in ui.world.get_node("East").SITES:signs.append([entry[0],"East/"+entry[0],"Roof"])
+    for entry in ui.world.get_node("East").SITES:
+        if entry[0]=="Склад":continue
+        signs.append([entry[0],"East/"+entry[0],"Roof"])
     for spec in signs:
         var site := ui.world.get_node(spec[1]) as Node3D
         var roof := site.find_child(spec[2],true,false) as MeshInstance3D
@@ -27,6 +29,11 @@ static func register_sites(ui) -> void:
         ui.story.trade.sites[spec[0]] = center
         ui.places.append({"caption":spec[0],"target":target,"corners":roof_corners(ui,site,[spec[2]]),"center":center})
     ui.arrivals.configure(ui.world,ui.story)
+    var services:Dictionary=ui.yard_site.install_services()
+    for id in services:
+        var point:Vector3=services[id]
+        ui.story.trade.sites[id]=point
+        ui.places.append({"caption":id,"target":ui.yard_site,"center":point,"corners":PackedVector3Array([point])})
 
 static func register_coast(ui) -> void:
     for entry in [["Нудистский пляж",ui.waterfront.BEACH],["Пятачок",ui.waterfront.PARK]]:

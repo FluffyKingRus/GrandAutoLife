@@ -14,6 +14,9 @@ static func show_site(ui) -> void:
     head.modulate=ui.Metal.AMBER
     head.add_theme_font_override("font",ui.Metal.BOLD)
     if not ui.result.is_empty():ui._text(ui.list,ui.result,22)
+    if id=="Покрасочная":
+        preload("res://ui/town/paint_view.gd").show(ui)
+        return
     if ui.arrivals.entries.has(id) and trade.ready(story) and story.chassis.global_position.distance_to(ui._arrival_point(id))>5.5 and id!="Переработка":
         ui._button(ui.list,"Проложить маршрут",ui._route.bind(id),true)
     if id in ["Тюрьма","МРЭО","Штрафстоянка","Мои гаражи"]:

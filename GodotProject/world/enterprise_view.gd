@@ -61,6 +61,9 @@ func _add(id: String,target: Node3D) -> void:
     if id in ["Автосервис","Шиномонтаж"]:
         site=world.get_node("ReferenceLayer/island_lv5")
         shell=[target,site.find_child("ServiceSign" if id=="Автосервис" else "TireSign",true,false)]
+    elif id=="Склад":
+        site=target.get_node("Storehouse")
+        shell=site.get_children().filter(func(child):return child is MeshInstance3D)
     elif id=="Свалка":
         for part in site.find_children("*","MeshInstance3D",true,false):
             var key:=str(part.name)
@@ -74,6 +77,7 @@ func _add(id: String,target: Node3D) -> void:
             if id=="Автосалон" and not (part is MeshInstance3D or part is Label3D):
                 cars.append(part)
             else:shell.append(part)
+    if id=="Склад":root.scale=site.global_transform.basis.get_scale()
     root.global_position=site.to_global(Vector3(layout[0],.05,layout[1]))
     root.global_rotation.y=site.global_rotation.y+deg_to_rad(layout[2])
     var tag := Label3D.new()
@@ -118,7 +122,7 @@ func _model(id: String,info: Dictionary,n: int) -> void:
         for i in 8:corners.append(mesh.to_global(bounds.get_endpoint(i)))
         var sign:=Label3D.new()
         model.add_child(sign)
-        sign.text=id.to_upper()
+        sign.text="" if id=="Свалка" else id.to_upper()
         sign.position=Vector3(0,LAYOUT[id][3],LAYOUT[id][4])
         sign.pixel_size=.008 if id in ["Шиномонтаж","Хостел"] else .012
         sign.font_size=52

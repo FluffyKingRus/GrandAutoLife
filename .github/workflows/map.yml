@@ -28,6 +28,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/map-review"
           python tools/map/geometry.py GodotProject/world/layout.json "$RUNNER_TEMP/mesh.json" | tee "$RUNNER_TEMP/map-review/geometry-report.json"
           "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/map/bake.py -- "$RUNNER_TEMP/mesh.json" GodotProject/world/map.glb
+          python3 tools/map/split_forest.py GodotProject/world/map.glb
           cp GodotProject/world/map.glb "$RUNNER_TEMP/map-review/"
           python tools/assets/island_layout.py GodotProject/world/layout.json "$RUNNER_TEMP/island.json"
           "$HOME/.local/bin/blender" --background --factory-startup --python-exit-code 1 --python tools/assets/build_island.py -- "$PWD" "$RUNNER_TEMP/island.json" 2>&1 | tee "$RUNNER_TEMP/map-review/island.log"

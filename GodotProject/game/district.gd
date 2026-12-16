@@ -33,6 +33,8 @@ func metal_quote(story) -> Dictionary:
     var queued:int=state.cargo
     return {"items":items,"stock":stock,"total":items+stock,"queued":queued,"price":METAL_PRICE,"payout":(items+stock)*METAL_PRICE,"pending":queued*METAL_PRICE}
 
+var paying_cargo:=false
+
 func dispatch(story) -> void:
     if state.cargo<=0 or story.save_blocked or story.location=="title":return
     var money := int(state.cargo)*METAL_PRICE
@@ -48,7 +50,9 @@ func dispatch(story) -> void:
         story.player.rubles=cash
         story.economy.restore(economy)
         return
+    paying_cargo=true
     story.sound_requested.emit("sell")
+    paying_cargo=false
 
 func offers(story,site: String) -> Array:
     var b = story.business
@@ -151,7 +155,9 @@ func act(story,site: String,row: Array) -> String:
         story.player.rubles = before.stats.rubles
         story.economy.restore(before.economy)
         return story.save_status
-    story.sound_requested.emit("fit" if row[2]==0 else ("sell" if row[2]>0 else "buy"))
+    if id=="repair":story.sound_requested.emit("tyres" if site=="Шиномонтаж" else "service")
+    elif id=="metal_batch":story.sound_requested.emit("scrap")
+    else:story.sound_requested.emit("fit" if row[2]==0 else ("sell" if row[2]>0 else "buy"))
     if id=="metal_batch":return "Принято %d ед. · к выплате %d ₽ при отправлении поезда." % [int(row[3])+int(row[4]),(int(row[3])+int(row[4]))*METAL_PRICE]
     return "Готово · "+str(row[1])
 

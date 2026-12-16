@@ -1,6 +1,6 @@
 extends RefCounted
 const DAMAGE_LIMIT := 10_000
-const PROPERTY_COST := [50,100,200,500,500,1000,350,500,1000,200,150,250]
+const PROPERTY_COST := [50,100,200,500,500,1000,350,500,1000,200,150,250,500,350]
 
 func charge_damage(kind:int) -> bool:
     data.fine+=PROPERTY_COST[kind]
@@ -187,12 +187,14 @@ func price(p:String) -> int:
     return PRICE[rarity(p)]*(2 if data.offer=="Номер" and rarity(p)>=3 else 1)
 
 func generate(old:String,mode:String) -> String:
+    if not Regions.NAMES.has(data.region):return ""
+    if mode in ["digits","letters"] and not valid_plate(old):return ""
     var taken:Array=data.plates.duplicate()
     for row in data.cars+data.sold+[data.active]:
         taken.append(row.plate)
         taken.append(row.candidate)
     for i in 200:
-        var letters:=LETTERS[randi()%12]+LETTERS[randi()%12]+LETTERS[randi()%12]
+        var letters:=LETTERS[randi()%LETTERS.length()]+LETTERS[randi()%LETTERS.length()]+LETTERS[randi()%LETTERS.length()]
         var digits:="%03d"%randi_range(1,999)
         if mode=="digits":letters=old[0]+old.substr(4,2)
         if mode=="letters":digits=old.substr(1,3)
@@ -354,3 +356,44 @@ func act(s,action:String,arg:Variant=0) -> String:
     revision+=1
     s.sound_requested.emit("reel" if action in ["digits","letters","all"] else "fit")
     return msg
+
+const Regions = preload("res://game/regions.gd")
+
+static func valid_plate(p:String) -> bool:
+    if p.length() not in [8,9] or not Regions.NAMES.has(p.substr(6)):return false
+    for i in [0,4,5]:
+        if not LETTERS.contains(p[i]):return false
+    for i in [1,2,3]:
+        if not "0123456789".contains(p[i]):return false
+    return p.substr(1,3)!="000"
+
+func migrate_plates() -> void:
+    var slots: Array=[]
+    for row in [data.active]+data.cars+data.sold:
+        for key in ["plate","candidate"]:
+            if row.get(key,"")!="":slots.append([row,key])
+    for i in data.plates.size():slots.append([data.plates,i])
+    var used:Dictionary={}
+    var repair:Array=[]
+    for slot in slots:
+        var p:String=slot[0][slot[1]]
+        if valid_plate(p) and not used.has(p):used[p]=true
+        else:repair.append(slot)
+    for slot in repair:
+        var p:String=slot[0][slot[1]]
+        var region:=p.substr(6)
+        if not Regions.NAMES.has(region):region=data.region if Regions.NAMES.has(data.region) else "77"
+        var raw:=p.rpad(6," ")
+        var digits:=""
+        for i in [1,2,3]:digits+=raw[i] if "0123456789".contains(raw[i]) else "0"
+        if digits=="000":digits="001"
+        var seed_letters:=0
+        for i in [0,4,5]:seed_letters=seed_letters*12+maxi(0,LETTERS.find(raw[i]))
+        for offset in 1728*999:
+            var n: int=(seed_letters+offset)%1728
+            var number:="%03d"%(1+(int(digits)-1+floori(offset/1728.))%999)
+            var fixed:=LETTERS[floori(n/144.)]+number+LETTERS[floori(n/12.)%12]+LETTERS[n%12]+region
+            if used.has(fixed):continue
+            slot[0][slot[1]]=fixed
+            used[fixed]=true
+            break
