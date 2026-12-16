@@ -179,6 +179,35 @@ func _initialize():
     civic.sync()
     check(paid!="" and d.plates.has(paid),"Keep paid draw after sale")
     check(town.get_node("Traffic").cars[0].has_node("Resold"),"Sold car in traffic")
+    # Reproduce the reported yellow/green pair at the handover point.
+    p.rubles+=20000
+    s.fleet.choose(0,true)
+    s.fleet.paint=3
+    s.install_used_car(71,"test")
+    s._rebuild_car()
+    var yellow_id:int=int(d.active.id)
+    var yellow_parts:Array=s.installed.duplicate(true)
+    d.fine=1000
+    r.penalty(s,false)
+    check(s.business.needs_shell,"Yellow car impounded")
+    s.fleet.choose(0,true)
+    s.fleet.paint=4
+    s.install_used_car(82,"test")
+    s._rebuild_car()
+    var green_id:int=int(d.active.id)
+    var green_parts:Array=s.installed.duplicate(true)
+    s.chassis.global_position=Vector3(100,.15,-35)
+    u.go("impound")
+    u._registry("redeem",yellow_id)
+    check(int(d.active.id)==yellow_id and s.fleet.paint==3 and s.installed==yellow_parts,"Yellow car is active, not green")
+    var stored:Array=d.cars.filter(func(row):return int(row.id)==green_id)
+    check(stored.size()==1,"Green vehicle kept once")
+    if stored.size()==1:
+        var row:Dictionary=stored[0]
+        check(int(row.paint)==4 and row.parts==green_parts,"Green vehicle identity preserved")
+        var pos:Array=row.state.position
+        check(Vector2(pos[0],pos[2]).distance_to(Vector2(s.chassis.global_position.x,s.chassis.global_position.z))>=4.6,"Separate physical positions after reclaim")
+    check(not d.cars.any(func(row):return int(row.id)==yellow_id),"Returned car is not also parked")
     u.go("club")
     u._club_action("watch",-1)
     u._skip_club()
