@@ -52,6 +52,11 @@ func _initialize() -> void:
     check(ui.page=="yard","Return to origin")
     audio.set_process(false)
     audio.silence()
-    await create_timer(.2).timeout
+    town.queue_free()
+    await process_frame
+    await process_frame
+    # Give the audio thread real time to retire stopped playbacks even on slow CI frames.
+    var deadline:=Time.get_ticks_msec()+400
+    while Time.get_ticks_msec()<deadline:await process_frame
     print("MARKET_CHECK ",failures," failures")
     quit(1 if failures else 0)
