@@ -1,0 +1,29 @@
+assembly ASSEMBLY_CHECK 0 failures
+auto_trade AUTO_TRADE_CHECK 0 failures
+bag_assembly BAG_ASSEMBLY_CHECK 0 failures
+build055 BUILD055_CHECK 0 failures
+buildings BUILDINGS_CHECK 0 failures
+camera CAMERA_CHECK 0 failures
+club CLUB_CHECK 0 failures
+coast COAST_CHECK 0 failures
+districts DISTRICTS_CHECK 0 failures
+driving DRIVING_CHECK 0 failures
+economy ECONOMY_CHECK 0 failures
+environment ENVIRONMENT_CHECK 0 failures; frustum samples=72576 misses=0
+expansion EXPANSION_CHECK 0 failures
+garage GARAGE_CHECK 0 failures; 89 mesh parts
+hud_player HUD_PLAYER_CHECK 0 failures
+map MAP_CHECK 0 failures; 24 mesh layers
+market MARKET_CHECK 0 failures
+original_assets ORIGINAL_ASSETS_CHECK 0 failures
+profile PROFILE_CHECK 0 failures
+progression PROGRESSION_CHECK 0 failures
+prologue PROLOGUE_CHECK 0 failures
+rail_collision RAIL_COLLISION_CHECK 0 failures
+registry REGISTRY_CHECK 0 failures
+save_critical SAVE_CRITICAL_CHECK 0 failures
+story STORY_CHECK 0 failures
+studio STUDIO_CHECK 0 failures
+town_loop TOWN_LOOP_CHECK 0 failures
+traffic TRAFFIC_CHECK 0 failures; samples=4128 misses=0 min_gap=3.29749965667725 max_step=0.26671442389488 local=false
+ux UX_CHECK 0 failures

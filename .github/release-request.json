@@ -1,6 +1,6 @@
 {
-  "build": "054",
+  "build": "055",
   "map": "coastal-town",
-  "reason": "Complete town UI refactor: modular screens, navigation, arrival registry and tutorial transitions; validated gameplay and Web export",
-  "source_commit": "6410c9d8c11120f07cd9ddd8f933cecfd78d5670"
+  "reason": "Vehicle return, licensed audio, interactive city props, scrapyard storage, paint service and plate migration",
+  "source_commit": "e249325b05f9f33aca974064124a263434f6c8a6"
 }
