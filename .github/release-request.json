@@ -1,6 +1,6 @@
 {
-  "build": "052",
+  "build": "053",
   "map": "coastal-town",
-  "reason": "Unified UI: remove hud.gd, modularize UI design system, driving controls and navigation; use one screen per feature; qualify focus notification constant",
-  "source_commit": "563f59b48aed205a3e03f97dd0606b31ac792a62"
+  "reason": "Directed lanes and building arrivals, guided first sale and next shell, scrap intake batches, tutorial car protection, train collisions and traffic crossfade",
+  "source_commit": "5124a6636f8074837287855266df4137360edbee"
 }
