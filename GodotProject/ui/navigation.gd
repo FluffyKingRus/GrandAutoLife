@@ -14,7 +14,7 @@ static func create(host) -> void:
     host.modal_shade.hide()
 
 static func open(host, page: String) -> void:
-    var locations:=host.get_parent().get_node_or_null("Locations")
+    var locations: Node=host.get_parent().get_node_or_null("Locations")
     # Bare main.tscn is a world/physics diagnostic scene, not a second game UI.
     if not locations:return
     if page not in ["Создание персонажа","Настройка персонажа"]:

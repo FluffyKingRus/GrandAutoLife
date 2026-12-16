@@ -1,6 +1,6 @@
 extends RefCounted
 # Single implementation of touch/mouse steering and pedal ownership.
-static func _drive_press(host, id: int, action: String) -> void:
+static func press(host, id: int, action: String) -> void:
     if action=="car_handbrake" and absf(host.drive_target().get("speed"))<.2:
         host.cockpit.parked=not host.cockpit.parked
     if action in ["car_gas","car_brake"] and host.cockpit.parked:
@@ -10,7 +10,7 @@ static func _drive_press(host, id: int, action: String) -> void:
     host.drive_fingers[id]=action
     host.drive_target().call("set_hold",action,true)
     (host.drive_buttons[action] as Button).set_pressed_no_signal(true)
-static func _drive_release(host, id: int) -> void:
+static func release(host, id: int) -> void:
     if not host.drive_fingers.has(id):return
     var action:=str(host.drive_fingers[id])
     host.drive_fingers.erase(id)
@@ -25,7 +25,7 @@ static func _drive_release(host, id: int) -> void:
     host.drive_target().call("set_hold",action,held)
     (host.drive_buttons[action] as Button).set_pressed_no_signal(action in host.drive_fingers.values())
     host.cockpit.queue_redraw()
-static func _drive_input(host, event: InputEvent) -> void:
+static func handle(host, event: InputEvent) -> void:
     var id:=-999
     var point:=Vector2.ZERO
     var pressed:=false
@@ -51,32 +51,32 @@ static func _drive_input(host, event: InputEvent) -> void:
                         next_arrow=arrow
                         break
             if next_arrow!=action:
-                _drive_release(host, id)
+                release(host, id)
                 if next_arrow=="steer_idle":host.drive_fingers[id]=next_arrow
-                else:_drive_press(host, id,next_arrow)
+                else:press(host, id,next_arrow)
         elif action in ["car_gas","car_brake","car_handbrake"]:
             for next in ["car_handbrake","car_gas","car_brake"]:
                 if host.drive_buttons[next].get_global_rect().has_point(point):
                     if next!=action:
-                        _drive_release(host, id)
-                        _drive_press(host, id,next)
+                        release(host, id)
+                        press(host, id,next)
                     break
-            if not host.drive_right.get_global_rect().grow(16).has_point(point):_drive_release(host, id)
+            if not host.drive_right.get_global_rect().grow(16).has_point(point):release(host, id)
         elif not host.drive_buttons[action].get_global_rect().grow(12).has_point(point):
-            _drive_release(host, id)
+            release(host, id)
         host.get_viewport().set_input_as_handled()
         return
     else:return
     if not pressed:
         if host.drive_fingers.has(id):
-            _drive_release(host, id)
+            release(host, id)
             host.get_viewport().set_input_as_handled()
         return
     if host.cockpit.status_at(point):
         host.get_viewport().set_input_as_handled()
         return
     if host.drive_buttons.car_horn.get_global_rect().has_point(point):
-        _drive_press(host, id,"car_horn")
+        press(host, id,"car_horn")
         host.get_viewport().set_input_as_handled()
         return
     if host.cockpit.wheel_mode and host.cockpit.wheel_touch.has_point(point):
@@ -90,12 +90,12 @@ static func _drive_input(host, event: InputEvent) -> void:
         if host.cockpit.wheel_mode and action in ["car_left","car_right"]:continue
         var b: Button=host.drive_buttons[action]
         if b.get_global_rect().has_point(point):
-            _drive_press(host, id,action)
+            press(host, id,action)
             host.get_viewport().set_input_as_handled()
             return
-static func _notification(host, what: int) -> void:
+static func focus_notification(host, what: int) -> void:
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(host.drive_group):
-        for id in host.drive_fingers.keys():_drive_release(host, int(id))
+        for id in host.drive_fingers.keys():release(host, int(id))
         if is_instance_valid(host.prologue_car):host.prologue_car.clear_input()
         elif is_instance_valid(host.story) and bool(host.story.call("is_driving")):host.story.get("chassis").call("clear_input")
 

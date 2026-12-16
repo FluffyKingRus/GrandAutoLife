@@ -74,13 +74,13 @@ func set_driving(value: bool) -> void:
 func _process(delta: float) -> void:
     DrivingState.refresh(self,delta)
 func _drive_press(id: int,action: String) -> void:
-    DrivingInput._drive_press(self,id,action)
+    DrivingInput.press(self,id,action)
 func _drive_release(id: int) -> void:
-    DrivingInput._drive_release(self,id)
+    DrivingInput.release(self,id)
 func _drive_input(event: InputEvent) -> void:
-    DrivingInput._drive_input(self,event)
+    DrivingInput.handle(self,event)
 func _notification(what: int) -> void:
-    DrivingInput._notification(self,what)
+    DrivingInput.focus_notification(self,what)
 func _open(page: String) -> void:
     Navigation.open(self,page)
 func _close() -> void:
