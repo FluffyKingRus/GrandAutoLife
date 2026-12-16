@@ -280,10 +280,11 @@ func _physics_process(_delta: float) -> void:
     screen_pending=false
     _pick_screen(pending_screen)
 func _pick_screen(point: Vector2) -> void:
-    if bool($GameUI/HUD.get("menu_open")) or bool($Player.get("in_car")):return
+    if bool($GameUI/HUD.get("menu_open")):return
     if has_node("GameUI/Locations"):
         $GameUI/Locations.pick_place(point)
         return
+    if bool($Player.get("in_car")):return
     var origin:=camera.project_ray_origin(point)
     var direction:=camera.project_ray_normal(point)
     var story:=get_node_or_null("Story")
@@ -340,7 +341,7 @@ func _unhandled_input(event: InputEvent) -> void:
             _dragging = event.pressed
             if event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
                 _tap_start=event.position
-                _mouse_tap=not driving
+                _mouse_tap=not driving or (has_node("GameUI/Locations") and absf($Story.chassis.speed)<=.3)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
             _zoom(0.87)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -361,7 +362,7 @@ func _unhandled_input(event: InputEvent) -> void:
             if _touches.size()==1:
                 _tap_start=event.position
                 _tap_index=event.index
-                _tap_valid=not driving
+                _tap_valid=not driving or (has_node("GameUI/Locations") and absf($Story.chassis.speed)<=.3)
             else:
                 _tap_valid=false
         else:

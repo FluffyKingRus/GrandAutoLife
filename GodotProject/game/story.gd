@@ -231,14 +231,17 @@ func delivery_point(site:String) -> Vector3:
                 point.y=.1
                 return point
     return DELIVERY[site]
-func car_at_delivery(site:String) -> bool:
+func car_at_delivery(site:String,reach:float=5.5) -> bool:
     if stage<=0 or business.needs_shell or chassis.water.active or absf(chassis.speed)>.3:return false
     var pos:Vector3=chassis.global_position
     if not DELIVERY.has(site):return false
     if site=="Рынок":
         var market:=world.get_node_or_null("Districts/parts_market_lv5") as Node3D
-        if market and market.to_local(pos).z<3.8:return false
-        return pos.distance_to(delivery_point(site))<5.5
+        if market:
+            var front:Vector3=delivery_point(site)-market.global_position
+            front.y=0.
+            if (pos-market.global_position).dot(front.normalized())<3.8:return false
+        return pos.distance_to(delivery_point(site))<reach
     return pos.distance_to(delivery_point(site))<5.5
 
 func at_market() -> bool:

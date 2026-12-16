@@ -927,13 +927,21 @@ func _project(pin: Button, corners: PackedVector3Array) -> void:
         pin.position.x = clampf(pin.position.x,4.0,frame.size.x-pin.size.x-4.0)
 
 func pick_place(point: Vector2) -> void:
-    if page != "town" or external:return
+    if page not in ["town","drive"] or external:return
+    if page=="drive" and not story.car_at_delivery("Рынок",12.):return
     var camera: Camera3D = world.get_node("MapCamera")
     var origin := camera.project_ray_origin(point)
     var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,25 | 128)
     var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
     if hit.is_empty():return
     var collider := hit.collider as Node
+    if page=="drive":
+        if market_site.is_ancestor_of(collider) or (collider.has_meta("business") and collider.get_meta("business")=="Рынок"):
+            _clear_guide()
+            story.chassis._leave()
+            _market()
+            _stall(0)
+        return
     if collider.has_meta("auto"):
         go("park")
         _registry("select",collider.get_meta("auto"))
