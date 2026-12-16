@@ -24,3 +24,8 @@
 - Один раздел — одна реализация и единая модель данных; все точки входа используют общую навигацию. Не добавлять параллельные версии и скрытые старые HUD.
 - game_ui.gd — только композиция и совместимый API компонентов; theme.gd, icons.gd, components.gd — единая дизайн-система; driving_input.gd — управление, driving_state.gd — состояние вождения; cockpit.gd — создание и отрисовка актуальных органов управления; navigation.gd — переходы и жизненный цикл редактора персонажа; layout.gd — адаптация; identity.gd и town_ui.gd — существующие экраны.
 - Не создавать старые визуальные элементы с последующим скрытием/переоформлением. При замене удалить старый рендерер и обновить диагностику. Сохранять согласованные механики, схему сохранений и дизайн, проверять возврат из меню, отсутствие перехвата ввода, портретный и горизонтальный режимы. Без успешного импорта, сохранений, Web-экспорта и запуска браузера не публиковать.
+
+
+## Town interface modularity
+- `town_ui.gd` owns the Locations node, ephemeral state, setup, cleanup and scheduling; feature implementation lives in `ui/town/`. Do not add substantive screen implementations to the coordinator. Keep one implementation per screen, and route existing entry points through it.
+- `game/tutorial.gd` owns goal selection and first-trip sequence; UI binds the returned action descriptor. Keep progression in the existing save state, not a second UI-specific state. `world/traffic/arrivals.gd` owns explicit arrival coordinates. UI modules must not invent alternate route graphs or duplicate economic transactions.

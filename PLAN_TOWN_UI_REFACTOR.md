@@ -19,3 +19,6 @@ Move map pins/projection and picking to a map UI module; split camera/tour, yard
 
 ## Stage 2 implementation
 Extract map rendering/picking, arrival and driving lifecycle, yard interactions and assembly screens. Centralize first-trip sequence and next goal in game/tutorial.gd, return action descriptors (not UI callbacks); town resolves descriptors to existing callables. Keep original state ownership and save schema. Correct diagnostic audio assertions to measure exact event deltas at dispatch, first sale, rejected sale and stock sale rather than a historical absolute cue count. No production publication from this branch.
+
+## Stage 3 implementation
+All remaining substantial screen and feature methods extracted into chrome, navigation, screens, intro, enterprise_controller, market_controller, vehicle_controller and activities. Locations keeps state, scene initialization, frame scheduling, cleanup and stable delegates. The old implementation is removed rather than duplicated. No scene path/name changes; no new game state or save migration. Stage 2 roof helper syntax corrected before this extraction. Acceptance remains full import, save integrity, gameplay regression, Web export, browser smoke; manual visual acceptance pending.
