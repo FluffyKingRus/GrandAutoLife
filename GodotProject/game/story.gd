@@ -230,6 +230,11 @@ func delivery_point(site:String) -> Vector3:
                 var point:=counter.global_position+front.normalized()*1.7
                 point.y=.1
                 return point
+    if site=="Переработка":
+        var plant:=world.get_node_or_null("Districts/recycling_plant_lv5") as Node3D
+        if plant:
+            var unload:=plant.find_child("TruckUnload",true,false) as Node3D
+            if unload:return unload.global_position
     return DELIVERY[site]
 func car_at_delivery(site:String,reach:float=5.5) -> bool:
     if stage<=0 or business.needs_shell or chassis.water.active or absf(chassis.speed)>.3:return false

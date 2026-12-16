@@ -19,15 +19,36 @@ func restore(data: Dictionary) -> void:
     for key in state:
         if data.has(key):state[key] = data[key]
 
+const METAL_PRICE:=145
+
+func metal_count(story) -> int:
+    var count:=0
+    for item in story.items:
+        if item.id=="metal":count+=1
+    return count
+
+func metal_quote(story) -> Dictionary:
+    var items:=metal_count(story)
+    var stock:int=story.business.scrap
+    var queued:int=state.cargo
+    return {"items":items,"stock":stock,"total":items+stock,"queued":queued,"price":METAL_PRICE,"payout":(items+stock)*METAL_PRICE,"pending":queued*METAL_PRICE}
+
 func dispatch(story) -> void:
     if state.cargo<=0 or story.save_blocked or story.location=="title":return
-    var money := int(state.cargo)*145
+    var money := int(state.cargo)*METAL_PRICE
+    var before:=state.duplicate(true)
+    var economy:Dictionary=story.economy.snapshot()
+    var cash:int=story.player.rubles
     state.shipped += state.cargo
     state.cargo = 0
     story.player.rubles += money
     story.economy.record("sell",{"name":"Отправка металла поездом"},money)
+    if not story._save():
+        restore(before)
+        story.player.rubles=cash
+        story.economy.restore(economy)
+        return
     story.sound_requested.emit("sell")
-    story._save()
 
 func offers(story,site: String) -> Array:
     var b = story.business
@@ -54,11 +75,8 @@ func offers(story,site: String) -> Array:
             if b.first_sale and b.level>0:
                 rows.append(["haul","Доставить 3 кузова",-450])
         "Переработка":
-            if b.scrap>0:rows.append(["ship","Сдать на поезд · %d шт." % b.scrap,0])
-            for item in story.items:
-                if item.id=="metal":
-                    rows.append(["metal","Переработать лом со склада",0])
-                    break
+            var quote:=metal_quote(story)
+            if quote.total>0:rows.append(["metal_batch","Сдать всю партию · %d ед. · %d ₽" % [quote.total,quote.payout],0,quote.items,quote.stock])
         "Гаражи":
             if story.trade.ready(story) and not story.fleet.tune:rows.append(["tune","Тюнинг · мощность +20%" if story.career.rank(story)>=3 else "Тюнинг · мощность +12%",-450])
         "Дом игрока":
@@ -77,7 +95,7 @@ func offers(story,site: String) -> Array:
 
 func act(story,site: String,row: Array) -> String:
     if story.save_blocked or not offers(story,site).has(row):return "Условия изменились"
-    if row[0] in ["metal","ship"] and not story.car_at_delivery("Переработка"):return "Привези металл на машине к заводу"
+    if row[0]=="metal_batch" and not story.car_at_delivery("Переработка"):return "Привези металл на машине к заводу"
     if story.player.rubles+row[2]<0:return "Не хватает рублей"
     var before: Dictionary = story.capture().duplicate(true)
     var b = story.business
@@ -101,15 +119,12 @@ func act(story,site: String,row: Array) -> String:
             story.chassis.reset_car()
             story.player.hide()
         "haul":b.stock += 3
-        "ship":
-            state.cargo += b.scrap
-            b.scrap = 0
-        "metal":
-            for item in story.items:
-                if item.id=="metal":
-                    story.items.erase(item)
-                    state.cargo += 1
-                    break
+        "metal_batch":
+            var quote:=metal_quote(story)
+            if quote.items!=int(row[3]) or quote.stock!=int(row[4]):return "Количество изменилось. Проверь расчёт."
+            story.items=story.items.filter(func(item):return item.id!="metal")
+            b.scrap=0
+            state.cargo+=quote.total
         "home":state.home = true
         "tune":story.fleet.tune = true
         "store":
@@ -124,7 +139,7 @@ func act(story,site: String,row: Array) -> String:
                 if (part.id=="wheel")==(site=="Шиномонтаж"):part.condition = 100
         _:return "Недоступно"
     story.player.rubles += row[2]
-    story.economy.record("sell" if row[2]>0 else "buy",{"name":row[1]},row[2])
+    if id!="metal_batch":story.economy.record("sell" if row[2]>0 else "buy",{"name":row[1]},row[2])
     if not story._save():
         story.trade.restore(before.auto_trade)
         restore(before.district)
@@ -136,7 +151,8 @@ func act(story,site: String,row: Array) -> String:
         story.player.rubles = before.stats.rubles
         story.economy.restore(before.economy)
         return story.save_status
-    story.sound_requested.emit("fit" if row[2]==0 else "buy")
+    story.sound_requested.emit("fit" if row[2]==0 else ("sell" if row[2]>0 else "buy"))
+    if id=="metal_batch":return "Принято %d ед. · к выплате %d ₽ при отправлении поезда." % [int(row[3])+int(row[4]),(int(row[3])+int(row[4]))*METAL_PRICE]
     return "Готово · "+str(row[1])
 
 func food_tick(seconds: float) -> void:
@@ -165,7 +181,7 @@ func describe(story,site: String) -> String:
         "Прокат":return "Грузовой парк · эвакуация, стройка и поставки. Для стройки нужен выкупленный участок."
         "Дом игрока":return "Мой дом · собрано моделей %d из 12" % story.fleet.counts.size() if state.home else "Личная недвижимость"
         "Склад":return "Запас кузовов · %d. На разборке · %d. Для хранения нужен выкупленный участок." % [state.shelf.size(),story.business.stock]
-        "Переработка":return "Логистический центр · металл на поезд\nК отправке %d · доставлено %d\nСледующий рейс оплатит по 145 ₽ за партию." % [state.cargo,state.shipped]
+        "Переработка":return "" # A dedicated intake card shows the full quote.
         "Банк":return "Задолженность · %d ₽" % state.loan
         "АЗС":return "Бак · %d%%. При пустом баке включается резервный медленный ход." % state.fuel
         "Гаражи":return "Спортивная настройка установлена" if story.fleet.tune else "Для тюнинга нужна машина на ходу."

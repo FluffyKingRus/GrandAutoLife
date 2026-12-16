@@ -34,7 +34,7 @@ static func show_site(ui) -> void:
             ui._text(ui.list,"Покупателю нужны 11 исправных деталей. Двери и радиатор ищи на рынке.",24)
             ui._button(ui.list,"К машине",ui._open_garage)
         return
-    if not story.business.first_sale and not Trade.PREP.has(id):
+    if not story.business.first_sale and id in [Trade.DEALER,Trade.PRIVATE]:
         if id==Trade.DEALER and story.first_trip()==Trade.HOUSE:
             ui._text(ui.list,"На твою машину уже есть покупательница. Она живёт неподалёку — съезди к ней домой.",23)
         else:
@@ -89,7 +89,7 @@ static func ownership(ui,id: String) -> void:
     heading.add_theme_font_override("font",ui.Metal.BOLD)
     heading.modulate=ui.Metal.AMBER
     if not s.business.first_sale:
-        ui._text(box,"Сначала продай первую машину бабушке.",20)
+        ui._text(box,"Выкуп предприятия откроется после завершения обучения.",20)
         return
     var missing:=maxi(0,cost-int(ui.player.rubles))
     for step in [[s.business.level>=3,"Свалка · уровень 3","Улучшить свалку до ур. 3"],[s.firms.first_hire,"Первый сотрудник нанят","Нанять сотрудника на свалку"],[missing==0,"Денег достаточно","Накопить ещё "+ui.Metal.amount(missing)]]:
@@ -118,11 +118,35 @@ static func _district(ui,id: String) -> void:
             if ui.story.firms.owned(ui.story,company):
                 ui._button(ui.list,company+" · ур. %d" % ui.story.firms.level(ui.story,company),ui._manage.bind(company))
         if id=="Центр занятости":ui._button(ui.list,"Хостел",ui._visit.bind("Хостел"))
-    var need_trip:=false
+    if id=="Переработка":
+        _metal_intake(ui)
+        return
     for row in area.offers(ui.story,id):
-        if row[0] in ["metal","ship"] and not ui.story.car_at_delivery("Переработка"):
-            if not need_trip:ui._button(ui.list,"Привезти металл на машине",ui._delivery.bind("Переработка"),true)
-            need_trip=true
-            continue
         var caption: String = row[1]+(" · %d ₽" % abs(int(row[2])) if row[2]!=0 else "")
         ui._button(ui.list,caption,ui._district_action.bind(row))
+
+static func _metal_intake(ui) -> void:
+    var s=ui.story
+    var q:Dictionary=s.district.metal_quote(s)
+    var card:=PanelContainer.new()
+    ui.list.add_child(card)
+    var box:=VBoxContainer.new()
+    card.add_child(box)
+    box.add_theme_constant_override("separation",8)
+    ui._text(box,"Приём металлолома",29).modulate=ui.Metal.AMBER
+    ui._text(box,"В рюкзаке · %d ед." % q.items,23)
+    ui._text(box,"Запас свалки · %d ед." % q.stock,23)
+    ui._text(box,"Всего к сдаче · %d ед." % q.total,25)
+    ui._text(box,"Цена за единицу · "+ui.Metal.amount(q.price),22)
+    ui._text(box,"К получению · "+ui.Metal.amount(q.payout),29).modulate=Color("#9bec70")
+    if q.total>0:
+        if s.car_at_delivery("Переработка"):
+            for row in s.district.offers(s,"Переработка"):
+                if row[0]=="metal_batch":
+                    ui._button(box,"Сдать всё · "+ui.Metal.amount(q.payout),ui._district_action.bind(row),true)
+        else:ui._button(box,"Привезти на приёмку",ui._delivery.bind("Переработка"),true)
+    else:ui._text(box,"Нет металла для сдачи.",21)
+    ui._text(ui.list,"Принято к отправке · %d ед." % q.queued,24)
+    ui._text(ui.list,"Ожидается выплата · "+ui.Metal.amount(q.pending),26).modulate=ui.Metal.AMBER
+    ui._text(ui.list,"Деньги поступят автоматически с ближайшим рейсом поезда. Повторно сдавать принятую партию не нужно.",20)
+    ui._text(ui.list,"Отправлено всего · %d ед." % s.district.state.shipped,20)

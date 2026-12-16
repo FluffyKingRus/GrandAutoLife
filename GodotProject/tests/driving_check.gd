@@ -44,7 +44,7 @@ func _initialize() -> void:
     var audio = world.get_node("GameAudio")
     audio.set_process(true)
     for cue in audio.voices:
-        check(audio.voices[cue].stream.loop==(cue in ["city","engine","traffic","horn","yard","market","drift","brake"]),"Loop mode for "+cue)
+        check(audio.voices[cue].stream.loop==(cue in ["city","engine","horn","yard","market","drift","brake"]),"Loop mode for "+cue)
     var cues: Array[String] = []
     story.sound_requested.connect(func(cue):cues.append(cue))
     var panel=hud.cockpit

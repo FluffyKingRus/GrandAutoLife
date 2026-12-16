@@ -87,7 +87,7 @@ func quote(story, id: String, action: String) -> int:
     return 0
 
 func transact(story, id: String, action: String, expected: int) -> String:
-    if story.save_blocked or (story.is_driving() and (action!="prepare" or story.location!="bay")) or (not story.business.first_sale and action!="prepare"):return "Сначала продай машину бабушке."
+    if story.save_blocked or (story.is_driving() and (action!="prepare" or story.location!="bay")) or (not story.business.first_sale and action!="prepare"):return "Действие пока недоступно."
     if not COST.has(id):return "Точка недоступна."
     var day: int = story.economy.day()
     var vehicle := action in ["sell","buy"]
