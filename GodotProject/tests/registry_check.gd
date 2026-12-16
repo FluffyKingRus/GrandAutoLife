@@ -120,8 +120,14 @@ func _initialize():
     u._drive()
     check(s.is_driving(),"Enter before incident")
     s.business.first_sale=false
+    var protected_id:int=d.active.id
+    var protected_model:int=s.fleet.model
+    var protected_parts:Array=s.installed.duplicate(true)
+    var parked_count:int=d.cars.size()
     await civic.seize(true)
+    r.penalty(s,true)
     check(s.is_driving() and not civic.pending and d.jail=="","No pedestrian sentence before first sale")
+    check(d.active.id==protected_id and s.fleet.model==protected_model and d.cars.size()==parked_count and not s.business.needs_shell and s.installed==protected_parts,"No confiscation, replacement or loss of the tutorial car")
     s.business.first_sale=true
     await civic.seize(true)
     check(not s.is_driving() and u.page=="jail","Stop driving on sentence")
