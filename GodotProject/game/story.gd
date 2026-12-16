@@ -1043,6 +1043,7 @@ func business_action(action: String,choice := -1) -> String:
             else:fleet.draw(tier)
             registry.new_car("Свалка")
             business.needs_shell = false
+            if registry.data.done.has("first_sale_lesson"):registry.mark("second_shell_bought")
             label = "Кузов · "+Fleet.NAMES[fleet.model]
         "upgrade":
             if business.level>0:return "Закажи стройтехнику в управлении свалкой."
@@ -1082,9 +1083,17 @@ func business_action(action: String,choice := -1) -> String:
     business_changed.emit()
     return label
 
+func first_buyer_point() -> Vector3:
+    var home:=world.get_node("East/Cottage") as Node3D
+    return home.to_global(Vector3(0,.1,6.5))
+
+func first_buyer_near() -> bool:
+    if business.needs_shell or chassis.water.active or absf(chassis.speed)>.3:return false
+    return chassis.global_position.distance_to(first_buyer_point())<=5.5
+
 func sell_first_car(return_change: bool) -> bool:
     if save_blocked or location != "yard" or business.first_sale or not trade.sellable(self):return false
-    if first_trip()!="Дом бабушки":return false
+    if first_trip()!="Дом бабушки" or is_driving() or not first_buyer_near():return false
     var parts := installed.duplicate(true)
     var old_economy := economy.snapshot()
     var balance := int(player.get("rubles"))
@@ -1098,6 +1107,7 @@ func sell_first_car(return_change: bool) -> bool:
     installed.clear()
     business.needs_shell = true
     business.first_sale = true
+    registry.mark("first_sale_lesson")
     business.sentence_pending = not return_change
     player.set("rubles", balance + price)
     economy.record("sell", {"name":"Первая машина"}, price)

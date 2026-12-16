@@ -64,7 +64,7 @@ jobs:
           "$GODOT" --headless --path GodotProject --import 2>&1 | tee diagnostics/import.log
           if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' diagnostics/import.log; then exit 1; fi
           failures=0
-          for test in hud_player profile ux bag_assembly studio story camera driving town_loop auto_trade registry expansion; do
+          for test in hud_player profile ux bag_assembly studio story camera driving town_loop auto_trade registry expansion rail_collision; do
             if timeout 120 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" > "diagnostics/$test.log" 2>&1 && ! grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "diagnostics/$test.log"; then
               echo "$test PASS"
             else

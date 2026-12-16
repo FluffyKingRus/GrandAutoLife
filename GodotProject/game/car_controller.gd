@@ -206,6 +206,16 @@ func resolve_vehicle_hit(other: PhysicsBody3D, normal: Vector3, incoming: Vector
     other.receive_impulse(-impulse)
     _impact_wear(closing)
 
+func train_contact(rail_velocity:Vector3) -> void:
+    if story.business.needs_shell or water.active or not visible:return
+    var relative:=(-global_basis.z*speed+global_basis.x*lateral_speed)-rail_velocity
+    var closing:=relative.length()
+    if closing<=2.0:return
+    _impact_wear(maxf(4.,closing))
+    speed=0.
+    lateral_speed=0.
+    status_text="Столкновение с поездом"
+
 func _impact_wear(closing: float) -> void:
     if closing>0:
         _finish_drift(true)
@@ -274,6 +284,7 @@ func _steam() -> void:
 func _physics_process(delta: float) -> void:
     if story==null:return
     var radiator:=int(story.call("component_condition","radiator"))>0
+    impact_timer=maxf(0.0,impact_timer-delta)
     if not driving:
         temperature=move_toward(temperature,25.0,delta*1.6)
         if temperature<85.0:
@@ -320,7 +331,6 @@ func _physics_process(delta: float) -> void:
         speed=move_toward(speed,max_speed,delta*(2.5+engine_quality*2.0)*power)
     else:speed=move_toward(speed,0.0,delta*2.0)
     if overheated or engine_quality<=0.0:speed=move_toward(speed,0.0,delta*5.0)
-    impact_timer=maxf(0.0,impact_timer-delta)
     var motion := _steering_motion(delta,brake,gas)
     var start := global_position
     if motion.length_squared() > 0.00000001:
@@ -345,7 +355,11 @@ func _physics_process(delta: float) -> void:
             if hit:
                 var normal := hit.get_normal()
                 var obstacle := hit.get_collider()
-                if obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
+                if obstacle and obstacle.has_meta("train"):
+                    train_contact(obstacle.get_meta("rail_velocity",Vector3.ZERO))
+                    speed=0.
+                    lateral_speed=0.
+                elif obstacle and obstacle.has_method("knock") and absf(speed)>1.4:
                     var wear: int = obstacle.knock(motion,story.economy.day(),absf(speed))
                     if obstacle.day>=0 and world.has_node("Civic"):
                         if story.registry.charge_damage(obstacle.kind):

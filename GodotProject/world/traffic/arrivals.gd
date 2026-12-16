@@ -32,7 +32,7 @@ func configure(world:Node3D,story) -> void:
     put("Переработка",story.delivery_point("Переработка"),PackedVector3Array([marker(plant,"FactoryGate")]))
     put("Гаражи",marker(garage,"RaceMeet"),PackedVector3Array([marker(garage,"Entry")]))
     put("Автосалон",(east.get_node("Showroom") as Node3D).to_global(Vector3(0,.1,6.5)))
-    put("Дом бабушки",(east.get_node("Cottage") as Node3D).to_global(Vector3(0,.1,6.5)))
+    put("Дом бабушки",story.first_buyer_point())
     for spec in east.SITES:
         var node:=east.get_node(str(spec[0])) as Node3D
         var offset:float=float(spec[4])*.5+2.2

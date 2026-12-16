@@ -208,13 +208,14 @@ func run_loop() -> bool:
     ui.go("storage")
     check(not story.sell_selection({metal.uid:100}),"Metal rejected from storage")
     var count_before:int=story.items.size()
-    var offer_metal=story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal")[0]
+    var metal_total:int=story.district.metal_count(story)
+    var offer_metal=story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal_batch")[0]
     var yard_pos:Vector3=story.chassis.global_position
     story.district.act(story,"Переработка",offer_metal)
     check(story.items.size()==count_before,"Cannot carry loose metal on foot")
-    story.chassis.global_position=story.DELIVERY["Переработка"]
+    story.chassis.global_position=story.delivery_point("Переработка")
     story.district.act(story,"Переработка",offer_metal)
-    check(story.items.size()==count_before-1 and story.district.state.cargo==1,"Unload at plant")
+    check(story.items.size()==count_before-metal_total and story.district.state.cargo==metal_total,"Unload entire batch at plant")
     story.chassis.global_position=yard_pos
     story.district.dispatch(story)
     ui.go("market")
@@ -333,6 +334,15 @@ func run_loop() -> bool:
     ui._sell(true)
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")
+    check(ui.page=="town" and not ui.result.is_empty(),"Post-sale lesson opens in town")
+    ui._dismiss_town_message()
+    check(ui._objective()=="Купи новый кузов на свалке","Next lesson: new shell")
+    check(ui.marker.get_meta("objective"),"Yard is highlighted")
+    ui.enter_yard()
+    ui.go("garage")
+    for tier in range(3):
+        var button:=ui.list.find_child("ShellTier%d"%tier,true,false) as Button
+        check(button!=null and button.disabled==(tier>0),"Shell tier button %d"%tier)
     ui.go("tasks")
     check(story.claim_quest("deal") and not story.claim_quest("deal"),"Claim sale reward once")
     ui.go("storage")
@@ -358,7 +368,7 @@ func run_loop() -> bool:
     check(player.rubles==balance+1260,"No second payout")
     ui._work("scrap")
     check(story.business.scrap==3,"Residual scrap stays until factory visit")
-    story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="ship")[0])
+    story.district.act(story,"Переработка",story.district.offers(story,"Переработка").filter(func(r):return r[0]=="metal_batch")[0])
     story.district.dispatch(story)
     check(story.business.scrap==3 and player.rubles==balance+1260,"No shipping after selling car")
     var path := "user://town_loop_test.json"

@@ -1,7 +1,8 @@
 extends Node3D
 ## Freight cycle connected to the processing plant.
 var curve := Curve3D.new()
-var consist: Array[Node3D] = []
+var consist: Array[AnimatableBody3D] = []
+var last_positions: Array[Vector3]=[]
 var length := 0.0
 var portal_distance := 0.0
 var clock := 0.0
@@ -43,17 +44,47 @@ func _ready() -> void:
             source.free()
             push_error("Rail vehicle mesh missing")
             return
-        var car := item.duplicate() as Node3D
+        var mesh := item.duplicate() as Node3D
         source.free()
+        var car:=AnimatableBody3D.new()
         car.name = "Locomotive" if i==0 else "Wagon"+str(i)
+        car.collision_layer=16
+        car.collision_mask=0
+        car.sync_to_physics=false
+        car.set_meta("train",true)
+        car.set_meta("rail_velocity",Vector3.ZERO)
         add_child(car)
+        car.add_child(mesh)
+        var shape:=BoxShape3D.new()
+        shape.size=Vector3(6.5 if i==0 else 6.1,2.5,2.25)
+        var hit:=CollisionShape3D.new()
+        hit.shape=shape
+        hit.position=Vector3(0,1.35,0)
+        car.add_child(hit)
+        var area:=Area3D.new()
+        area.collision_layer=0
+        area.collision_mask=1
+        car.add_child(area)
+        var sensor:=CollisionShape3D.new()
+        var envelope:=BoxShape3D.new()
+        envelope.size=shape.size+Vector3(.14,.1,.14)
+        sensor.shape=envelope
+        sensor.position=hit.position
+        area.add_child(sensor)
+        area.body_entered.connect(_contact.bind(car))
         consist.append(car)
+        last_positions.append(Vector3.ZERO)
     advance(0.0)
     if "--rail-tunnel-view" in OS.get_cmdline_user_args():
         _preview.call_deferred()
     print("RAILWAY_READY cars=3")
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
     advance(delta)
+
+func _contact(body:Node3D,train:AnimatableBody3D) -> void:
+    var story=get_parent().get_node_or_null("Story")
+    if not story or body!=story.chassis or story.business.needs_shell or not train.visible:return
+    body.call_deferred("train_contact",train.get_meta("rail_velocity",Vector3.ZERO))
 func advance(delta: float) -> void:
     if consist.size()!=3:
         return
@@ -80,9 +111,14 @@ func advance(delta: float) -> void:
         var a := curve.sample_baked(maxf(0.0,d-.5))
         var b := curve.sample_baked(minf(length,d+.5))
         var tangent := b-a
-        consist[i].position=pos
-        consist[i].rotation.y=atan2(-tangent.z,tangent.x)
-        consist[i].visible=d-3.8<portal_distance+5.0
+        var unit:=consist[i]
+        unit.set_meta("rail_velocity",(pos-last_positions[i])/delta if delta>0. and delta<.25 else Vector3.ZERO)
+        last_positions[i]=pos
+        unit.position=pos
+        unit.rotation.y=atan2(-tangent.z,tangent.x)
+        unit.visible=d-3.8<portal_distance+5.0
+        unit.collision_layer=16 if unit.visible else 0
+        for area in unit.find_children("*","Area3D",false,false):area.monitoring=unit.visible
 
 func _preview() -> void:
     var world := get_parent()

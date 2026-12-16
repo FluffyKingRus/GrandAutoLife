@@ -235,6 +235,9 @@ func go(next: String) -> void:
     if next!="title" and story.registry.data.jail!="":
         page="jail"
         story.location="jail"
+    if page=="town" and story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("first_sale_lesson_seen"):
+        result="Ну вот, первая машина продана! Теперь можешь снова собирать автомобили на свалке и продавать их в автосалоне или гаражах. Покупай запчасти дешевле, продавай дороже — занимайся перекупством. Развивайся, выкупай предприятия города, а когда накопишь 500 000 ₽, сможешь уехать из Заколдобино. Начни с нового кузова на свалке."
+        _initial_view()
     if page=="inspect":story.registry.mark("inspect")
     if page=="registry":story.registry.mark("visitМРЭО")
     _render()
@@ -246,7 +249,7 @@ func _render() -> void:
     # The town stays resident to preserve its camera, without rendering it behind the yard.
     world.visible = page in ["town","site","bay","intro","sand","move","races"]
     world.get_node("Traffic").set_physics_process(world.visible)
-    world.get_node("Railway").set_process(world.visible)
+    world.get_node("Railway").set_physics_process(world.visible)
 
     match page:
         "yard","dialog","garage","business","sale","mentor":
@@ -710,7 +713,14 @@ func _town() -> void:
         stack.add_child(sheet)
         var message := _text(sheet,result,27)
         message.size_flags_horizontal = SIZE_EXPAND_FILL
-        _button(stack,"Понятно",func():result="";go("town"))
+        _button(stack,"Понятно",_dismiss_town_message)
+
+func _dismiss_town_message() -> void:
+    if story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("first_sale_lesson_seen"):
+        story.registry.mark("first_sale_lesson_seen")
+        if not story._save():story.registry.data.done.erase("first_sale_lesson_seen");return
+    result=""
+    go("town")
 
 func _process(_delta: float) -> void:
     if visible and is_instance_valid(clock_label) and last_minute != floori(story.economy.seconds*6.0):_update_clock()
@@ -1071,7 +1081,7 @@ func _yard() -> void:
         hint.accessibility_name = "Искать в первой куче"
     if story.business.stock > 0:Yard.sprite(frame,"delivery",Rect2(239,217,150,96))
     if story.business.needs_shell:
-        _at("Купить кузов · 250 ₽",Rect2(123,696,394,80),go.bind("garage"),true)
+        _at("Выбрать новый кузов",Rect2(123,696,394,80),go.bind("garage"),true)
     else:
         var install: bool = story.guided and _next_slot()>=0 and not story.can_roll()
         var progress := _at("Сборка  %d / %d" % [story.installed_total(),story.total_slots()],Rect2(185,778,270,60),_install_next if install else go.bind("garage"))
@@ -1225,11 +1235,14 @@ func _garage() -> void:
         for i in 3:
             var names := PackedStringArray()
             for id in story.fleet.shell_pool(i):names.append(story.Fleet.NAMES[id])
-            if not story.fleet.unlocked(i):
-                _text(list,("Стандарт" if i==1 else "Премиум")+" · собрано %d/10 предыдущего класса"%story.fleet.built(i-1),22)
-                continue
-            _button(list,"%s · %d ₽" % [["Бюджетный","Стандарт","Премиум"][i],story.Fleet.PRICES[i]],_work.bind(["shell","shell1","shell2"][i]),true)
-            _text(list,"Случайный кузов · "+", ".join(names),19)
+            var unlocked:bool=story.fleet.unlocked(i)
+            var choice:=_button(list,"%s · %s" % [["Бюджетный","Стандарт","Премиум"][i],Metal.amount(story.Fleet.PRICES[i])],_work.bind(["shell","shell1","shell2"][i]),unlocked)
+            choice.name="ShellTier%d"%i
+            choice.disabled=not unlocked or player.rubles<story.Fleet.PRICES[i]
+            if not unlocked:
+                choice.modulate=Color(.62,.62,.62,1.)
+                _text(list,"Откроется после сборки 10 авто класса «%s» · %d/10" % [["Бюджетный","Стандарт"][i-1],story.fleet.built(i-1)],20)
+            else:_text(list,"Случайный кузов · "+", ".join(names),19)
         if story.career.rank(story)>=5 and story.fleet.unlocked(2):
             for id in story.fleet.shell_pool(2):_button(list,story.Fleet.NAMES[id]+" · 3 200 ₽",_work.bind("shell2",id))
         _button(list,"К участку",go.bind("business"))
@@ -1335,9 +1348,9 @@ func _fit(id: String, slot: int,uid := "") -> void:
 func _sell(honest: bool) -> void:
     if story.sell_first_car(honest):
         waterfront.refresh_buyer()
-        go("business")
-        _notice("Продано · награда в заданиях")
-    else:_text(list,story.save_status)
+        _clear_guide()
+        go("town")
+    else:_notice("Для сделки привези машину к дому покупательницы." if not story.first_buyer_near() else story.save_status)
 
 func _business() -> void:
     _head("‹ Во двор","yard")
@@ -1423,6 +1436,7 @@ func _first_trip() -> void:
 func _goal() -> Array:
     if story.first_trip()!="":return [story.quest_title(),_first_trip]
     if story.stage==0:return ["Поговори с владельцем свалки",enter_yard]
+    if story.business.needs_shell and story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("second_shell_bought"):return ["Купи новый кузов на свалке",enter_yard]
     for id in ["trial","deal"]:
         if story.quest_done(id) and not story.claimed.has(id):
             return ["Забери награду · %d ₽" % story.QUEST_REWARDS[id],_claim.bind(id)]
@@ -1736,7 +1750,7 @@ func _drive() -> void:
     story.location = page
     world.show()
     world.get_node("Traffic").set_physics_process(true)
-    world.get_node("Railway").set_process(true)
+    world.get_node("Railway").set_physics_process(true)
     hide()
     hud.show()
 
@@ -1800,9 +1814,9 @@ func _check_bay(delta: float) -> void:
     var car_position := Vector2(car.global_position.x,car.global_position.z)
     if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
     elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
-    if spot=="" and waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
+    if spot=="" and waterfront.buyer.visible and story.first_buyer_near():
         spot="Дом бабушки"
-    if spot=="" and destination!="" and arrivals.entries.has(destination) and destination not in story.trade.PREP and destination not in story.DELIVERY and car.global_position.distance_to(_arrival_point(destination))<3.5:spot=destination
+    if spot=="" and destination!="" and arrivals.entries.has(destination) and destination not in story.trade.PREP and destination not in story.DELIVERY and (destination!="Дом бабушки" or story.business.first_sale or story.first_buyer_near()) and car.global_position.distance_to(_arrival_point(destination))<3.5:spot=destination
     if spot=="" and story.car_at_delivery("Рынок"):spot="Рынок"
     if spot=="" and destination in story.DELIVERY and story.car_at_delivery(destination):spot=destination
     if spot=="":serviced = ""
@@ -1860,7 +1874,7 @@ func _leave_bay() -> void:
     story.location = page
     world.show()
     world.get_node("Traffic").set_physics_process(true)
-    world.get_node("Railway").set_process(true)
+    world.get_node("Railway").set_physics_process(true)
     world.camera.make_current()
     hide()
     hud.set_driving(true)

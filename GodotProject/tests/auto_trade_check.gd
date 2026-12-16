@@ -27,6 +27,9 @@ func _initialize() -> void:
     for stop in ["Автомойка","Автосервис","Шиномонтаж"]:trade.prepared[stop]=true
     story.registry.mark("first_dealer_referral")
     ui._visit("Дом бабушки")
+    check(not story.first_buyer_near() and not story.sell_first_car(true),"Remote first sale blocked even after dealer referral")
+    story.chassis.global_position=story.first_buyer_point()
+    ui._visit("Дом бабушки")
     ui._sell(true)
     check(hero.rubles==202500 and story.business.needs_shell,"First sale at cottage")
     check(not story.sell_first_car(true),"No duplicate first sale")

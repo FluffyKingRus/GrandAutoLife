@@ -28,13 +28,15 @@ static func show_site(ui) -> void:
     if id==Trade.HOUSE:
         if story.business.first_sale:
             ui._text(ui.list,"«Нашу с дедом машину я теперь сразу узнаю. Спасибо, что привёз!»",24)
-        elif trade.sellable(story) and story.first_trip()==Trade.HOUSE:
+        elif trade.sellable(story) and story.first_trip()==Trade.HOUSE and story.first_buyer_near() and not story.is_driving():
             ui._text(ui.list,"«У нас с дедом такая была. Давно на неё коплю». Договорились на 2 500 ₽. Бабушка по ошибке передаёт 25 000 ₽.",22)
             ui._button(ui.list,"Вернуть лишнее · получить 2 500 ₽",ui._sell.bind(true),true)
             ui._button(ui.list,"Оставить 25 000 ₽",ui._sell.bind(false))
+        elif story.first_trip()==Trade.HOUSE:
+            ui._text(ui.list,"Привези автомобиль к дому. Покупательница осмотрит его на месте.",24)
+            ui._button(ui.list,"Проложить маршрут к дому",ui._first_trip,true)
         else:
-            ui._text(ui.list,"Покупателю нужны 11 исправных деталей. Двери и радиатор ищи на рынке.",24)
-            ui._button(ui.list,"К машине",ui._open_garage)
+            ui._text(ui.list,"Пока нет договорённости о продаже. Выполни текущую цель.",24)
         return
     if not story.business.first_sale and id in [Trade.DEALER,Trade.PRIVATE]:
         if id==Trade.DEALER and story.first_trip()==Trade.HOUSE:
