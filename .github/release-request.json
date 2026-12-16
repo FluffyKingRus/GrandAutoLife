@@ -1,6 +1,6 @@
 {
-  "build": "049",
+  "build": "050",
   "map": "coastal-town",
-  "reason": "Touch cockpit, pedal travel, horn, smooth controls, front optics and separate engine sounds",
-  "source_commit": "c75989dfc86c1498940232d5c562ddb7c96d8db8"
+  "reason": "Seven new scrapyard models for the budget and standard tiers, preserving saved vehicle IDs",
+  "source_commit": "a0471ce762396c113bfd39a9361265d7cd912823"
 }
