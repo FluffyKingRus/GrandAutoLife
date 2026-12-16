@@ -1,6 +1,6 @@
 {
-  "build": "051",
+  "build": "052",
   "map": "coastal-town",
-  "reason": "Tunnel return, exclusive town HUD, aligned header with reputation, sliding steering arrows",
-  "source_commit": "fb6a9e112a8e79afd27389873f092afd214939f7"
+  "reason": "Unified UI: remove hud.gd, modularize UI design system, driving controls and navigation; use one screen per feature",
+  "source_commit": "f165f0b81dd6284f0db8f828beb1d57b13040173"
 }
