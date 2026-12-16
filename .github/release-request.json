@@ -1,6 +1,6 @@
 {
-  "build": "048",
+  "build": "049",
   "map": "coastal-town",
-  "reason": "Blender R34 and VAZ-2101, collectible traffic, non-repeating shells, first overheat and deliveries",
-  "source_commit": "7c4f85b63c1b4abb70388bfb73f1b80d9341d1e8"
+  "reason": "Touch cockpit, pedal travel, horn, smooth controls, front optics and separate engine sounds",
+  "source_commit": "c75989dfc86c1498940232d5c562ddb7c96d8db8"
 }
