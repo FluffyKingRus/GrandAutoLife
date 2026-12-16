@@ -78,7 +78,7 @@ static func show(ui):
         for row in d.cars:
             if row.deadline==0:continue
             ui._text(list,"%s · %s · №%d\n%s · штраф %d ₽\nДо утилизации %d сут. · день %d"%[s.Fleet.NAMES[row.model],row.plate,row.id,row.reason,row.fee,row.deadline-s.economy.day(),row.deadline],23)
-            ui._button(list,"Вернуть в автопарк · %d ₽"%reg.cost(s,row),ui._registry.bind("redeem",row.id),true)
+            ui._button(list,"Выкупить и выбрать авто · %d ₽"%reg.cost(s,row),ui._registry.bind("redeem",row.id),true)
         ui._button(list,"Мой автопарк",ui.go.bind("park"))
         return
     if page=="boxes":

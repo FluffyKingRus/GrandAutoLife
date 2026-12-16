@@ -92,17 +92,25 @@ func sold(s,buyer:String) -> void:
 func parked(box:int) -> bool:
     return data.cars.any(func(row):return row.box==box)
 
+func parking_available(pos:Array,exclude_id:int=-1) -> bool:
+    return not data.cars.any(func(other):return int(other.id)!=exclude_id and other.box==0 and other.deadline==0 and absf(float(other.state.position[0])-float(pos[0]))<2.4 and absf(float(other.state.position[2])-float(pos[2]))<4.6)
+
+func free_parking_position(exclude_id:int=-1) -> Array:
+    var k:=0
+    while true:
+        var pos:Array=[-10+(k%8)*3,.14,18+floori(k/8.)*5]
+        if parking_available(pos,exclude_id):return pos
+        k+=1
+    return []
+
 func store(s,box:int=0) -> void:
     var row:=record(s)
     row.box=box
     if box==0:mark("park")
     if box>0:mark("stored")
     if box==0 and s.chassis.global_position.distance_to(s.chassis.initial_transform.origin)<4:
-        var k:=0
-        while data.cars.any(func(other):return other.box==0 and other.deadline==0 and abs(other.state.position[0]-(-10+(k%8)*3))<2.4 and abs(other.state.position[2]-(18+floori(k/8.)*5))<4.6):
-            k+=1
         row.state.yaw=0
-        row.state.position=[-10+(k%8)*3,.14,18+floori(k/8.)*5]
+        row.state.position=free_parking_position()
     data.cars.append(row)
     s.installed=[]
     s.trade.prepared={}
@@ -245,12 +253,26 @@ func act(s,action:String,arg:Variant=0) -> String:
                 if row.deadline<=s.economy.day():return "Недоступно"
                 cash=-cost(s,row)
                 if cash+wallet<0:return "Не хватает рублей"
+                data.cars.remove_at(idx)
+                var handover:Array=[100,.15,-35]
+                if not empty:
+                    # Preserve the other active vehicle, even an unfinished build.
+                    store(s)
+                    var other:Dictionary=data.cars.back()
+                    var pos:Array=other.state.position
+                    if absf(float(pos[0])-float(handover[0]))<2.4 and absf(float(pos[2])-float(handover[2]))<4.6:
+                        other.state.position=free_parking_position(int(other.id))
+                        other.state.yaw=0
                 row.deadline=0
-                row.state.position=[100,.15,-35]
-                row.state.yaw=0
+                row.fee=0
                 row.reason=""
-                revision+=1
+                row.box=0
+                row.state.position=handover if parking_available(handover) else free_parking_position()
+                row.state.yaw=0
+                activate(s,row)
+                rebuild=true
                 mark("redeem")
+                mark("select")
             else:
                 if row.deadline!=0:return "Сначала оплати штраф"
                 if not empty and not s.fleet.credited:return "Заверши текущую сборку"

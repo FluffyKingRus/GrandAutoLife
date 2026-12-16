@@ -30,6 +30,17 @@ func _initialize():
     s.business_action("shell1")
     check(s.business.needs_shell and p.rubles==cash,"Tier gate")
     var test_fleet=s.Fleet.new()
+    var early:Array=[0]
+    test_fleet.counts={"classic":1}
+    for i in 3:
+        var restored=s.Fleet.new()
+        restored.restore(test_fleet.snapshot())
+        restored.draw(0)
+        check(not early.has(restored.model),"First four budget models are distinct")
+        early.append(restored.model)
+        restored.counts[s.Fleet.IDS[restored.model]]=1
+        test_fleet=restored
+    check(early.size()==4 and test_fleet.built(0)==4,"All four early models covered")
     for tier in 3:
         for id in s.Fleet.TIERS[tier]:
             test_fleet.choose(id,false)
@@ -138,9 +149,15 @@ func _initialize():
     u._registry("release")
     check(p.age==age+1 and d.cars.back().deadline==s.economy.day()+15,"15 days after release")
     var before=p.rubles
+    var held:Dictionary=d.cars.back().duplicate(true)
     r.act(s,"redeem",first_id)
-    check(p.rubles==before-5500 and d.cars.back().deadline==0,"Impound bill")
-    r.act(s,"select",first_id)
+    check(p.rubles==before-5500 and not s.business.needs_shell,"Impound bill")
+    check(int(d.active.id)==int(held.id) and s.fleet.model==int(held.model) and s.fleet.paint==int(held.paint) and s.installed==held.parts and d.active.plate==held.plate,"Redeem activates exact vehicle")
+    check(d.cars.size()==1 and not d.cars.any(func(row):return int(row.id)==int(held.id)),"No duplicate reclaimed vehicle")
+    r.act(s,"redeem",first_id)
+    check(p.rubles==before-5500,"No second impound payment")
+    civic.sync()
+    for parked in civic.fleet.get_children():check(not parked.get_children().any(func(node):return node is Label3D),"No floating registry ID")
     d.fine=2950
     check(not r.charge_damage(0) and d.fine==3000,"Old threshold retired")
     d.fine=9000

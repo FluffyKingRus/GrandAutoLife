@@ -38,7 +38,11 @@ static func run_registry(ui, action:String,arg:Variant=0):
     if action=="release" and ui.story.registry.data.jail=="":
         ui._locate(Vector3(99,0,-46))
         return
-    if action in ["select","store","park","redeem"] and msg.begins_with("Готово"):ui.go("park")
+    if action in ["select","store","park","redeem"] and msg.begins_with("Готово"):
+        if action=="redeem":
+            var civic=ui.world.get_node_or_null("Civic")
+            if civic:civic.sync()
+        ui.go("park")
     ui.result=msg
     ui._render()
 

@@ -47,6 +47,11 @@ func unlocked(tier: int) -> bool:
 func shell_pool(tier: int) -> Array:
     var pool: Array = TIERS[tier].duplicate()
     pool.erase(last_shell)
+    # First four completed budget builds cover all four distinct models.
+    # Reuse persisted collection counts; old saves keep all their existing progress.
+    if tier==0:
+        var unseen: Array=pool.filter(func(id):return not counts.has(IDS[id]))
+        if not unseen.is_empty():return unseen
     return pool
 
 func draw(tier: int) -> void:

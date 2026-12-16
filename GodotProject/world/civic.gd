@@ -282,10 +282,7 @@ func sync():
         shape.position.y=.79
         body.add_child(shape)
         body.add_child(vehicle(row))
-        if row.deadline==0 and row.box==0:
-            var marker=signboard(body,Vector3(0,2.2,0),"◆ "+str(row.id),.014)
-            marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-            marker.modulate=Color("#60daff")
+        # Parked vehicle identity stays in metadata and the garage UI, not world text.
     for i in 4:
         var door=garage_doors[i]
         door.visible=i>=d.boxes
