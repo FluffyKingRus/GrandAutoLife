@@ -20,7 +20,7 @@ func _initialize() -> void:
     world.call("_reset_yaw")
     world.call("_smooth_camera",1.0)
     check(absf(wrapf(camera.rotation.y-deg_to_rad(35),-PI,PI))<.001,"Compass reset")
-    check(world.find_child("Compass",true,false)!=null,"Compass HUD")
+    # The map camera is tested here; the actual compass button is tested in the town scene.
     # Simulate pinch rotation from horizontal to vertical, same separation.
     var a := InputEventScreenTouch.new()
     a.index=0;a.pressed=true;a.position=Vector2(100,100)

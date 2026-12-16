@@ -10,7 +10,6 @@ func _initialize() -> void:
     await process_frame
     await physics_frame
     var story:=world.get_node("Story")
-    var h:=world.get_node("GameUI/HUD")
     var player:=world.get_node("Player") as CharacterBody3D
     check(story.get("targets").size()==6,"Owner, three piles, chassis and market")
     check(story.get("stage")==0,"Initial quest locked")
@@ -19,10 +18,10 @@ func _initialize() -> void:
     var garage:=world.get_node("GarageBlockout") as Node3D
     player.global_position=garage.to_global(owner["approach"])
     check(bool(story.call("request","Owner")),"Owner interaction")
-    check(h.get("current_page")=="Разговор","Dialogue opened")
+    check(story.get("dialogue_index")==0,"Owner dialogue state started")
     for i in range(8):story.call("advance_dialogue")
     check(story.get("stage")==1,"Permission unlocked")
-    check(not bool(h.get("menu_open")),"Dialogue closes")
+    check(story.get("dialogue_index")==-1,"Dialogue state completes")
     var before:=int(player.get("xp"))
     for i in range(6):story.call("search","Pile1")
     check(story.get("items").size()==3,"Finite pile stock")

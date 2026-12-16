@@ -126,8 +126,8 @@ func action(page:String) -> void:
     if locations:
         locations.open_shared_menu(page)
         return
+    # The standalone world scene has no menus; it is only a driving diagnostic.
     hud.story.chassis.clear_input()
-    hud._open(page)
 
 func rect(control:Control,r:Rect2) -> void:
     control.position=r.position
@@ -352,7 +352,7 @@ func top(s,p) -> void:
 
 func toggle_mode() -> void:
     for finger in hud.drive_fingers.keys():
-        if hud.drive_fingers[finger] in ["car_left","car_right","wheel","car_horn"]:hud._drive_release(finger)
+        if hud.drive_fingers[finger] in ["car_left","car_right","steer_idle","wheel","car_horn"]:hud._drive_release(finger)
     wheel_mode=not wheel_mode
     hud._layout()
     prefs.set_value("drive","wheel",wheel_mode)

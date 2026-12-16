@@ -53,9 +53,9 @@ func _initialize() -> void:
         u.hud.cockpit.action("Фары")
         check(u.hud.cockpit.beam.visible,"Working lights")
         u.hud.cockpit.action("Настройки")
-        check(u.hud.overlay.visible,"Settings from cockpit")
-        u.hud._close()
-        s.chassis._leave()
+        check(u.page=="settings" and not s.is_driving() and not u.hud.visible,"Settings from cockpit use shared page after safe stop")
+        u.go(u.shared_return)
+        check(u.page=="town","Return to parked car on map")
     world.queue_free()
     await process_frame
     print("STUDIO_CHECK %d failures"%failures)

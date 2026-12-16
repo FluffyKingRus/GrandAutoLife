@@ -9,7 +9,6 @@ func _initialize() -> void:
     root.add_child.call_deferred(world)
     await process_frame
     await physics_frame
-    var h:=world.get_node("GameUI/HUD") as Control
     var story:=world.get_node("Story")
     var hero:=world.get_node("Player") as CharacterBody3D
     var yard:=world.get_node("GarageBlockout") as Node3D
@@ -38,40 +37,39 @@ func _initialize() -> void:
     check(int(story.call("count_installed","wheel"))==4,"Four wheels")
     for slot in story.call("assembly_slots"):
         if slot["id"]=="wheel":check(slot["current"]["uid"]=="w"+str(slot["slot"]),"Exact physical wheel slot")
+    world.queue_free()
+    await process_frame
+    var town=load("res://town.tscn").instantiate()
+    root.add_child(town)
+    await process_frame
+    await process_frame
+    var u=town.get_node("GameUI/Locations")
+    u.story.set_profile("Проверка","124",0,0)
+    u.hud._close()
     for i in range(40):
-        story.get("items").append({"id":"metal","uid":"s"+str(i),"name":"Металлолом","condition":42})
-    h.call("_open","Инвентарь")
+        u.story.items.append({"id":"metal","uid":"s"+str(i),"name":"Металлолом","condition":42})
+    u.go("storage")
     await process_frame
     await process_frame
-    var grid:=h.find_child("InventoryGrid",true,false) as GridContainer
-    check(grid!=null and grid.columns==4,"Inventory grid")
-    var sc:=h.find_child("SheetScroll",true,false) as ScrollContainer
+    var sc:ScrollContainer=u.sheet
+    check(sc!=null and not u.hud.visible,"One current inventory")
     var start:=sc.get_global_rect().get_center()
     var tap:=InputEventScreenTouch.new()
     tap.index=7
     tap.pressed=true
     tap.position=start
-    h.call("_input",tap)
+    sc.call("_input",tap)
     var drag:=InputEventScreenDrag.new()
     drag.index=7
     drag.position=start-Vector2(0,150)
     drag.relative=Vector2(0,-150)
-    h.call("_input",drag)
-    check(sc.scroll_vertical>0,"Swipe scrolls")
+    sc.call("_input",drag)
+    check(sc.scroll_vertical>0,"Swipe scrolls current inventory")
     tap.pressed=false
     tap.position=drag.position
-    h.call("_input",tap)
-    check(bool(h.get("menu_open")),"Scroll does not dismiss")
-    var head:=h.find_child("SheetHeader",true,false) as Control
-    tap.pressed=true
-    tap.position=head.get_global_rect().get_center()
-    h.call("_input",tap)
-    drag.position=tap.position+Vector2(0,120)
-    drag.relative=Vector2(0,120)
-    h.call("_input",drag)
-    tap.pressed=false
-    tap.position=drag.position
-    h.call("_input",tap)
-    check(not bool(h.get("menu_open")),"Swipe down closes sheet")
+    sc.call("_input",tap)
+    check(u.page=="storage","Scroll does not dismiss")
+    u.go("town")
+    check(u.page=="town" and not u.hud.visible,"Return to city")
     print("BAG_ASSEMBLY_CHECK ",failures," failures")
     quit(1 if failures else 0)

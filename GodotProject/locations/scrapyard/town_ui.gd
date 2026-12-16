@@ -676,6 +676,7 @@ func _town() -> void:
         pulse.tween_property(car_ring,"modulate:a",.42,.65)
         pulse.tween_property(car_ring,"modulate:a",1.0,.65)
     var compass := _at("",Rect2(550,759,72,72),world.call.bind("_reset_yaw"))
+    compass.name="Compass"
     compass.set_meta("anchor",1.0)
     _icon_button(compass,"compass","На север")
     var center := _at("",Rect2(550,674,72,72),_initial_view)
@@ -1694,7 +1695,6 @@ func _open_external(title: String, place: String, return_to: String) -> void:
     hide()
     hud.show()
     hud._open(title)
-    hud.main_group.hide()
     hud._layout()
 
 func _overlay_changed() -> void:

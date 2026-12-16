@@ -6,7 +6,7 @@ func check(ok: bool,label: String) -> void:
         failures+=1
         push_error(label)
 func _initialize() -> void:
-    var world: Node3D=(load("res://main.tscn") as PackedScene).instantiate()
+    var world: Node3D=(load("res://town.tscn") as PackedScene).instantiate()
     root.add_child.call_deferred(world)
     await process_frame
     await physics_frame
@@ -17,42 +17,25 @@ func _initialize() -> void:
     check(Regions.title("124")=="Красноярский край","Region name")
     check(Regions.canonical("1")=="01","Region normalization")
     check(Regions.canonical("000").is_empty(),"Reject invalid region")
-    h.call("_open","Создание персонажа")
+    var u=world.get_node("GameUI/Locations")
+    if not u.external:u._open_external("Создание персонажа","profile","town")
     await process_frame
-    await process_frame
-    check(not h.get("main_group").visible,"Welcome hides in-game HUD")
-    var wheel:=h.find_child("RegionWheel",true,false)
-    check(wheel!=null,"Region wheel")
-    if wheel:
-        wheel.call("select_code","124")
-        check(wheel.call("selected")=="124","Wheel selection")
-        wheel.call("step",1)
-        check(wheel.call("selected")!="124","Wheel scroll")
-    var code:=h.find_child("RegionCode",true,false) as LineEdit
-    if code:
-        var touch:=InputEventScreenTouch.new()
-        touch.pressed=true
-        code.call("_gui_input",touch)
-        check(code.has_focus() and code.is_editing() and code.virtual_keyboard_enabled,"Tap opens numeric region editor")
-        code.text="124"
-        code.text_changed.emit(code.text)
-        check(wheel.call("selected")=="124","Manual code updates wheel")
-        wheel.call("step",1)
-        check(code.text==wheel.call("selected"),"Wheel replaces typed value")
-    else:check(false,"Manual code field")
-    var name_field:=h.find_child("CharacterName",true,false) as LineEdit
-    check(name_field!=null and name_field.virtual_keyboard_enabled,"Touch name input")
-    if name_field:
-        var tap:=InputEventScreenTouch.new()
-        tap.pressed=true
-        name_field.call("_gui_input",tap)
-        check(name_field.has_focus(),"Touch enters edit mode")
-        name_field.text="Руслан"
-    var preview:=h.find_child("HeroPreview",true,false)
-    check(preview!=null and is_instance_valid(preview.get("model")),"Actual 3D preview")
-    check(bool(story.call("set_profile","Руслан","124",2,3)),"Create profile")
-    h.call("_close")
-    check(h.get("main_group").visible,"HUD restored")
+    check(u.external and h.get("menu_open"),"Current identity screen")
+    var form=h.get("identity")
+    check(is_instance_valid(form),"Studio identity")
+    if not is_instance_valid(form):quit(1);return
+    form.editor.text="Руслан"
+    form.manual.text="124"
+    form.manual.text_changed.emit("124")
+    check(form.title.text=="Красноярский край","Manual code updates region")
+    form.step(1)
+    check(form.manual.text==form.plate.text and form.plate.text!="124","Region selector")
+    form.manual.text="124"
+    form.manual.text_changed.emit("124")
+    check(form.editor.virtual_keyboard_enabled,"Touch name input")
+    form.find_child("ConfirmIdentity",true,false).pressed.emit()
+    check(story.get("profile").get("name")=="Руслан" and story.get("profile").get("region")=="124","Create profile")
+    check(not h.get("menu_open") and not u.external,"Identity closes into current UI")
     hero.set("rubles",1000)
     story.set("stage",2)
     check(bool(story.call("reset_progress")),"Reset")
