@@ -58,6 +58,7 @@ const PLACE_SIGNS := [
     ["Дом бабушки","East/Cottage","Cabin"]
 ]
 var places: Array[Dictionary] = []
+var arrivals=preload("res://world/traffic/arrivals.gd").new()
 var pins: Array[Button] = []
 enum Labels { ALL, SMART, OFF }
 var label_mode := Labels.SMART
@@ -95,6 +96,7 @@ func _ready() -> void:
         var target := roof if site==world.get_node("ReferenceLayer/island_lv5") else site
         story.trade.sites[spec[0]] = center
         places.append({"caption":spec[0],"target":target,"corners":_roof_corners(site,[spec[2]]),"center":center})
+    arrivals.configure(world,story)
     theme = hud.theme.duplicate()
     Metal.apply(theme)
     background.color = Color("#151311")
@@ -1800,7 +1802,7 @@ func _check_bay(delta: float) -> void:
     elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
     if spot=="" and waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
         spot="Дом бабушки"
-    if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and car.global_position.distance_to(_arrival_point(destination))<5.5:spot=destination
+    if spot=="" and destination!="" and arrivals.entries.has(destination) and destination not in story.trade.PREP and destination not in story.DELIVERY and car.global_position.distance_to(_arrival_point(destination))<3.5:spot=destination
     if spot=="" and story.car_at_delivery("Рынок"):spot="Рынок"
     if spot=="" and destination in story.DELIVERY and story.car_at_delivery(destination):spot=destination
     if spot=="":serviced = ""
@@ -1821,8 +1823,11 @@ func _check_bay(delta: float) -> void:
         if spot=="Рынок":_parts_market()
         else:_visit(spot)
         return
-    if spot in ["МРЭО","Мои гаражи","Автосалон","Дом бабушки","Гаражи"]:
+    if not tunnel and spot not in story.trade.PREP:
         car._leave()
+        if spot=="Свалка":
+            enter_yard()
+            return
         if spot=="Автосалон" and story.first_trip()=="Автосалон":
             story.registry.mark("first_dealer_referral")
             if not story._save():story.registry.data.done.erase("first_dealer_referral")
@@ -2045,7 +2050,7 @@ func _details_page() -> void:
             _text(list,"Тюнинг установлен" if story.fleet.tune else "Тюнинг доступен в гаражах ГСК")
         "Продать":
             _text(list,("Оценка  "+Metal.amount(story.trade.price(story,target) if story.business.first_sale else 2500)) if story.trade.sellable(story) else "Собери 11 исправных деталей для продажи")
-    if story.trade.near(story,target):_button(list,"Войти",_visit.bind(target),true)
+    if arrivals.entries.has(target) and story.chassis.global_position.distance_to(_arrival_point(target))<5.5:_button(list,"Войти",_visit.bind(target),true)
     else:_button(list,"Проложить маршрут",_route.bind(target),true)
     _button(list,"К машине",go.bind("vehicle"))
 
@@ -2055,29 +2060,26 @@ func _clear_guide() -> void:
     guide=null
 
 func _arrival_point(target:String) -> Vector3:
-    if target in story.DELIVERY:return story.delivery_point(target)
-    if target=="Автосервис":return world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
-    if target=="Шиномонтаж":return world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(9.45,.1,4.12))
-    if target=="Автомойка":return world.get_node("Districts/car_wash_lv5").find_child("WashBay2",true,false).global_position
-    if target=="МРЭО":return preload("res://world/civic.gd").DRIVE
-    if target=="Автосалон":return world.get_node("East/Showroom").to_global(Vector3(0,.1,6.5))
-    if target=="Дом бабушки":return world.get_node("East/Cottage").to_global(Vector3(0,.1,6.5))
-    var point:Vector3=story.trade.sites.get(target,story.chassis.global_position)
-    point.y=.1
-    return point
+    return arrivals.point(target)
 
 func _route(target:String) -> void:
     _draw_route(target,true)
 
 func _draw_route(target:String,show_map:bool) -> void:
+    if not arrivals.entries.has(target):
+        _notice("Точка подъезда ещё не определена")
+        return
     _clear_guide()
     var start:Vector3=story.chassis.global_position
     var end:Vector3=_arrival_point(target)
+    var approach:PackedVector3Array=arrivals.approach(target)
     var local_start:=yard_site.to_local(start)
     var inside:=local_start.x>-13 and local_start.x<13 and local_start.z<0 and local_start.z>-21.
     var gate:=yard_site.to_global(Vector3(5.5,0,0))
     var exit_lane:=yard_site.to_global(Vector3(8.,0,5.))
-    var path:=roads.route(world,exit_lane if inside else start,end)
+    var path:=roads.route(world,exit_lane if inside else start,approach[0])
+    if not path.is_empty():
+        for i in range(1,approach.size()):path.append(approach[i])
     if inside and not path.is_empty():
         path.insert(0,exit_lane)
         path.insert(0,gate)

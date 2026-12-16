@@ -77,6 +77,8 @@ func _beach() -> void:
         if i>=6:shop.position.y=.1
         var point := shop.position+Vector3.UP*2.35
         ui.story.trade.sites[ids[i]]=point
+        # Pedestrian venues: approach outside the frontage, never inside the kiosk.
+        ui.arrivals.put(str(ids[i]),shop.to_global(Vector3(0,.1,5.6)))
         ui.places.append({"caption":ids[i],"target":shop,"center":point,"corners":PackedVector3Array([point+Vector3.UP*(3. if i==3 else .4)])})
         if i>=6:
             _restaurant(shop,i-6,types[i])

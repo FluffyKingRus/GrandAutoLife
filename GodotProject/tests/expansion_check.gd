@@ -47,10 +47,19 @@ func _initialize() -> void:
     check(story.business.scrap==1,"Staff dismantle")
     district.act(story,"Переработка",district.offers(story,"Переработка")[0])
     check(story.business.scrap==1,"Remote delivery blocked")
-    story.chassis.global_position=story.DELIVERY["Переработка"]
-    district.act(story,"Переработка",district.offers(story,"Переработка")[0])
+    story.chassis.global_position=story.delivery_point("Переработка")
+    story.items.append({"id":"metal","uid":"test_scrap_1","name":"Металлолом","condition":20})
+    story.items.append({"id":"metal","uid":"test_scrap_2","name":"Металлолом","condition":50})
+    var quote:Dictionary=district.metal_quote(story)
+    check(quote.total==3 and quote.payout==435,"Quoted total including backpack and yard")
+    var cash:int=story.player.rubles
+    var row:Array=district.offers(story,"Переработка")[0]
+    district.act(story,"Переработка",row)
+    check(district.state.cargo==3 and district.metal_count(story)==0 and story.business.scrap==0,"One batch accepted")
+    district.act(story,"Переработка",row)
+    check(district.state.cargo==3 and story.player.rubles==cash,"No duplicate and no premature payout")
     town.get_node("Railway").advance(60.)
-    check(district.state.shipped==1,"Rail shipment")
+    check(district.state.shipped==3 and story.player.rubles==cash+435,"Rail shipment")
     var island = town.get_node("ReferenceLayer/island_lv5")
     for pair in [["Шиномонтаж",island.to_global(Vector3(9.38,.2,4.12))],["Автосервис",island.to_global(Vector3(0,.1,-2))],["Автомойка",town.get_node("Districts/car_wash_lv5").find_child("WashBay2",true,false).global_position]]:
         ui.go("town")
@@ -94,7 +103,7 @@ func _initialize() -> void:
     var data = JSON.parse_string(JSON.stringify(story.capture()))
     district.restore(data.district)
     story.fleet.restore(data.fleet)
-    check(int(district.state.shipped)==1 and story.fleet.model==11,"Save round trip")
+    check(int(district.state.shipped)==3 and story.fleet.model==11,"Save round trip")
     town.queue_free()
     await process_frame
     print("EXPANSION_CHECK ",failures," failures")

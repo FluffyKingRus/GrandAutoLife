@@ -85,6 +85,7 @@ func site(id,pos,w,d,h):
     top.name="Roof"
     var center=node.to_global(Vector3(0,h,0))
     s.trade.sites[id]=center
+    ui.arrivals.put(id,DRIVE if id=="МРЭО" else node.to_global(Vector3(0,.1,d*.5+2.2)))
     ui.places.append({"caption":id,"target":node,"corners":ui._roof_corners(node,["Roof"]),"center":center})
     return node
 
