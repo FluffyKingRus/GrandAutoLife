@@ -1,7 +1,7 @@
 name: Game changes — pre-merge validation
 on:
   push:
-    branches: [refactor/unified-ui, gameplay/first-trip]
+    branches: [refactor/unified-ui, gameplay/first-trip, refactor/town-ui]
   workflow_dispatch:
 permissions:
   contents: read

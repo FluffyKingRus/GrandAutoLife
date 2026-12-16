@@ -1,4 +1,9 @@
 extends Control
+const StorageView=preload("res://ui/town/storage_view.gd")
+const QuestView=preload("res://ui/town/quest_view.gd")
+const SharedView=preload("res://ui/town/shared_view.gd")
+const CollectionView=preload("res://ui/town/collection_view.gd")
+const RouteView=preload("res://ui/town/route_view.gd")
 const Showcase=preload("res://locations/market/showcase.gd")
 const Metal=preload("res://ui/metal.gd")
 const Park=preload("res://locations/market/park_view.gd")
@@ -1473,39 +1478,13 @@ func _toggle_guide() -> void:
     _render()
 
 func _tasks() -> void:
-    _head("‹ Назад",previous)
-    _card(Rect2(16,105,608,724),"Задания · 12 глав")
-    sheet.get_parent().set_meta("stretch",724)
-    _button(list,"Задания дня · %d / 3" % story.career.data.claimed.size(),go.bind("daily"))
-    if result!="":_text(list,result,20)
-    _button(list,_objective(),_do_goal,true)
-    if story.business.first_sale:_button(list,"Управлять бизнесом",go.bind("business"))
-    if story.can_roll() or story.business.first_sale:
-        _quest_row("trial","Обкатка","Проедь 50 м за рулём собранной машины. Пробег складывается из всех поездок.")
-        _quest_row("deal","Первая сделка","Продай первую машину покупательнице. Откроется выкуп участка.")
-    Park.tasks(self)
-    _button(list,"Рынок запчастей",_market)
-    _button(list,"На свалку",enter_yard)
+    QuestView.show(self)
 
 func _quest_row(id: String,title: String,description: String) -> void:
-    var reward: int = story.QUEST_REWARDS[id]
-    _text(list,title+"   +%d ₽" % reward,27).modulate = Color("#ffcf66")
-    _text(list,description,21)
-    if story.claimed.has(id):
-        _text(list,"Выполнено · награда получена",21).modulate = Color("#65e1a3")
-    elif story.quest_done(id):
-        _button(list,"Забрать %d ₽" % reward,_claim.bind(id),true)
-    elif id=="trial":
-        list.add_child(hud._progress(story.trial_meters,story.TRIAL_METERS))
-        _button(list,"К машине · %d / 50 м" % story.trial_meters,_open_garage)
-    else:
-        _button(list,"Осмотреть авто",_open_garage)
+    QuestView.quest_row(self, id,title,description)
 
 func _claim(id: String) -> void:
-    if story.claim_quest(id):
-        _render()
-        _notice("Получено %d ₽" % story.QUEST_REWARDS[id])
-    else:_notice(story.save_status)
+    QuestView.claim(self, id)
 
 func _request_drive() -> void:
     if story.trade.ready(story) and story.component_condition("radiator")<=0:go("heat")
@@ -1520,76 +1499,19 @@ func _radiator_slot() -> void:
             return
 
 func _storage() -> void:
-    _head("‹ Назад",previous)
-    var sorter := _at("По состоянию" if not by_condition else "По типу",Rect2(16,96,298,66),_sort_storage)
-    sorter.add_theme_font_size_override("font_size",22)
-    _at("Рынок",Rect2(326,96,298,66),_market)
-    _card(Rect2(16,176,608,570),"Склад · %d" % story.items.size())
-    sheet.get_parent().set_meta("stretch",570)
-    if not story.carried.is_empty():
-        _button(list,"Убрать деталь из рук",func():story.put_away();_render())
-    if story.items.is_empty():
-        _text(list,"Здесь появятся найденные детали. Нажми на любую кучу во дворе.")
-        _button(list,"На свалку",enter_yard,true)
-    var slots: Array = story.assembly_slots()
-    var parts: Array = story.items.duplicate()
-    parts.sort_custom(func(a,b):
-        if by_condition or a.id==b.id:return a.condition>b.condition
-        return str(a.name)<str(b.name))
-    for part in parts:
-        var row := HBoxContainer.new()
-        list.add_child(row)
-        if part.id=="metal":
-            _button(row,"Металлолом · На завод",_visit.bind("Переработка"))
-            continue
-        var price: int = story.market_sale_price(part)
-        var uid := str(part.uid)
-        var pick := _button(row,"%s · %d%%\n%d ₽" % [part.name,part.condition,price],_toggle_part.bind(uid,price),selected_items.has(uid))
-        pick.size_flags_horizontal = SIZE_EXPAND_FILL
-        pick.add_theme_font_size_override("font_size",20)
-        pick.custom_minimum_size.y=82
-        pick.icon = Yard.TEXTURES.get(part.id,hud._icon(hud._part_icon(part.id)))
-        pick.expand_icon = true
-        pick.add_theme_constant_override("icon_max_width",64)
-        var best := -1
-        var quality := 101
-        for slot in slots:
-            if slot.id!=part.id:continue
-            var installed := int(slot.current.get("condition",-1))
-            if installed<quality and installed<int(part.condition):
-                best = slot.slot
-                quality = installed
-        if best>=0 and story.stage>0 and not story.business.needs_shell:
-            var action := _button(row,"Установить" if quality<0 else "Заменить\n%d → %d%%" % [quality,part.condition],_install_stock.bind(part.id,best,uid))
-            action.add_theme_font_size_override("font_size",20)
-            action.custom_minimum_size.x = 168
-    var sum := 0
-    for value in selected_items.values():sum+=int(value)
-    var sell := _at("Продать выбранное · %d ₽" % sum,Rect2(16,764,608,72),_sell_stock,true)
-    sell.set_meta("anchor",1.0)
-    sell.disabled = selected_items.is_empty()
+    StorageView.show(self)
 
 func _sort_storage() -> void:
-    by_condition = not by_condition
-    _render()
+    StorageView.sort(self)
 
 func _toggle_part(uid: String,price: int) -> void:
-    var offset := sheet.scroll_vertical
-    if selected_items.has(uid):selected_items.erase(uid)
-    else:selected_items[uid]=price
-    _render()
-    sheet.set_deferred("scroll_vertical",offset)
+    StorageView.toggle(self, uid,price)
 
 func _install_stock(id: String,slot: int,uid: String) -> void:
-    go("garage")
-    _fit(id,slot,uid)
+    StorageView.install(self, id,slot,uid)
 
 func _sell_stock() -> void:
-    if page!="storage" or selected_items.is_empty():return
-    var success: bool = story.sell_selection(selected_items)
-    selected_items.clear()
-    _render()
-    _notice("Продано" if success else "Проверь цену и повтори продажу")
+    StorageView.sell(self)
 
 func _market() -> void:
     if story.location=="yard" and not story.car_at_delivery("Рынок"):
@@ -1659,51 +1581,16 @@ func open_shared_menu(title: String) -> void:
             if page=="town":_show_reward_info()
 
 func _shared_screen() -> void:
-    _head("‹ Назад","settings" if page=="reset" else shared_return)
-    _card(Rect2(15,100,610,735),{"settings":"Настройки","finance":"Доходы и расходы","reset":"Сброс прогресса"}[page])
-    sheet.get_parent().set_meta("stretch",735)
-    match page:
-        "settings":
-            _text(list,"Игровое время",25)
-            var row:=HBoxContainer.new()
-            list.add_child(row)
-            for value in [1,2,4]:
-                var option:=_button(row,"×%d"%value,_shared_speed.bind(value),story.economy.speed==value)
-                option.size_flags_horizontal=SIZE_EXPAND_FILL
-            _button(list,"Звук · "+("включён" if story.sound_enabled else "выключен"),_shared_sound)
-            _text(list,"Касание — открыть участок. Два пальца — поворот и масштаб карты.",20)
-            _button(list,"Сбросить тестовый прогресс",go.bind("reset")).modulate=Color("#ff7468")
-        "finance":
-            _text(list,"Баланс · "+Metal.amount(player.rubles),24)
-            _text(list,story.economy.clock_text(),20)
-            if story.economy.journal.is_empty():_text(list,"Пока нет операций.",22)
-            for entry in story.economy.journal:
-                var amount:=int(entry["amount"])
-                _text(list,str(entry["name"])+" · "+("+" if amount>=0 else "−")+Metal.amount(absi(amount)),22).modulate=Color("#a1d6a0") if amount>=0 else Color("#efad95")
-                _text(list,str(entry["time"]),18)
-        "reset":
-            _text(list,"Удалить персонажа, деньги, детали, автомобили и задания на этом устройстве?",24).modulate=Color("#efad95")
-            if not result.is_empty():_text(list,result,20)
-            _button(list,"Отмена",go.bind("settings"),true)
-            _button(list,"Удалить и начать заново",_shared_reset).modulate=Color("#ff7468")
+    SharedView.show(self)
 
 func _shared_speed(value: int) -> void:
-    story.set_time_speed(value)
-    _render()
+    SharedView.speed(self, value)
 
 func _shared_sound() -> void:
-    story.sound_enabled=not story.sound_enabled
-    if not story.sound_enabled:world.get_node("GameAudio").silence()
-    story._save()
-    _render()
+    SharedView.sound(self)
 
 func _shared_reset() -> void:
-    if page!="reset":return
-    if story.reset_progress():
-        get_tree().reload_current_scene.call_deferred()
-    else:
-        result=story.save_status
-        _render()
+    SharedView.reset(self)
 
 func _open_external(title: String, place: String, return_to: String) -> void:
     # The identity editor is the approved studio component. Other shared pages use Locations.
@@ -1894,17 +1781,7 @@ func _district_action(row: Array) -> void:
     if page=="bay" and result.begins_with("Готово"):_service_fx()
 
 func _collection() -> void:
-    _head("‹ Профиль","profile")
-    _card(Rect2(15,100,610,830),"Коллекция · %d / 12" % story.fleet.counts.size())
-    sheet.get_parent().set_meta("stretch",830)
-    _text(list,"Собери все 11 деталей. Первая сборка модели даёт 100 репутации. За все 12 моделей — 50 V. Покупки и призы не засчитываются.",21)
-    for i in story.Fleet.IDS.size():
-        var count := int(story.fleet.counts.get(story.Fleet.IDS[i],0))
-        var day: int = story.economy.day()
-        var next := day+posmod(i-day,12)
-        var row := _text(list,story.Fleet.NAMES[i]+"   ·   "+("Собрано %d" % count if count else "Не собрано"),24)
-        row.modulate = Color("#74e1bc" if count else "#ffd083")
-        _text(list,"Автосалон · день %d   /   +%d ₽ к оценке" % [next,story.Fleet.VALUES[i]],19)
+    CollectionView.show(self)
 
 func _service_fx() -> void:
     if site_id=="Автомойка":
@@ -2069,67 +1946,16 @@ func _details_page() -> void:
     _button(list,"К машине",go.bind("vehicle"))
 
 func _clear_guide() -> void:
-    if is_instance_valid(guide):guide.queue_free()
-    destination=""
-    guide=null
+    RouteView.clear(self)
 
 func _arrival_point(target:String) -> Vector3:
-    return arrivals.point(target)
+    return RouteView.point(self, target)
 
 func _route(target:String) -> void:
-    _draw_route(target,true)
+    RouteView.route(self, target)
 
 func _draw_route(target:String,show_map:bool) -> void:
-    if not arrivals.entries.has(target):
-        _notice("Точка подъезда ещё не определена")
-        return
-    _clear_guide()
-    var start:Vector3=story.chassis.global_position
-    var end:Vector3=_arrival_point(target)
-    var approach:PackedVector3Array=arrivals.approach(target)
-    var local_start:=yard_site.to_local(start)
-    var inside:=local_start.x>-13 and local_start.x<13 and local_start.z<0 and local_start.z>-21.
-    var gate:=yard_site.to_global(Vector3(5.5,0,0))
-    var exit_lane:=yard_site.to_global(Vector3(8.,0,5.))
-    var path:=roads.route(world,exit_lane if inside else start,approach[0])
-    if not path.is_empty():
-        for i in range(1,approach.size()):path.append(approach[i])
-    if inside and not path.is_empty():
-        path.insert(0,exit_lane)
-        path.insert(0,gate)
-    if path.is_empty():
-        _notice("Проезд не найден")
-        return
-    destination=target
-    var mesh:=ImmediateMesh.new()
-    var mat:=StandardMaterial3D.new()
-    mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-    mat.albedo_color=Color("#ffb41f")
-    mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
-    mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-    var a:=path[0]+Vector3.UP*.22
-    if inside:a=start+Vector3.UP*.22
-    for point in path:
-        var b:=point+Vector3.UP*.22
-        var side:=(b-a).cross(Vector3.UP).normalized()*.32
-        for v in [a-side,a+side,b+side,a-side,b+side,b-side]:mesh.surface_add_vertex(v)
-        a=b
-    if target in story.DELIVERY:
-        var center:=end+Vector3.UP*.15
-        for i in 48:
-            var u:=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/48.)
-            var v:=Vector3.RIGHT.rotated(Vector3.UP,(i+1)*TAU/48.)
-            for offset in [u*3.,u*3.25,v*3.25,u*3.,v*3.25,v*3.]:mesh.surface_add_vertex(center+offset)
-    mesh.surface_end()
-    guide=MeshInstance3D.new()
-    guide.mesh=mesh
-    guide.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    world.add_child(guide)
-    if show_map:
-        go("town")
-        world._focus=Vector2(start.x+end.x,start.z+end.z)*.5
-        world._distance=clampf(start.distance_to(end)*2.5,40,300)
-        world._apply_camera()
+    RouteView.draw(self, target,show_map)
 
 func _keep_shopping() -> void:
     var offset:=sheet.scroll_vertical
