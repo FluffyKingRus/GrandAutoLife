@@ -1,7 +1,8 @@
 extends RefCounted
+# Keep historical keys and indices in save data, including fourteen and crossover.
 const IDS = ["classic","nine","fourteen","niva","priora","e34","sedan","hatchback","convertible","crossover","offroad","sportcoupe"]
-const NAMES = ["ВАЗ-2101","ВАЗ-2109","ВАЗ-2114","Нива","Приора","BMW E34","Седан","Хэтчбек","Кабриолет","Кроссовер","Внедорожник","Спорткупе"]
-const TIERS = [[0,1,6,7],[2,3,4,9],[5,8,10,11]]
+const NAMES = ["ВАЗ-2101","ВАЗ-2109","Mazda 6","Нива","Приора","BMW E34","Седан","Хэтчбек","Кабриолет","Land Cruiser 80","Внедорожник","Спорткупе"]
+const TIERS = [[0,1,6,7],[4,3,2,9],[5,8,10,11]]
 const PRICES = [250,1200,3200]
 const VALUES = [0,400,1250,1800,2100,5100,550,300,4150,2000,4500,5300]
 const POWER = [1.,1.05,1.08,.94,1.12,1.24,1.04,1.02,1.15,1.06,.98,1.3]

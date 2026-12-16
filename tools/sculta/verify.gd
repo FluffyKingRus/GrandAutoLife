@@ -1,4 +1,4 @@
-# Copy into an isolated test project with the real fleet.gd and the four economy models.
+# Copy into an isolated test project with the real fleet.gd and the economy and mid-tier models.
 extends SceneTree
 
 const Fleet = preload("res://game/fleet.gd")
@@ -13,8 +13,19 @@ func _installed_index(_name, i):
 
 func _initialize():
     fleet.paint = 2
-    for id in [1, 6, 7]:
-        assert(id in Fleet.TIERS[0])
+    var saved := {"model": 2, "last_shell": 9, "paint": 2, "counts": {"fourteen": 7, "crossover": 3, "classic": 10}}
+    fleet.restore(saved)
+    assert(fleet.model == 2 and fleet.last_shell == 9)
+    assert(fleet.built(1) == 10 and fleet.unlocked(1) and fleet.unlocked(2))
+    assert(fleet.snapshot().counts == saved.counts)
+    assert(Fleet.PRICES[1] == 1200)
+    var names: Array = []
+    for id in Fleet.TIERS[1]:
+        names.append(Fleet.NAMES[id])
+    assert(names == ["Приора", "Нива", "Mazda 6", "Land Cruiser 80"])
+    assert(fleet.shell_pool(1) == [4, 3, 2])
+    print("Mid-tier roster and legacy keys OK")
+    for id in [1, 6, 7] + Fleet.TIERS[1]:
         for status in [true, false]:
             installed = status
             var car = Fleet.build(id, self)
