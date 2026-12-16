@@ -216,6 +216,10 @@ func go(next: String) -> void:
         story.market_stall = -1
         purchase.clear()
     page = next
+    # Locations owns every non-driving screen. Never reveal the fallback HUD here.
+    if not external and page!="drive":
+        hud.hide()
+        show()
     player.hide()
     player.collision_layer = 0
     player.collision_mask = 0
@@ -237,7 +241,7 @@ func _render() -> void:
     background.visible = not page in ["town","site","bay","intro","sand"]
     mouse_filter = MOUSE_FILTER_IGNORE if page == "town" else MOUSE_FILTER_STOP
     # The town stays resident to preserve its camera, without rendering it behind the yard.
-    world.visible = page in ["town","site","bay","intro","sand"]
+    world.visible = page in ["town","site","bay","intro","sand","move","races"]
     world.get_node("Traffic").set_physics_process(world.visible)
     world.get_node("Railway").set_process(world.visible)
 
@@ -358,8 +362,25 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
     if page=="town":
         back = "Ур. %d" % player.level
         action = go.bind("profile")
-    var left := _at(back,Rect2(14,14,174,66),action)
+    var left := _at(back,Rect2(14,8,174,88) if page=="town" else Rect2(14,14,174,66),action)
     if page=="town":
+        left.text=""
+        left.accessibility_name="Уровень, опыт и репутация · Профиль"
+        var badge_icon := TextureRect.new()
+        badge_icon.texture=preload("res://ui/studio/badge.svg")
+        badge_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        badge_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        badge_icon.mouse_filter=MOUSE_FILTER_IGNORE
+        left.add_child(badge_icon)
+        badge_icon.position=Vector2(9,5)
+        badge_icon.size=Vector2(42,40)
+        var xp_label: Label = hud._label("",18)
+        xp_label.name="XPValue"
+        xp_label.mouse_filter=MOUSE_FILTER_IGNORE
+        xp_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        left.add_child(xp_label)
+        xp_label.position=Vector2(53,8)
+        xp_label.size=Vector2(112,32)
         var bar := ProgressBar.new()
         bar.name = "Experience"
         bar.show_percentage = false
@@ -369,15 +390,30 @@ func _head(back: String, next: String, override_back := Callable()) -> void:
         for style in ["background","fill"]:
             bar.get_theme_stylebox(style).set_content_margin_all(0)
         left.add_child(bar)
-        bar.position = Vector2(16,57)
+        bar.position = Vector2(16,46)
         bar.size = Vector2(142,5)
         progress_button = left
-        left.add_theme_font_size_override("font_size",18)
-        left.icon = preload("res://ui/studio/badge.svg")
-        Studio.caption(left,str(player.level),Rect2(11,8,40,44),22,Metal.AMBER,true).name="Rank"
-        left.expand_icon = true
-        left.add_theme_constant_override("icon_max_width",46)
-    clock_label = _text(_panel(Rect2(197,14,196,66)),"",20)
+        Studio.caption(left,str(player.level),Rect2(9,5,42,40),22,Metal.AMBER,true).name="Rank"
+        var rep_label: Label = hud._label("",14,Color("#9bcdb1"))
+        rep_label.name="ReputationValue"
+        rep_label.mouse_filter=MOUSE_FILTER_IGNORE
+        rep_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        left.add_child(rep_label)
+        rep_label.position=Vector2(8,53)
+        rep_label.size=Vector2(158,20)
+        var rep_bar := ProgressBar.new()
+        rep_bar.name="Reputation"
+        rep_bar.show_percentage=false
+        rep_bar.mouse_filter=MOUSE_FILTER_IGNORE
+        rep_bar.add_theme_stylebox_override("background",hud._box(Color("#161311"),Color.TRANSPARENT,0,3))
+        rep_bar.add_theme_stylebox_override("fill",hud._box(Color("#83bd9c"),Color.TRANSPARENT,0,3))
+        for style in ["background","fill"]:
+            rep_bar.get_theme_stylebox(style).set_content_margin_all(0)
+        left.add_child(rep_bar)
+        rep_bar.position=Vector2(16,76)
+        rep_bar.size=Vector2(142,5)
+    clock_label = _text(_panel(Rect2(197,8,196,88) if page=="town" else Rect2(197,14,196,66)),"",20)
+    clock_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _update_clock()
     if page=="town":
@@ -412,13 +448,29 @@ func _update_clock() -> void:
         last_minute = floori(story.economy.seconds*6.0)
         clock_label.text = ("Возраст · %d лет\n" % player.age if page=="town" else "") + story.economy.clock_text()
 
+func _update_reputation() -> void:
+    if not is_instance_valid(progress_button):return
+    var rank: int = story.career.rank(story)
+    var limits: Array = story.Career.LIMIT
+    var rep: int = story.reputation
+    var rep_bar := progress_button.get_node("Reputation") as ProgressBar
+    var rep_label := progress_button.get_node("ReputationValue") as Label
+    var goal: int = limits[mini(rank+1,limits.size()-1)]
+    var floor_value: int = limits[rank] if rank<limits.size()-1 else 0
+    rep_bar.max_value=maxi(1,goal-floor_value)
+    rep_bar.value=clampi(rep-floor_value,0,int(rep_bar.max_value))
+    var caption := "Репутация %d" % rep
+    if rep_label.text!=caption:rep_label.text=caption
+    progress_button.tooltip_text="%s · %d / %d" % [story.Career.RANKS[rank],rep,goal]
+
 func _wallet() -> void:
     if is_instance_valid(progress_button):
         var bar := progress_button.get_node("Experience") as ProgressBar
         bar.max_value = player.xp_goal
         bar.value = player.xp
         progress_button.get_node("Rank").text=str(player.level)
-        progress_button.text = "%d/%d XP" % [player.xp,player.xp_goal]
+        progress_button.get_node("XPValue").text = "%d/%d XP" % [player.xp,player.xp_goal]
+        _update_reputation()
     if observed_level > 0 and player.level > observed_level:
         if LEVEL_LINES.has(player.level):_speak(LEVEL_LINES[player.level])
         var notice := hud._label("НОВЫЙ УРОВЕНЬ  ·  %d" % player.level,30) as Label
@@ -657,7 +709,10 @@ func _town() -> void:
 
 func _process(_delta: float) -> void:
     if visible and is_instance_valid(clock_label) and last_minute != floori(story.economy.seconds*6.0):_update_clock()
-    if page=="drive":_check_bay(_delta)
+    if page=="drive":
+        if not story.is_driving():_drive_changed()
+        else:_check_bay(_delta)
+    if page=="town" and visible:_update_reputation()
     if is_instance_valid(guide):
         guide.visible=page in ["town","drive"]
     if page == "town" and visible:
@@ -1569,6 +1624,11 @@ func _overlay_changed() -> void:
 func _drive() -> void:
     if page in ["vehicle","heat","tasks","site","complete","park"]:go("town")
     if not story.enter_car():return
+    # A saved car inside a tunnel zone must be able to leave it before another prompt.
+    var position_2d := Vector2(story.chassis.global_position.x,story.chassis.global_position.z)
+    if position_2d.distance_to(Vector2(-45,-109))<7:serviced="Переезд"
+    elif position_2d.distance_to(Vector2(-25,-99))<7:serviced="Гонки"
+    story.chassis.set_physics_process(true)
     result = ""
     overview_distance = world._distance
     overview_yaw = world._yaw
@@ -1583,13 +1643,15 @@ func _drive() -> void:
     hud.show()
 
 func _drive_changed() -> void:
-    if page == "drive" and not hud.drive_group.visible:
+    if page == "drive" and not story.is_driving():
         world._distance = overview_distance
         world._yaw = overview_yaw
         player.hide()
         player.collision_layer=0
         player.collision_mask=0
+        story.chassis.set_physics_process(true)
         hud.hide()
+        world.camera.make_current()
         show()
         go("town")
 
@@ -1665,6 +1727,7 @@ func _check_bay(delta: float) -> void:
         _visit(spot)
         return
     car.clear_input()
+    for finger in hud.drive_fingers.keys():hud._drive_release(finger)
     car.set_physics_process(false)
     page = "bay"
     result = ""
@@ -1676,15 +1739,22 @@ func _check_bay(delta: float) -> void:
         go("bay")
 
 func _leave_bay() -> void:
+    story.chassis.set_physics_process(true)
+    if not story.is_driving():
+        hud.hide()
+        go("town")
+        world.camera.make_current()
+        return
     page = "drive"
     story.location = page
     world.show()
     world.get_node("Traffic").set_physics_process(true)
     world.get_node("Railway").set_process(true)
+    world.camera.make_current()
     hide()
-    hud.show()
+    hud.set_driving(true)
     story.chassis.clear_input()
-    story.chassis.set_physics_process(true)
+    hud.show()
 
 func _food_updated(site: String) -> void:
     if page!="site" or site_id!=site:return
