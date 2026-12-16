@@ -16,3 +16,6 @@ Move map pins/projection and picking to a map UI module; split camera/tour, yard
 
 ## Known baseline issue
 053 diagnostic town_loop_check: sale sound count differs from old absolute expected count. Investigate cue source and assert per-transaction behavior, do not silently disable test. 12 other gameplay tests passed, required build checks passed. Real driving/route and audio perception still require manual acceptance.
+
+## Stage 2 implementation
+Extract map rendering/picking, arrival and driving lifecycle, yard interactions and assembly screens. Centralize first-trip sequence and next goal in game/tutorial.gd, return action descriptors (not UI callbacks); town resolves descriptors to existing callables. Keep original state ownership and save schema. Correct diagnostic audio assertions to measure exact event deltas at dispatch, first sale, rejected sale and stock sale rather than a historical absolute cue count. No production publication from this branch.

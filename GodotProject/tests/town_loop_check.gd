@@ -217,7 +217,11 @@ func run_loop() -> bool:
     story.district.act(story,"Переработка",offer_metal)
     check(story.items.size()==count_before-metal_total and story.district.state.cargo==metal_total,"Unload entire batch at plant")
     story.chassis.global_position=yard_pos
+    var cues_before_dispatch:int=cues.count("sell")
     story.district.dispatch(story)
+    check(cues.count("sell")==cues_before_dispatch+1,"One sale cue on paid metal dispatch")
+    story.district.dispatch(story)
+    check(cues.count("sell")==cues_before_dispatch+1,"Empty dispatch makes no sale cue")
     ui.go("market")
     ui.go(ui.market_return)
     check(ui.visible and ui.page=="town","Return from market to map")
@@ -331,7 +335,9 @@ func run_loop() -> bool:
     story.chassis.speed=0
     ui._check_bay(1.)
     check(ui.page=="site" and ui.site_id=="Дом бабушки","Sale encounter at cottage")
+    var cues_before_first_sale:int=cues.count("sell")
     ui._sell(true)
+    check(cues.count("sell")==cues_before_first_sale+1,"One cue on successful first sale")
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")
     check(ui.page=="town" and not ui.result.is_empty(),"Post-sale lesson opens in town")
@@ -351,9 +357,11 @@ func run_loop() -> bool:
     var stale: Dictionary = ui.selected_items.duplicate()
     stale[stale.keys()[0]]+=1
     var old_money: int = player.rubles
+    var cues_before_stock:int=cues.count("sell")
     check(not story.sell_selection(stale) and story.items.size()==stock_before and old_money==player.rubles,"Reject the whole stale quote")
-    check(cues.count("sell")==2,"Only successful sales make a sound")
+    check(cues.count("sell")==cues_before_stock,"Rejected sale makes no sale cue")
     ui._sell_stock()
+    check(cues.count("sell")==cues_before_stock+1,"One cue for successful batch sale")
     check(story.items.size()==stock_before-2,"Sell two selected items in one transaction")
     ui.go("business")
     ui._work("upgrade")

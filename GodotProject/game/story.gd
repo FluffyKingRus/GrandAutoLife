@@ -1,4 +1,5 @@
 extends Node3D
+const Tutorial=preload("res://game/tutorial.gd")
 const Registry=preload("res://game/registry.gd")
 var registry:=Registry.new()
 const Career = preload("res://game/career.gd")
@@ -549,34 +550,14 @@ func _restore_loot(data: Dictionary) -> void:
         if saved.get(id) is Array:remaining[id] = saved[id].duplicate()
 
 func first_trip() -> String:
-    if stage==0 or business.first_sale or not trade.sellable(self):return ""
-    for stop in ["Автомойка","Автосервис","Шиномонтаж"]:
-        if not trade.prepared.has(stop):return stop
-    return "Дом бабушки" if registry.data.done.has("first_dealer_referral") else "Автосалон"
+    return Tutorial.first_trip(self)
 
 func quest_title() -> String:
-    match first_trip():
-        "Автомойка":return "Помой машину"
-        "Автосервис":return "Обслужи машину"
-        "Шиномонтаж":return "Заедь на шиномонтаж"
-        "Автосалон":return "Найди покупателя в автосалоне"
-        "Дом бабушки":return "Продай машину бабушке"
-    return "Первые детали" if not business.first_sale else "Развитие бизнеса"
+    return Tutorial.quest_title(self)
 
 func quest_text() -> String:
-    match first_trip():
-        "Автомойка":return "Помой кузов первой машины."
-        "Автосервис":return "Заедь в бокс автосервиса и пройди обслуживание."
-        "Шиномонтаж":return "Заедь на шиномонтаж и отбалансируй колёса."
-        "Автосалон":return "Поезжай в автосалон и узнай, кто хочет купить машину."
-        "Дом бабушки":return "Покупательница живёт неподалёку. Поезжай к её дому."
-    if business.first_sale:return "Развивай своё дело и собирай следующие машины."
-    if stage==0:return "Поговори с владельцем свалки."
-    if stage==1:return "Обыщи одну из куч хлама."
-    if installed_total()==total_slots():return "Первая машина полностью собрана. Садись за руль!"
-    if can_roll():return "Можно ехать! Для надёжности купи радиатор и двери на рынке."
-    if not carried.is_empty() or not items.is_empty():return "Подойди к кузову и нажми на доступную деталь, чтобы установить её."
-    return "Собери первую машину: "+str(installed_total())+" / "+str(total_slots())+" деталей."
+    return Tutorial.quest_text(self)
+
 func search(id: String) -> String:
     if save_blocked:return save_status
     if stage==0 or not remaining.has(id):return "Поиск пока недоступен."

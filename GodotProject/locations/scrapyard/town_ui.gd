@@ -1,4 +1,9 @@
 extends Control
+const MapView=preload("res://ui/town/map_view.gd")
+const ArrivalController=preload("res://ui/town/arrival_controller.gd")
+const YardController=preload("res://ui/town/yard_controller.gd")
+const AssemblyView=preload("res://ui/town/assembly_view.gd")
+const Tutorial=preload("res://game/tutorial.gd")
 const StorageView=preload("res://ui/town/storage_view.gd")
 const QuestView=preload("res://ui/town/quest_view.gd")
 const SharedView=preload("res://ui/town/shared_view.gd")
@@ -558,10 +563,7 @@ func _show_reward_info() -> void:
     _render()
 
 func _toggle_labels() -> void:
-    label_mode = (label_mode + 1) % 3
-    preferences.set_value("town","labels",label_mode)
-    preferences.save("user://town.cfg")
-    _render()
+    MapView.toggle_labels(self)
 
 func _speak(line: String) -> void:
     if not story.sound_enabled or DisplayServer.get_name()=="headless":return
@@ -661,64 +663,7 @@ func site_title(id: String) -> String:
     return "Мой дом" if id=="Дом игрока" and story.district.state.home else id
 
 func _town() -> void:
-    _head("Меню","town")
-    marker = _map_sign("Свалка",enter_yard)
-    market_marker = _map_sign("Рынок",_market)
-    for place in places:
-        pins.append(_map_sign(site_title(place.caption),_focus_place.bind(place)))
-    if story.stage>0 and not story.business.needs_shell:
-        car_pin = _map_sign("Моё авто",_car_action)
-        car_pin.add_theme_stylebox_override("normal",Metal.skin("key"))
-        car_pin.icon=hud._icon("car",Metal.AMBER)
-        car_pin.expand_icon=true
-        car_pin.add_theme_constant_override("icon_max_width",27)
-        car_pin.size=Vector2(169,54)
-        car_pin.get_child(-1).color = Metal.AMBER
-        car_ring = Line2D.new()
-        car_ring.width = 4
-        car_ring.default_color = Metal.AMBER
-        car_ring.antialiased = true
-        for i in 41:
-            var a := TAU*i/40
-            car_ring.add_point(Vector2(62*cos(a),33*sin(a)))
-        car_pin.add_child(car_ring)
-        var pulse := car_ring.create_tween().set_loops()
-        pulse.tween_property(car_ring,"modulate:a",.42,.65)
-        pulse.tween_property(car_ring,"modulate:a",1.0,.65)
-    var compass := _at("",Rect2(550,759,72,72),world.call.bind("_reset_yaw"))
-    compass.name="Compass"
-    compass.set_meta("anchor",1.0)
-    _icon_button(compass,"compass","На север")
-    var center := _at("",Rect2(550,674,72,72),_initial_view)
-    center.set_meta("anchor",1.0)
-    _icon_button(center,"map","Показать район")
-    if result.is_empty():
-        var tasks := _at("",Rect2(14,104,54,54),go.bind("tasks"))
-        var toggle := _at("",Rect2(572,104,54,54),_toggle_labels)
-        for button in [tasks,toggle]:
-            button.custom_minimum_size = Vector2(54,54)
-            button.size = Vector2(54,54)
-        _icon_button(tasks,"quest","Задания")
-        _icon_button(toggle,["tags","smart","hidden"][label_mode],["Все метки","Умные метки","Метки выключены"][label_mode])
-        toggle.tooltip_text = toggle.accessibility_name
-        var goal := _at(_objective(),Rect2(76,104,488,54),_do_goal)
-        goal.custom_minimum_size.y = 54
-        goal.size.y = 54
-        goal.add_theme_font_size_override("font_size",19)
-        goal.clip_text = true
-        goal.tooltip_text = goal.text
-
-    if not result.is_empty():
-        var panel := _panel(Rect2(20,88,600,252))
-        var stack := VBoxContainer.new()
-        panel.add_child(stack)
-        sheet = TouchScroll.new()
-        sheet.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        sheet.size_flags_vertical = SIZE_EXPAND_FILL
-        stack.add_child(sheet)
-        var message := _text(sheet,result,27)
-        message.size_flags_horizontal = SIZE_EXPAND_FILL
-        _button(stack,"Понятно",_dismiss_town_message)
+    MapView.show(self)
 
 func _dismiss_town_message() -> void:
     if story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("first_sale_lesson_seen"):
@@ -760,61 +705,13 @@ func _show_city_equipment() -> void:
 
 
 func _map_sign(caption: String, action: Callable) -> Button:
-    var button := _button(frame,caption,action)
-    if page=="town" and caption!="Моё авто":
-        var icons:={"Свалка":"hook","Рынок":"store","Автосервис":"tool","Автомойка":"drop","Автосалон":"car","Шиномонтаж":"suspension","Банк":"coins","МРЭО":"shield","Тюрьма":"shield","Дом бабушки":"house","Дом игрока":"house","Мой дом":"house","Штрафстоянка":"car","Склад":"bag"}
-        var goal:=_objective().to_lower()
-        var target:="Свалка"
-        var destinations:={"обслужи":"Автосервис","продай машину":"Автосалон","рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
-        for key in destinations:
-            if key in goal:target=destinations[key]
-        if story.first_trip()!="":target=story.first_trip()
-        button.accessibility_name=caption
-        button.set_meta("objective",caption==target)
-        button.theme_type_variation="LocationPin"
-        if not theme.has_stylebox("normal","LocationPin"):
-            theme.set_type_variation("LocationPin","Button")
-            for state in ["normal","hover","pressed","focus","hover_pressed"]:
-                theme.set_stylebox(state,"LocationPin",StyleBoxEmpty.new())
-        button.icon=hud._icon("pin_"+icons.get(caption,"case"),Metal.AMBER)
-        button.expand_icon=true
-        button.vertical_icon_alignment=VERTICAL_ALIGNMENT_BOTTOM
-        button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        button.add_theme_constant_override("icon_max_width",47)
-        button.add_theme_font_size_override("font_size",23)
-        button.add_theme_color_override("font_outline_color",Color("#160f0c"))
-        button.add_theme_constant_override("outline_size",7)
-        if caption==target:button.add_theme_color_override("font_color",Metal.AMBER)
-        return button
-    button.custom_minimum_size = Vector2(104,44)
-    button.add_theme_font_size_override("font_size",22)
-    button.theme_type_variation = "MapSign"
-    if not theme.has_stylebox("normal","MapSign"):
-        theme.set_type_variation("MapSign","Button")
-        theme.set_stylebox("normal","MapSign",hud._box(Color("#26342e"),Color("#d6bb78"),2,12))
-    button.size = button.get_combined_minimum_size()
-    var tip := Polygon2D.new()
-    tip.polygon = PackedVector2Array([Vector2(-5,0),Vector2(5,0),Vector2(0,6)])
-    tip.color = Color("#d6bb78")
-    tip.position = Vector2(button.size.x*0.5,button.size.y)
-    button.add_child(tip)
-    return button
+    return MapView.sign(self, caption,action)
 
 func _roof_corners(site: Node3D, mesh_names: Array) -> PackedVector3Array:
-    var corners := PackedVector3Array()
-    for mesh_name: String in mesh_names:
-        var roof := site.find_child(mesh_name,true,false) as MeshInstance3D
-        var bounds := roof.get_aabb()
-        for i in 8:corners.append(roof.to_global(bounds.get_endpoint(i)))
-    return corners
+    return MapView.roof_corners(self, site,mesh_names)
 
 func _focus_place(place: Dictionary) -> void:
-    if place.has("coast"):
-        _locate(place.center)
-        world._distance = 48.0
-        world._apply_camera()
-        return
-    _visit(place.caption)
+    MapView.focus_place(self, place)
 
 func _visit(id: String) -> void:
     _park_for_menu()
@@ -865,121 +762,16 @@ func _deal(id: String,action: String,amount: int) -> void:
     if action=="prepare" and story.trade.prepared.has(id) and is_instance_valid(car_preview):_service_fx()
 
 func _car_action() -> void:
-    if not car_ring.visible:_navigate("town")
-    elif story.trade.ready(story):_request_drive()
-    else:_open_garage()
+    MapView.car_action(self)
 
 func _place_markers() -> void:
-    if not is_instance_valid(marker) or frame.scale.x <= 0:return
-    _project(marker,yard_roof)
-    _project(market_marker,market_roof)
-    var ordered: Array[Button] = [marker,market_marker]
-    for i in pins.size():
-        _project(pins[i],places[i].corners)
-        ordered.append(pins[i])
-    # Stack from the lowest roof up. Each adjustment clears one more sign.
-    if label_mode == Labels.SMART:
-        var center := frame.size * .5
-        ordered.sort_custom(func(a,b):return a.get_rect().get_center().distance_squared_to(center) < b.get_rect().get_center().distance_squared_to(center))
-    else:
-        ordered.sort_custom(func(a,b):return a.position.y>b.position.y)
-    var occupied: Array[Rect2] = []
-    if car_pin:
-        var camera: Camera3D = world.get_node("MapCamera")
-        var pos: Vector3 = story.chassis.global_position
-        var point: Vector2 = frame.get_global_transform().affine_inverse()*camera.unproject_position(pos)
-        car_pin.visible = result.is_empty()
-        car_ring.visible = not camera.is_position_behind(pos) and Rect2(20,260,600,frame.size.y-420).has_point(point)
-        car_pin.get_child(0).visible = car_ring.visible
-        car_pin.text = "Моё авто" if car_ring.visible else "К машине"
-        car_pin.position = Vector2(clampf(point.x-car_pin.size.x*.5,4,636-car_pin.size.x),point.y-103) if car_ring.visible else Vector2(16,frame.size.y-193)
-        car_ring.position = point-car_pin.position
-        car_ring.scale = Vector2.ONE*clampf(42.0/world._distance,.6,2.0)
-        if car_pin.visible:occupied.append(car_pin.get_rect())
-    var highlighted := false
-    for pin in ordered:
-        if not pin.visible:continue
-        if label_mode == Labels.SMART:
-            pin.modulate = Color.WHITE
-            if world._distance > 180 and highlighted and pin != marker:
-                pin.hide()
-                continue
-        for rect in occupied:
-            if pin.get_rect().intersects(rect):
-                if label_mode == Labels.SMART:
-                    pin.hide()
-                    break
-                pin.position.y = rect.position.y-pin.size.y-9
-        if not pin.visible:continue
-        if pin.position.y < 164 or pin.get_rect().end.y > frame.size.y-110:
-            pin.hide()
-        else:
-            if label_mode == Labels.SMART and not highlighted:
-                highlighted = true
-            occupied.append(pin.get_rect())
+    MapView.place_markers(self)
 
 func _project(pin: Button, corners: PackedVector3Array) -> void:
-    if label_mode == Labels.OFF and page=="town":
-        pin.hide()
-        return
-    if pin.has_meta("objective"):
-        var named:bool=label_mode==Labels.ALL or pin.get_meta("objective") or world._distance<40
-        var caption:=pin.accessibility_name if named else ""
-        if pin.text!=caption or pin.custom_minimum_size.y==60:
-            pin.text=caption
-            pin.custom_minimum_size=Vector2(50,81 if named else 51)
-            pin.reset_size()
-    var camera: Camera3D = world.get_node("MapCamera")
-    var bounds := Rect2()
-    for i in corners.size():
-        if camera.is_position_behind(corners[i]):
-            pin.hide()
-            return
-        var point := camera.unproject_position(corners[i])
-        bounds = Rect2(point,Vector2.ZERO) if i == 0 else bounds.expand(point)
-    var anchor := Vector2(bounds.get_center().x,bounds.position.y)
-    pin.position = frame.get_global_transform().affine_inverse()*anchor - Vector2(pin.size.x*0.5,pin.size.y+6.0)
-    pin.visible = get_viewport_rect().intersects(pin.get_global_rect())
-    if pin.visible:
-        pin.position.x = clampf(pin.position.x,4.0,frame.size.x-pin.size.x-4.0)
+    MapView.project_pin(self, pin,corners)
 
 func pick_place(point: Vector2) -> void:
-    if page not in ["town","drive"] or external:return
-    if page=="drive" and not story.car_at_delivery("Рынок",12.):return
-    var camera: Camera3D = world.get_node("MapCamera")
-    var origin := camera.project_ray_origin(point)
-    var ray := PhysicsRayQueryParameters3D.create(origin,origin + camera.project_ray_normal(point)*camera.far,25 | 128)
-    var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
-    if hit.is_empty():return
-    var collider := hit.collider as Node
-    if page=="drive":
-        if market_site.is_ancestor_of(collider) or (collider.has_meta("business") and collider.get_meta("business")=="Рынок"):
-            _clear_guide()
-            story.chassis._leave()
-            _market()
-            _stall(0)
-        return
-    if collider.has_meta("auto"):
-        go("park")
-        _registry("select",collider.get_meta("auto"))
-    elif collider.has_meta("sale_id"):
-        story.registry.mark("meet")
-        go("history")
-    elif collider.has_meta("business"):
-        var id: String=collider.get_meta("business")
-        if id=="Свалка":enter_yard()
-        elif id=="Рынок":_market()
-        else:_visit(id)
-    elif collider == story.chassis:
-        if story.stage == 0:enter_yard()
-        else:_request_drive()
-    elif yard_site.is_ancestor_of(collider):enter_yard()
-    elif market_site.is_ancestor_of(collider):_market()
-    else:
-        for place in places:
-            if place.has("target") and place.target.is_ancestor_of(collider):
-                _focus_place(place)
-                return
+    MapView.pick_place(self, point)
 
 func enter_yard() -> void:
     if page=="intro" and str(story.profile.name).is_empty():
@@ -1044,173 +836,25 @@ func _refresh_daily_stock() -> void:
         _render()
 
 func _yard() -> void:
-    _head("‹ Город","town")
-    var caption := "Ангар  ·  ур. %d" % story.business.level if story.business.first_sale else "Наставник"
-    var hangar := _at(caption,Rect2(187,89,266,96),go.bind("business" if story.business.first_sale else "mentor"))
-    hangar.flat = true
-    hangar.add_theme_color_override("font_outline_color",Color("#14100d"))
-    hangar.add_theme_constant_override("outline_size",10)
-    for i in Yard.PILES.size():
-        var rect: Rect2 = Yard.PILES[i]
-        var left: int = story.remaining["Pile%d" % (i+1)].size()
-        var target := _at("",rect,_search.bind(i))
-        target.set_meta("anchor",heaps[i].get_meta("anchor"))
-        target.disabled = left == 0
-        target.flat = true
-        target.focus_mode = FOCUS_NONE
-        target.accessibility_name = "Поиск · осталось %d" % left
-        var badge := PanelContainer.new()
-        badge.mouse_filter = MOUSE_FILTER_IGNORE
-        target.add_child(badge)
-        badge.position = Vector2(54,91)
-        var color := Color("#332d25") if left>0 else Color("#494b4e")
-        badge.add_theme_stylebox_override("panel",hud._box(color,Color("#ffe09a") if left else Color("#aaaaaa"),2,20))
-        var count: Label = hud._label("%d / %d" % [left,story.YARD_LOOT[i].size()] if left else "Завтра",22)
-        var stats := HBoxContainer.new()
-        stats.mouse_filter = MOUSE_FILTER_IGNORE
-        badge.add_child(stats)
-        if left:
-            var glass := TextureRect.new()
-            glass.texture = hud._icon("search",Color("#ffcc5e"))
-            glass.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            glass.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            glass.custom_minimum_size = Vector2(25,25)
-            glass.mouse_filter = MOUSE_FILTER_IGNORE
-            stats.add_child(glass)
-        count.custom_minimum_size.x = 57 if left else 95
-        count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        stats.add_child(count)
-    if story.guided and story.stage==1:
-        var hint := _at("Искать",Rect2(236,215,166,64),_search.bind(0),true)
-        hint.set_meta("anchor",.08)
-        hint.accessibility_name = "Искать в первой куче"
-    if story.business.stock > 0:Yard.sprite(frame,"delivery",Rect2(239,217,150,96))
-    if story.business.needs_shell:
-        _at("Выбрать новый кузов",Rect2(123,696,394,80),go.bind("garage"),true)
-    else:
-        var install: bool = story.guided and _next_slot()>=0 and not story.can_roll()
-        var progress := _at("Сборка  %d / %d" % [story.installed_total(),story.total_slots()],Rect2(185,778,270,60),_install_next if install else go.bind("garage"))
-        if install:
-            progress.text = "Установить деталь"
-            progress.add_theme_color_override("font_color",Color("#ffce64"))
-        progress.add_theme_font_size_override("font_size",22)
+    YardController.show(self)
 
 func _mentor() -> void:
-    _head("‹ Во двор","yard")
-    _card(Rect2(16,525,608,415),"Владелец свалки")
-    sheet.get_parent().set_meta("anchor",1.)
-    var face := Yard.sprite(frame,"owner",Rect2(28,366,168,168))
-    face.set_meta("anchor",1.)
-    face.custom_minimum_size.y=125
-    face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    if not story.trade.sellable(story):
-        _text(list,"«Двери и радиатор в кучах не найдёшь. Загляни на рынок, а лишние детали продай. Покупатель возьмёт только машину со всеми 11 исправными деталями».",21)
-        _button(list,"За запчастями",_parts_market,true)
-    else:_text(list,"«Проверь, как машина держит дорогу. Потом познакомлю тебя с покупательницей»." if story.can_roll() else "«Ищи детали в любой куче. Всё, что найдёшь, я сложу на склад. Нажми на машину, чтобы начать сборку».")
-    _button(list,"К машине",go.bind("garage"),true)
-    _button(list,"Условия выкупа",go.bind("business"))
+    YardController.mentor(self)
 
 func _dialog() -> void:
-    _head("‹ В город","town")
-    var line: Dictionary = story.DIALOGUE[dialog_line]
-    var hero: bool = line.speaker=="Герой"
-    _card(Rect2(16,651,608,202),str(story.profile.name) if hero else str(line.speaker))
-    sheet.get_parent().set_meta("anchor",1.)
-    _text(list,str(line.text),24)
-    var face: Control
-    if hero:
-        var portrait:=TextureRect.new()
-        portrait.texture=preload("res://ui/hero.png")
-        portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        portrait.position=Vector2(385,433)
-        portrait.size=Vector2(224,224)
-        portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        frame.add_child(portrait)
-        face=portrait
-    else:
-        face=Yard.sprite(frame,"owner",Rect2(28,492,168,168))
-        face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    face.set_meta("anchor",1.)
-    face.modulate.a=0.
-    face.create_tween().tween_property(face,"modulate:a",1.,.16)
-    _at("Далее" if dialog_line < story.DIALOGUE.size()-1 else "Осмотреть двор",Rect2(16,864,608,76),_advance_dialog,true).set_meta("anchor",1.)
-    _at("Пропустить",Rect2(396,99,228,60),_skip_dialog)
+    YardController.dialog(self)
 
 func _skip_dialog() -> void:
-    dialog_line = story.DIALOGUE.size()-1
-    _advance_dialog()
+    YardController.skip_dialog(self)
 
 func _advance_dialog() -> void:
-    if dialog_line + 1 < story.DIALOGUE.size():
-        dialog_line += 1
-        _render()
-    else:
-        story.stage = 1
-        if story._save():go("yard")
-        else:
-            story.stage = 0
-            _text(list,story.save_status)
+    YardController.advance_dialog(self)
 
 func _search(index: int) -> void:
-    if busy or page!="yard":return
-    var pile := "Pile%d" % (index+1)
-    if story.remaining[pile].is_empty():return
-    var before: int = story.items.size()
-    var feedback: String = story.search(pile)
-    if story.items.size()==before:
-        _notice(feedback)
-        return
-    var part: Dictionary = story.items.back()
-    busy = true
-    var heap := heaps[index]
-    var x := heap.position.x
-    var tween := heap.create_tween()
-    for shift in [8,-6,4,0]:tween.tween_property(heap,"position:x",x+shift,.055)
-    tween.tween_callback(_found.bind(index,part))
+    YardController.search(self, index)
 
 func _found(index: int,part: Dictionary) -> void:
-    busy = false
-    _render()
-    var origin := heaps[index].position + Vector2(70,0)
-    var dust := CPUParticles2D.new()
-    frame.add_child(dust)
-    dust.position = origin+Vector2(45,76)
-    dust.one_shot = true
-    dust.amount = 16
-    dust.explosiveness = 1.0
-    dust.lifetime = .42
-    dust.direction = Vector2.UP
-    dust.spread = 81
-    dust.gravity = Vector2(0,125)
-    dust.initial_velocity_min = 75
-    dust.initial_velocity_max = 180
-    dust.scale_amount_min = 3
-    dust.scale_amount_max = 7
-    dust.color = Color("#eaca8dab")
-    dust.finished.connect(dust.queue_free)
-    dust.emitting = true
-    var icon := TextureRect.new()
-    icon.texture = Yard.TEXTURES.get(part.id,hud._icon(hud._part_icon(part.id),Color("#ffe294")))
-    icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    icon.mouse_filter = MOUSE_FILTER_IGNORE
-    frame.add_child(icon)
-    icon.size = Vector2(86,86)
-    icon.position = origin
-    var fly := icon.create_tween()
-    fly.tween_property(icon,"position",origin-Vector2(0,60),.16)
-    fly.tween_property(icon,"position",Vector2(124,frame.size.y-105),.47).set_trans(Tween.TRANS_QUAD)
-    fly.parallel().tween_property(icon,"scale",Vector2.ONE*.45,.47)
-    fly.tween_callback(icon.queue_free)
-    if part.id=="metal":
-        _notice("Металлолом принимают на заводе переработки")
-        return
-    var value: int = story.market_sale_price(part)
-    var quality := "%d%%" % part.condition
-    var best: int = story.component_condition(part.id)
-    if best>0 and part.condition>best:quality = "%d → %d%%" % [best,part.condition]
-    _notice("%s · %s · %d ₽" % [part.name,quality,value])
+    YardController.found(self, index,part)
 
 func _notice(message: String) -> void:
     if is_instance_valid(last_notice):last_notice.queue_free()
@@ -1225,130 +869,13 @@ func _notice(message: String) -> void:
     tween.tween_callback(panel.queue_free)
 
 func _garage() -> void:
-    var shade := ColorRect.new()
-    shade.color = Color("#100e0cd0")
-    shade.size = Vector2(640,960)
-    shade.set_meta("stretch",960)
-    frame.add_child(shade)
-    _head("‹ Во двор","yard")
-    if story.business.needs_shell:
-        _card(Rect2(16,255,608,510),"Следующий автомобиль")
-        _text(list,"Место для машины свободно.")
-        _button(list,"Купить в автосалоне",_visit.bind("Автосалон"))
-        _button(list,"Частники в гаражах",_visit.bind("Гаражи"))
-        if not result.is_empty():_text(list,result)
-        for i in 3:
-            var names := PackedStringArray()
-            for id in story.fleet.shell_pool(i):names.append(story.Fleet.NAMES[id])
-            var unlocked:bool=story.fleet.unlocked(i)
-            var choice:=_button(list,"%s · %s" % [["Бюджетный","Стандарт","Премиум"][i],Metal.amount(story.Fleet.PRICES[i])],_work.bind(["shell","shell1","shell2"][i]),unlocked)
-            choice.name="ShellTier%d"%i
-            choice.disabled=not unlocked or player.rubles<story.Fleet.PRICES[i]
-            if not unlocked:
-                choice.modulate=Color(.62,.62,.62,1.)
-                _text(list,"Откроется после сборки 10 авто класса «%s» · %d/10" % [["Бюджетный","Стандарт"][i-1],story.fleet.built(i-1)],20)
-            else:_text(list,"Случайный кузов · "+", ".join(names),19)
-        if story.career.rank(story)>=5 and story.fleet.unlocked(2):
-            for id in story.fleet.shell_pool(2):_button(list,story.Fleet.NAMES[id]+" · 3 200 ₽",_work.bind("shell2",id))
-        _button(list,"К участку",go.bind("business"))
-        return
-    var model_label := _text(frame,story.Fleet.NAMES[story.fleet.model],21)
-    model_label.position = Vector2(30,184)
-    model_label.size = Vector2(580,32)
-    model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    car_preview = Yard.car(frame,story,Rect2(42,205,556,258) if story.fleet.model==0 else Rect2(62,183,516,238))
-    var slots: Array = story.assembly_slots()
-    var top := {"engine":0,"battery":1,"starter":2,"radiator":3}
-    var bottom := {"suspension":0,"seat":1,"doors":2}
-    var need: Dictionary = story.career.needs(story)
-    var free := {}
-    for i in slots.size():
-        var slot: Dictionary = slots[i]
-        var rect: Rect2
-        if slot.id=="wheel":
-            rect = Rect2(14+int(slot.slot)*154,435,148,72)
-        elif top.has(slot.id):
-            rect = Rect2(14+int(top[slot.id])*154,105,148,76)
-        else:
-            rect = Rect2(14+int(bottom[slot.id])*205,516,198,70)
-        var label: String = {"battery":"АКБ","doors":"Двери","wheel":"Колесо %d" % (slot.slot+1)}.get(slot.id,slot.name)
-        var color := Color("#e66b52") if slot.current.is_empty() else Color("#f0eee3")
-        var detail := "Нет" if slot.current.is_empty() else "%d%%" % slot.current.condition
-        if slot.actionable:
-            color = Color("#65e1a3") if slot.current.is_empty() else Color("#ffd15f")
-            detail = "+ %d%%" % slot.candidate.condition if slot.current.is_empty() else "%d → %d%%" % [slot.current.condition,slot.candidate.condition]
-        if slot.current.is_empty() or slot.current.condition<=0:
-            var count := int(free.get(slot.id,0))
-            free[slot.id]=count+1
-            var stock: int = (story.items+[story.carried]).filter(func(part):return part.get("id","")==slot.id and part.condition>0).size()
-            if count<stock:
-                detail = "На складе"
-                color=Color("#ffcc61")
-            elif not slot.current.is_empty():detail = "Сломано"
-            elif story.career.in_yard(story,slot.id):
-                detail="Свалка"
-                color=Color("#8ecfff")
-            else:detail="Рынок"
-        else:color=Color("#76dfae")
-        var button := _at(label+"\n"+detail,rect,_choose_slot.bind(i))
-        button.add_theme_font_size_override("font_size",19)
-        button.add_theme_stylebox_override("normal",hud._box(Color("#61431f") if selected_slot==i else Color("#24201d"),color,4 if selected_slot==i else 2,16))
-        button.add_theme_color_override("font_color",color)
-    if selected_slot>=0:
-        var slot: Dictionary = slots[selected_slot]
-        _card(Rect2(14,598,612,156),slot.name)
-        sheet.get_parent().set_meta("stretch",156)
-        if slot.actionable:
-            for part in story.items+[story.carried]:
-                if part.get("id","")!=slot.id:continue
-                if not slot.current.is_empty() and part.condition<=slot.current.condition:continue
-                var caption := "Установить · %d%%" % part.condition if slot.current.is_empty() else "Заменить · %d%% → %d%%" % [slot.current.condition,part.condition]
-                _button(list,caption,_fit.bind(slot.id,slot.slot,str(part.uid)),true)
-        else:
-            if story.career.in_yard(story,slot.id):_button(list,"Искать в кучах",enter_yard)
-            _button(list,"На рынке · %d ₽" % story.career.price(story,slot.id),_parts_market,true)
-    else:
-        _card(Rect2(14,598,612,156),"%d / 11  ·  %s" % [story.installed_total(),"Готово к продаже" if story.trade.sellable(story) else ("На ходу" if story.trade.ready(story) else "Не на ходу")])
-        sheet.get_parent().set_meta("stretch",156)
-        if not need.is_empty():
-            var offer: Dictionary = story.career.basket(story)
-            _button(list,"На рынок · комплект за %d ₽" % offer.total,_parts_market,true)
-            _text(list,"Наставник · Двери и радиатор только на рынке. Продай лишнее, если не хватает денег.",20)
-            _text(list,"Нужно купить или найти · "+offer.names,20)
-        elif not story.trade.sellable(story):_button(list,"Установить со склада",_install_next,true)
-        else:_button(list,"Мой автопарк · состояние %d%%"%story.car_condition(),go.bind("park"))
-        if result!="":_text(list,result,20)
-    var drive := _at("За руль",Rect2(14,766,300,72),_request_drive,true)
-    var sell := _at("Продать" if story.business.first_sale else story.quest_title(),Rect2(326,766,300,72),_visit.bind("Автосалон") if story.business.first_sale else _first_trip)
-    sell.disabled = not story.trade.sellable(story)
-    if sell.disabled:sell.text="Продажа · нужно 11/11"
-    sell.add_theme_font_size_override("font_size",20)
-    drive.set_meta("anchor",1.0)
-    sell.set_meta("anchor",1.0)
+    AssemblyView.show(self)
 
 func _choose_slot(index: int) -> void:
-    selected_slot = -1 if selected_slot==index else index
-    result = ""
-    _render()
+    AssemblyView.choose_slot(self, index)
 
 func _fit(id: String, slot: int,uid := "") -> void:
-    var was_ready: bool = story.trade.sellable(story)
-    var rep: int = story.reputation
-    var success := bool(story.fit_from_inventory(id,slot,uid))
-    result = ("Установлено: "+str(story.PARTS[id])+" · %d/%d" % [story.installed_total(),story.total_slots()]) if success else "Установка недоступна."
-    selected_slot = -1
-    _render()
-    if success and story.trade.sellable(story) and not was_ready:
-        go("complete")
-        if story.reputation>rep:
-            result = "Новая модель · +100 репутации"
-            _render()
-        story.sound_requested.emit("start")
-        return
-    if success and is_instance_valid(car_preview):
-        var resting_y := car_preview.position.y
-        car_preview.position.y += 8
-        car_preview.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(car_preview,"position:y",resting_y,0.28)
+    AssemblyView.fit(self, id,slot,uid)
 
 func _sell(honest: bool) -> void:
     if story.sell_first_car(honest):
@@ -1419,12 +946,7 @@ func _work(action: String,choice := -1) -> void:
         tween.tween_callback(truck.queue_free)
 
 func _next_slot() -> int:
-    var slots: Array = story.assembly_slots()
-    for i in slots.size():
-        var slot: Dictionary = slots[i]
-        if not slot.candidate.is_empty() and slot.candidate.condition>0 and (slot.current.is_empty() or slot.current.condition<=0):
-            return i
-    return -1
+    return Tutorial.next_slot(story)
 
 func _install_next() -> void:
     var index := _next_slot()
@@ -1439,32 +961,8 @@ func _first_trip() -> void:
     if destination==target:_request_drive()
 
 func _goal() -> Array:
-    if story.first_trip()!="":return [story.quest_title(),_first_trip]
-    if story.stage==0:return ["Поговори с владельцем свалки",enter_yard]
-    if story.business.needs_shell and story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("second_shell_bought"):return ["Купи новый кузов на свалке",enter_yard]
-    for id in ["trial","deal"]:
-        if story.quest_done(id) and not story.claimed.has(id):
-            return ["Забери награду · %d ₽" % story.QUEST_REWARDS[id],_claim.bind(id)]
-    if story.business.needs_shell:
-        if story.business.level==0 and story.business.first_sale and player.rubles>=Business.PRICES[0]:return ["Выкупи разборку",go.bind("business")]
-        if not story.club.reserve.is_empty():return ["Забери авто из гаражей",go.bind("club")]
-        return ["Выбери следующую машину",_open_garage]
-    if not story.trade.ready(story):
-        var index := _next_slot()
-        if index>=0:return ["Установи · "+str(story.assembly_slots()[index].name),_install_next]
-        for batch in story.remaining.values():
-            if not batch.is_empty() and not story.can_roll():
-                return ["Обыщи кучу на свалке" if story.stage==1 else "Ищи детали · собрано %d / %d" % [story.installed_total(),story.total_slots()],enter_yard]
-        return ["Купи детали на рынке",_market]
-    if not story.trade.sellable(story):
-        if _next_slot()>=0:return ["Установи детали для продажи",_install_next]
-        return ["Купи запчасти" if story.car_at_delivery("Рынок") else "Доедь до рынка за деталями",_parts_market]
-    if not story.quest_done("trial"):return ["Обкатка · %d / 50 м" % story.trial_meters,_request_drive]
-    if story.business.level==0 and player.rubles>=1200:return ["Предложение хозяина · выкуп",go.bind("business")]
-    if story.business.level in [1,2] and player.rubles>=Business.PRICES[story.business.level]:return ["Улучши свалку",_manage.bind("Свалка")]
-    if story.business.level>=3 and not story.firms.first_hire:return ["Найми разборщика",_manage.bind("Свалка")]
-    if story.registry.data.active.plate=="":return ["Зарегистрируй авто",go.bind("registry")]
-    return ["Оцени авто в автосалоне",_visit.bind("Автосалон")]
+    var step: Array=Tutorial.goal(story)
+    return [step[0],Callable(self,step[1]).bindv(step[2])]
 
 func _objective() -> String:
     return _goal()[0]
@@ -1620,39 +1118,10 @@ func _overlay_changed() -> void:
             go(market_return)
 
 func _drive() -> void:
-    if page in ["vehicle","heat","tasks","site","complete","park"]:go("town")
-    if destination=="" and story.first_trip()!="":_draw_route(story.first_trip(),false)
-    if not story.enter_car():return
-    # A saved car inside a tunnel zone must be able to leave it before another prompt.
-    var position_2d := Vector2(story.chassis.global_position.x,story.chassis.global_position.z)
-    if position_2d.distance_to(Vector2(-45,-109))<7:serviced="Переезд"
-    elif position_2d.distance_to(Vector2(-25,-99))<7:serviced="Гонки"
-    story.chassis.set_physics_process(true)
-    result = ""
-    overview_distance = world._distance
-    overview_yaw = world._yaw
-    world._yaw = story.chassis.global_rotation.y
-    world._distance = world.drive_distance
-    page = "drive"
-    story.location = page
-    world.show()
-    world.get_node("Traffic").set_physics_process(true)
-    world.get_node("Railway").set_physics_process(true)
-    hide()
-    hud.show()
+    ArrivalController.drive(self)
 
 func _drive_changed() -> void:
-    if page == "drive" and not story.is_driving():
-        world._distance = overview_distance
-        world._yaw = overview_yaw
-        player.hide()
-        player.collision_layer=0
-        player.collision_mask=0
-        story.chassis.set_physics_process(true)
-        hud.hide()
-        world.camera.make_current()
-        show()
-        go("town")
+    ArrivalController.drive_changed(self)
 
 func _unhandled_key_input(event: InputEvent) -> void:
     if external or not is_visible_in_tree() or not event.is_action_pressed("ui_cancel"):return
@@ -1684,89 +1153,10 @@ var bay_timer := 0.0
 var serviced := ""
 
 func _check_bay(delta: float) -> void:
-    var car = story.chassis
-    if waterfront.check_sand(car):return
-    var site := world.get_node("ReferenceLayer/island_lv5") as Node3D
-    var point := site.to_local(car.global_position)
-    var spot := ""
-    if point.z<-.4 and point.z>-4.7 and absf(point.x)<5.9:spot = "Автосервис"
-    elif absf(point.x-9.45)<1.45 and absf(point.z-4.12)<1.24:spot = "Шиномонтаж"
-    else:
-        var wash := world.get_node("Districts/car_wash_lv5")
-        for i in 3:
-            var anchor := wash.find_child("WashBay"+str(i+1),true,false) as Node3D
-            if anchor.global_position.distance_to(car.global_position)<2.05:spot = "Автомойка"
-    if car.global_position.distance_to(preload("res://world/civic.gd").DRIVE)<1.65:spot="МРЭО"
-    if absf(car.global_position.x-104)<2. and car.global_position.z>-.7 and car.global_position.z<14.4:spot="Мои гаражи"
-    var car_position := Vector2(car.global_position.x,car.global_position.z)
-    if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
-    elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
-    if spot=="" and waterfront.buyer.visible and story.first_buyer_near():
-        spot="Дом бабушки"
-    if spot=="" and destination!="" and arrivals.entries.has(destination) and destination not in story.trade.PREP and destination not in story.DELIVERY and (destination!="Дом бабушки" or story.business.first_sale or story.first_buyer_near()) and car.global_position.distance_to(_arrival_point(destination))<3.5:spot=destination
-    if spot=="" and story.car_at_delivery("Рынок"):spot="Рынок"
-    if spot=="" and destination in story.DELIVERY and story.car_at_delivery(destination):spot=destination
-    if spot=="":serviced = ""
-    var tunnel := spot in ["Переезд","Гонки"]
-    if spot=="" or spot==serviced or (not tunnel and absf(car.speed)>.3) or car.exit_requested:
-        bay_timer = 0
-        return
-    bay_timer += delta
-    if not tunnel and bay_timer<.9:return
-    bay_timer = 0
-    serviced = spot
-    site_id = spot
-    if tunnel:
-        car.speed = 0.0
-    if spot==destination or spot=="Дом бабушки":_clear_guide()
-    if spot in story.DELIVERY:
-        car._leave()
-        if spot=="Рынок":_parts_market()
-        else:_visit(spot)
-        return
-    if not tunnel and spot not in story.trade.PREP:
-        car._leave()
-        if spot=="Свалка":
-            enter_yard()
-            return
-        if spot=="Автосалон" and story.first_trip()=="Автосалон":
-            story.registry.mark("first_dealer_referral")
-            if not story._save():story.registry.data.done.erase("first_dealer_referral")
-            waterfront.refresh_buyer()
-        _visit(spot)
-        return
-    car.clear_input()
-    for finger in hud.drive_fingers.keys():hud._drive_release(finger)
-    car.set_physics_process(false)
-    page = "bay"
-    result = ""
-    hud.hide()
-    show()
-    if tunnel:
-        go("move" if spot=="Переезд" else "races")
-    else:
-        go("bay")
+    ArrivalController.check_bay(self, delta)
 
 func _leave_bay() -> void:
-    var next:String=story.first_trip()
-    if page=="bay" and next!="" and next!=site_id and story.trade.prepared.has(site_id):
-        _draw_route(next,false)
-    story.chassis.set_physics_process(true)
-    if not story.is_driving():
-        hud.hide()
-        go("town")
-        world.camera.make_current()
-        return
-    page = "drive"
-    story.location = page
-    world.show()
-    world.get_node("Traffic").set_physics_process(true)
-    world.get_node("Railway").set_physics_process(true)
-    world.camera.make_current()
-    hide()
-    hud.set_driving(true)
-    story.chassis.clear_input()
-    hud.show()
+    ArrivalController.leave_bay(self)
 
 func _food_updated(site: String) -> void:
     if page!="site" or site_id!=site:return
