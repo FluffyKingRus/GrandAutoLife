@@ -751,6 +751,7 @@ func _map_sign(caption: String, action: Callable) -> Button:
         var destinations:={"обслужи":"Автосервис","продай машину":"Автосалон","рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
         for key in destinations:
             if key in goal:target=destinations[key]
+        if story.first_trip()!="":target=story.first_trip()
         button.accessibility_name=caption
         button.set_meta("objective",caption==target)
         button.theme_type_variation="LocationPin"
@@ -1405,9 +1406,6 @@ func _install_next() -> void:
 func _first_trip() -> void:
     var target:String=story.first_trip()
     if target=="":return
-    if target=="Автосервис" and story.trade.near(story,target):
-        _visit(target)
-        return
     _park_for_menu()
     _route(target)
     if destination==target:_request_drive()
@@ -1712,6 +1710,7 @@ func _overlay_changed() -> void:
 
 func _drive() -> void:
     if page in ["vehicle","heat","tasks","site","complete","park"]:go("town")
+    if destination=="" and story.first_trip()!="":_draw_route(story.first_trip(),false)
     if not story.enter_car():return
     # A saved car inside a tunnel zone must be able to leave it before another prompt.
     var position_2d := Vector2(story.chassis.global_position.x,story.chassis.global_position.z)
@@ -1791,9 +1790,10 @@ func _check_bay(delta: float) -> void:
     var car_position := Vector2(car.global_position.x,car.global_position.z)
     if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
     elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
-    if waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
+    if spot=="" and waterfront.buyer.visible and car_position.distance_to(Vector2(waterfront.BUYER.x,waterfront.BUYER.z))<7.:
         spot="Дом бабушки"
-    if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and story.trade.near(story,destination):spot=destination
+    if spot=="" and destination in ["Автосалон","Дом бабушки","Гаражи"] and car.global_position.distance_to(_arrival_point(destination))<5.5:spot=destination
+    if spot=="" and story.car_at_delivery("Рынок"):spot="Рынок"
     if spot=="" and destination in story.DELIVERY and story.car_at_delivery(destination):spot=destination
     if spot=="":serviced = ""
     var tunnel := spot in ["Переезд","Гонки"]
@@ -1815,6 +1815,10 @@ func _check_bay(delta: float) -> void:
         return
     if spot in ["МРЭО","Мои гаражи","Автосалон","Дом бабушки","Гаражи"]:
         car._leave()
+        if spot=="Автосалон" and story.first_trip()=="Автосалон":
+            story.registry.mark("first_dealer_referral")
+            if not story._save():story.registry.data.done.erase("first_dealer_referral")
+            waterfront.refresh_buyer()
         _visit(spot)
         return
     car.clear_input()
@@ -1830,6 +1834,9 @@ func _check_bay(delta: float) -> void:
         go("bay")
 
 func _leave_bay() -> void:
+    var next:String=story.first_trip()
+    if page=="bay" and next!="" and next!=site_id and story.trade.prepared.has(site_id):
+        _draw_route(next,false)
     story.chassis.set_physics_process(true)
     if not story.is_driving():
         hud.hide()
@@ -2039,13 +2046,25 @@ func _clear_guide() -> void:
     destination=""
     guide=null
 
+func _arrival_point(target:String) -> Vector3:
+    if target in story.DELIVERY:return story.delivery_point(target)
+    if target=="Автосервис":return world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
+    if target=="Шиномонтаж":return world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(9.45,.1,4.12))
+    if target=="Автомойка":return world.get_node("Districts/car_wash_lv5").find_child("WashBay2",true,false).global_position
+    if target=="МРЭО":return preload("res://world/civic.gd").DRIVE
+    if target=="Автосалон":return world.get_node("East/Showroom").to_global(Vector3(0,.1,6.5))
+    if target=="Дом бабушки":return world.get_node("East/Cottage").to_global(Vector3(0,.1,6.5))
+    var point:Vector3=story.trade.sites.get(target,story.chassis.global_position)
+    point.y=.1
+    return point
+
 func _route(target:String) -> void:
+    _draw_route(target,true)
+
+func _draw_route(target:String,show_map:bool) -> void:
     _clear_guide()
     var start:Vector3=story.chassis.global_position
-    var end:Vector3=story.DELIVERY[target] if target in story.DELIVERY else story.trade.sites[target]
-    if target=="Автосалон" and story.first_trip()==target:end=waterfront.BUYER+Vector3.LEFT*3.
-    if target=="МРЭО":end=preload("res://world/civic.gd").DRIVE
-    if target=="Автосервис":end=world.get_node("ReferenceLayer/island_lv5").to_global(Vector3(4.12,.1,-2.3))
+    var end:Vector3=_arrival_point(target)
     var local_start:=yard_site.to_local(start)
     var inside:=local_start.x>-13 and local_start.x<13 and local_start.z<0 and local_start.z>-21.
     var gate:=yard_site.to_global(Vector3(5.5,0,0))
@@ -2054,7 +2073,6 @@ func _route(target:String) -> void:
     if inside and not path.is_empty():
         path.insert(0,exit_lane)
         path.insert(0,gate)
-    if path.is_empty():path=PackedVector3Array(world.get_node("WalkRouter").route(start,end))
     if path.is_empty():
         _notice("Проезд не найден")
         return
@@ -2082,10 +2100,11 @@ func _route(target:String) -> void:
     guide.mesh=mesh
     guide.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     world.add_child(guide)
-    go("town")
-    world._focus=Vector2(start.x+end.x,start.z+end.z)*.5
-    world._distance=clampf(start.distance_to(end)*2.5,40,300)
-    world._apply_camera()
+    if show_map:
+        go("town")
+        world._focus=Vector2(start.x+end.x,start.z+end.z)*.5
+        world._distance=clampf(start.distance_to(end)*2.5,40,300)
+        world._apply_camera()
 
 func _keep_shopping() -> void:
     var offset:=sheet.scroll_vertical

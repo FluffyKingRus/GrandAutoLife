@@ -12,6 +12,9 @@ const LEVELS := {
 var voices: Dictionary = {}
 var exhaust:=AudioStreamPlayer.new()
 var horn_time := 0.0
+var traffic_mix:=AudioStreamPlayer.new()
+var traffic_phase:=0.
+var traffic_gain:=-60.
 
 func _ready() -> void:
     add_child(tour_fx)
@@ -24,6 +27,13 @@ func _ready() -> void:
         voice.volume_db = LEVELS[cue]
         add_child(voice)
         voices[cue] = voice
+    # Use two overlapping non-looping voices to conceal discontinuous loop boundaries.
+    var clip:=voices.traffic.stream.duplicate() as AudioStreamOggVorbis
+    clip.loop=false
+    voices.traffic.stream=clip
+    traffic_mix.stream=clip
+    traffic_mix.volume_db=-60.
+    add_child(traffic_mix)
     # Headless simulations need no mixer. Audio-specific tests opt in.
     set_process(DisplayServer.get_name()!="headless")
     story.sound_requested.connect(_effect)
@@ -60,6 +70,9 @@ func _loop(cue: String, audible: bool) -> void:
 
 func silence() -> void:
     exhaust.stop()
+    traffic_mix.stop()
+    traffic_phase=0.
+    traffic_gain=-60.
     tour_fx.stop()
     horn_time = 0.0
     for voice: AudioStreamPlayer in voices.values():voice.stop()
@@ -95,7 +108,6 @@ func _process(delta: float) -> void:
         for cue in ["surf","birds","counter"]:
             if voices[cue].playing:voices[cue].stop()
     _loop("city",in_city)
-    _loop("traffic",in_city)
     if in_city:
         var listener: Vector2 = world._display_focus
         _neighborhood(listener,delta)
@@ -104,8 +116,9 @@ func _process(delta: float) -> void:
             if other.visible and other.velocity.length_squared()>1.0:
                 var pos: Vector3 = other.global_position
                 distance = minf(distance,listener.distance_to(Vector2(pos.x,pos.z)))
-        var traffic: AudioStreamPlayer = voices.traffic
-        traffic.volume_db = lerpf(traffic.volume_db,LEVELS.traffic-distance*.48,1.0-exp(-delta*5.0))
+        traffic_gain=lerpf(traffic_gain,LEVELS.traffic-distance*.48,1.0-exp(-delta*5.0))
+    else:traffic_gain=lerpf(traffic_gain,-60.,1.0-exp(-delta*5.0))
+    _traffic_loop(delta,in_city)
     var running: bool = driving and car.assembly_ready and not car.overheated and story.component_condition("engine")>0
     var classic:bool=story.fleet.model==0
     _loop("engine",running and not classic)
@@ -175,3 +188,32 @@ func _neighborhood(listener: Vector2, delta: float) -> void:
         if not languages.is_empty() and not DisplayServer.tts_is_speaking():
             DisplayServer.tts_speak(["Эй, полегче!","Ты куда прёшь?","Глаза разуй!"].pick_random(),languages[0],52,randf_range(.85,1.16),1.1)
         break
+
+# Equal-power crossfade: fade each voice at its sample edges rather than abruptly restart.
+func _traffic_loop(delta:float,audible:bool) -> void:
+    var first:AudioStreamPlayer=voices.traffic
+    if not audible and traffic_gain<-55.:
+        first.stop()
+        traffic_mix.stop()
+        traffic_phase=0.
+        return
+    var duration:float=first.stream.get_length()
+    if duration<=.05:return
+    var overlap:=minf(.24,duration*.30)
+    var period:=duration-overlap
+    if not first.playing and not traffic_mix.playing:
+        traffic_phase=0.
+        first.volume_db=-60.
+        first.play()
+    traffic_phase+=delta
+    var a:AudioStreamPlayer=first if int(traffic_phase/period)%2==0 else traffic_mix
+    var b:AudioStreamPlayer=traffic_mix if a==first else first
+    var elapsed:=fposmod(traffic_phase,period)
+    if not a.playing:
+        a.volume_db=-60.
+        a.play(minf(elapsed,maxf(0.,duration-.01)))
+    var fade:=clampf(elapsed/overlap,0.,1.)
+    a.volume_db=traffic_gain+linear_to_db(maxf(.001,sin(fade*PI*.5)))
+    if b.playing:
+        if fade>=1.:b.stop()
+        else:b.volume_db=traffic_gain+linear_to_db(maxf(.001,cos(fade*PI*.5)))

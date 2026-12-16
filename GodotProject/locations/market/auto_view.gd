@@ -26,7 +26,7 @@ static func show_site(ui) -> void:
     if id==Trade.HOUSE:
         if story.business.first_sale:
             ui._text(ui.list,"«Нашу с дедом машину я теперь сразу узнаю. Спасибо, что привёз!»",24)
-        elif trade.sellable(story):
+        elif trade.sellable(story) and story.first_trip()==Trade.HOUSE:
             ui._text(ui.list,"«У нас с дедом такая была. Давно на неё коплю». Договорились на 2 500 ₽. Бабушка по ошибке передаёт 25 000 ₽.",22)
             ui._button(ui.list,"Вернуть лишнее · получить 2 500 ₽",ui._sell.bind(true),true)
             ui._button(ui.list,"Оставить 25 000 ₽",ui._sell.bind(false))
@@ -35,15 +35,17 @@ static func show_site(ui) -> void:
             ui._button(ui.list,"К машине",ui._open_garage)
         return
     if not story.business.first_sale and not Trade.PREP.has(id):
-        ui._text(ui.list,"У дороги перед автосалоном стоит бабушка. Кажется, она ищет машину. После сделки хозяин предложит выкупить свалку.",23)
-        ui._button(ui.list,"Поговорить с бабушкой",ui._visit.bind(Trade.HOUSE),true)
+        if id==Trade.DEALER and story.first_trip()==Trade.HOUSE:
+            ui._text(ui.list,"На твою машину уже есть покупательница. Она живёт неподалёку — съезди к ней домой.",23)
+        else:
+            ui._text(ui.list,"Сначала выполни задание: "+story.quest_title(),23)
+        if trade.ready(story):ui._button(ui.list,"К машине",ui._request_drive,true)
         return
     if id in [Trade.PRIVATE,Trade.DEALER]:
         var wait: int = trade.wait_days(story.economy.day(),story) if id==Trade.PRIVATE else 0
         if id==Trade.PRIVATE:ui._text(ui.list,"Частники · одна сделка за встречу. Покупают на 22% дороже, продают на 30% дешевле.",20)
         if wait>0:
             ui._text(ui.list,"Следующая встреча · день %d" % (story.economy.day()+wait),23)
-            ui._button(ui.list,"В автосалон",ui._visit.bind(Trade.DEALER))
         elif story.business.needs_shell:
             ui._text(ui.list,"%s · с пробегом · состояние %d%%" % [story.Fleet.NAMES[trade.offer(story,id)],trade.quality(story)],22)
             _offer(ui,id,"buy","Купить машину")
@@ -88,7 +90,6 @@ static func ownership(ui,id: String) -> void:
     heading.modulate=ui.Metal.AMBER
     if not s.business.first_sale:
         ui._text(box,"Сначала продай первую машину бабушке.",20)
-        ui._button(box,"Поговорить с бабушкой",ui._visit.bind(Trade.HOUSE))
         return
     var missing:=maxi(0,cost-int(ui.player.rubles))
     for step in [[s.business.level>=3,"Свалка · уровень 3","Улучшить свалку до ур. 3"],[s.firms.first_hire,"Первый сотрудник нанят","Нанять сотрудника на свалку"],[missing==0,"Денег достаточно","Накопить ещё "+ui.Metal.amount(missing)]]:

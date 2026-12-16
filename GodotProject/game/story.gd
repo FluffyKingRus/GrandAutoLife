@@ -217,12 +217,29 @@ func _make_market() -> void:
     anchor.global_rotation.y=district.global_rotation.y
     market_ready=true
 # Roadside loading points, plus the market forecourt for drivers who park inside.
-const DELIVERY = {"Рынок":Vector3(-74.6,.1,8.),"Переработка":Vector3(-.86,.1,-35.27)}
+const DELIVERY = {"Рынок":Vector3(-64.1,.1,21.6),"Переработка":Vector3(-.86,.1,-35.27)}
+
+func delivery_point(site:String) -> Vector3:
+    if site=="Рынок":
+        var market:=world.get_node_or_null("Districts/parts_market_lv5") as Node3D
+        if market:
+            var counter:=market.find_child("TraderCounter",true,false) as Node3D
+            if counter:
+                var front:=counter.global_position-market.global_position
+                front.y=0.
+                var point:=counter.global_position+front.normalized()*1.7
+                point.y=.1
+                return point
+    return DELIVERY[site]
 func car_at_delivery(site:String) -> bool:
     if stage<=0 or business.needs_shell or chassis.water.active or absf(chassis.speed)>.3:return false
     var pos:Vector3=chassis.global_position
-    if site=="Рынок" and pos.distance_to(Vector3(-66,0,18))<8.:return true
-    return DELIVERY.has(site) and pos.distance_to(DELIVERY[site])<5.5
+    if not DELIVERY.has(site):return false
+    if site=="Рынок":
+        var market:=world.get_node_or_null("Districts/parts_market_lv5") as Node3D
+        if market and market.to_local(pos).z<3.8:return false
+        return pos.distance_to(delivery_point(site))<5.5
+    return pos.distance_to(delivery_point(site))<5.5
 
 func at_market() -> bool:
     if not location.is_empty():return location == "market"
@@ -525,18 +542,26 @@ func _restore_loot(data: Dictionary) -> void:
 
 func first_trip() -> String:
     if stage==0 or business.first_sale or not trade.sellable(self):return ""
-    return "Автосалон" if trade.prepared.has("Автосервис") else "Автосервис"
+    for stop in ["Автомойка","Автосервис","Шиномонтаж"]:
+        if not trade.prepared.has(stop):return stop
+    return "Дом бабушки" if registry.data.done.has("first_dealer_referral") else "Автосалон"
 
 func quest_title() -> String:
     match first_trip():
+        "Автомойка":return "Помой машину"
         "Автосервис":return "Обслужи машину"
-        "Автосалон":return "Продай машину"
+        "Шиномонтаж":return "Заедь на шиномонтаж"
+        "Автосалон":return "Найди покупателя в автосалоне"
+        "Дом бабушки":return "Продай машину бабушке"
     return "Первые детали" if not business.first_sale else "Развитие бизнеса"
 
 func quest_text() -> String:
     match first_trip():
+        "Автомойка":return "Помой кузов первой машины."
         "Автосервис":return "Заедь в бокс автосервиса и пройди обслуживание."
-        "Автосалон":return "Поезжай в автосалон. По пути присмотрись к прохожим."
+        "Шиномонтаж":return "Заедь на шиномонтаж и отбалансируй колёса."
+        "Автосалон":return "Поезжай в автосалон и узнай, кто хочет купить машину."
+        "Дом бабушки":return "Покупательница живёт неподалёку. Поезжай к её дому."
     if business.first_sale:return "Развивай своё дело и собирай следующие машины."
     if stage==0:return "Поговори с владельцем свалки."
     if stage==1:return "Обыщи одну из куч хлама."
@@ -1051,6 +1076,7 @@ func business_action(action: String,choice := -1) -> String:
 
 func sell_first_car(return_change: bool) -> bool:
     if save_blocked or location != "yard" or business.first_sale or not trade.sellable(self):return false
+    if first_trip()!="Дом бабушки":return false
     var parts := installed.duplicate(true)
     var old_economy := economy.snapshot()
     var balance := int(player.get("rubles"))

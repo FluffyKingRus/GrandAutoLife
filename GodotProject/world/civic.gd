@@ -348,11 +348,15 @@ func _physics_process(delta:float):
             if absf(p.x)<1.02 and absf(p.z)<2.04 and absf(p.y)<1.:
                 body.create_tween().tween_property(body,"rotation:x",1.48,.3)
                 s.sound_requested.emit("bump")
-                seize(true)
-                return
+                if s.business.first_sale:
+                    seize(true)
+                    return
+                w.wait=2.0
+                w.moving=false
+                body.create_tween().tween_property(body,"rotation:x",0.,.4).set_delay(2.)
 
 func seize(pedestrian:bool):
-    if pending:return
+    if pending or (pedestrian and not s.business.first_sale):return
     pending=true
     s.chassis.clear_input()
     s.chassis.speed=0

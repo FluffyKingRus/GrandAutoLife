@@ -126,7 +126,7 @@ func activate(s,row:Dictionary) -> void:
     revision+=1
 
 func penalty(s,pedestrian:bool) -> void:
-    if s.business.needs_shell:return
+    if s.business.needs_shell or (pedestrian and not s.business.first_sale):return
     var backup:=record(s)
     var prior:=data.duplicate(true)
     store(s)

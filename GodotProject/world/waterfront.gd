@@ -414,12 +414,12 @@ func _restaurant(shop:Node3D,i:int,caption:String) -> void:
             _round(shop,Vector3(x+side*.69,.32,3.66),.24,.47,trim)
     _person(shop.position+Vector3(1.83,.1,2.85),"guest",["#796858","#515a65","#826555"][i%3])
 
-const BUYER:=Vector3(46.1,.15,4.7)
+const BUYER:=Vector3(70.45,.15,20.9)
 var buyer:Node3D
 var beacon:Label3D
 
 func refresh_buyer() -> void:
-    buyer.visible=ui.story.trade.prepared.has("Автосервис") and ui.story.first_trip()=="Автосалон"
+    buyer.visible=ui.story.first_trip()=="Дом бабушки"
 
 func _street_buyer() -> void:
     buyer=_group(BUYER)
