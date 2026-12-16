@@ -1,6 +1,6 @@
 {
-  "build": "050",
+  "build": "051",
   "map": "coastal-town",
-  "reason": "Seven new scrapyard models for the budget and standard tiers, preserving saved vehicle IDs",
-  "source_commit": "a0471ce762396c113bfd39a9361265d7cd912823"
+  "reason": "Tunnel return, exclusive town HUD, aligned header with reputation, sliding steering arrows",
+  "source_commit": "fb6a9e112a8e79afd27389873f092afd214939f7"
 }
