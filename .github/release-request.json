@@ -1,6 +1,6 @@
 {
-  "build": "047",
+  "build": "048",
   "map": "coastal-town",
-  "reason": "Driving controls and audio, first service and roadside buyer, plant-only scrap, character input and city tour",
-  "source_commit": "3a431c5f87350868618c6138b4f6ff3d735c5afa"
+  "reason": "Blender R34 and VAZ-2101, collectible traffic, non-repeating shells, first overheat and deliveries",
+  "source_commit": "7c4f85b63c1b4abb70388bfb73f1b80d9341d1e8"
 }
