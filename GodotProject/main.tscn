@@ -14,7 +14,7 @@
 [ext_resource type="Script" path="res://world/railway.gd" id="8"]
 
 [ext_resource type="Script" path="res://world/player.gd" id="9"]
-[ext_resource type="Script" path="res://ui/hud.gd" id="10"]
+[ext_resource type="Script" path="res://ui/game_ui.gd" id="10"]
 [ext_resource type="Script" path="res://game/story.gd" id="11"]
 
 [ext_resource type="Script" path="res://audio/game_audio.gd" id="12"]

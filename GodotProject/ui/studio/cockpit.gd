@@ -35,25 +35,27 @@ func attach(host) -> void:
     mouse_filter=MOUSE_FILTER_IGNORE
     host.drive_group.add_child(self)
     host.drive_group.move_child(self,0)
-    host.drive_info.hide()
-    for b in [host.drive_left,host.drive_right]:
-        b.mouse_filter=MOUSE_FILTER_IGNORE
-    for key in host.drive_buttons:
-        var b:Button=host.drive_buttons[key]
-        b.reparent(host.drive_group,false)
-        b.custom_minimum_size=Vector2.ZERO
-        b.icon=null
-        b.text=""
+    # Build only the current hit targets; the cockpit draws the visible controls.
+    var names={"car_horn":"Сигнал","car_handbrake":"Ручник","car_left":"Влево","car_right":"Вправо","car_gas":"Газ","car_brake":"Тормоз / задний ход"}
+    for key in names:
+        var b:=Button.new()
+        b.name=key
+        b.focus_mode=Control.FOCUS_NONE
         b.flat=true
-        b.accessibility_name={"car_horn":"Сигнал","car_handbrake":"Ручник","car_left":"Влево","car_right":"Вправо","car_gas":"Газ","car_brake":"Тормоз / задний ход"}[key]
+        b.accessibility_name=names[key]
         b.clip_text=true
         for state in ["normal","hover","pressed","hover_pressed","focus"]:
             b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-    host.drive_exit.text=""
-    host.drive_exit.icon=null
+        host.drive_group.add_child(b)
+        host.drive_buttons[key]=b
+    host.drive_right=Control.new()
+    host.drive_right.mouse_filter=MOUSE_FILTER_IGNORE
+    host.drive_group.add_child(host.drive_right)
+    host.drive_exit=host._button("",func():host.story.get("chassis").call("request_exit"))
     host.drive_exit.accessibility_name="Выйти из машины"
     host.drive_exit.custom_minimum_size=Vector2.ZERO
     host.drive_exit.flat=true
+    host.drive_group.add_child(host.drive_exit)
     for name in ["Настройки","Уведомления","Задания","Магазин","Профиль","Фары"]:
         buttons[name]=Atlas.hit(self,Rect2(),name,action.bind(name))
     buttons["Руль"]=Atlas.hit(self,Rect2(),"Руль или стрелки",toggle_mode)
@@ -281,7 +283,7 @@ func _draw() -> void:
     icon("arrows" if wheel_mode else "steer",548,row+30,41)
     if prologue:return
     top(s,p)
-    var msg:String=hud.drive_notice.text.get_slice("\n",0)
+    var msg:String=hud.drive_notice.get_slice("\n",0)
     if not msg.is_empty() and not msg.begins_with("Обзор"):notice(msg)
 
 func notice(msg:String) -> void:
