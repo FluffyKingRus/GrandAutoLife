@@ -1,6 +1,6 @@
 {
-  "build": "046",
+  "build": "047",
   "map": "coastal-town",
-  "reason": "Chapter art, character setup, city tour audio, downtown plaza and destructible fence, 10000 damage limit",
-  "source_commit": "c3b3fbb00211a088da97cd0fd4bcd7a2438731fe"
+  "reason": "Driving controls and audio, first service and roadside buyer, plant-only scrap, character input and city tour",
+  "source_commit": "3a431c5f87350868618c6138b4f6ff3d735c5afa"
 }
