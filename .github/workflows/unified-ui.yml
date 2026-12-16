@@ -1,0 +1,82 @@
+name: Unified UI — pre-merge validation
+on:
+  push:
+    branches: [refactor/unified-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  critical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Godot and Web templates
+        run: bash tools/godot/install.sh --templates
+      - name: Critical — import and save integrity
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee import.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' import.log; then exit 1; fi
+          timeout 90 "$GODOT" --headless --path GodotProject --script res://tests/save_critical_check.gd 2>&1 | tee save.log
+          grep -F 'SAVE_CRITICAL_CHECK 0 failures' save.log
+          if grep -nE 'SCRIPT ERROR|^ *ERROR:' save.log; then exit 1; fi
+      - name: Critical — export and packed-game startup
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          mkdir -p build/web
+          asset="gal-${GITHUB_SHA:0:12}"
+          "$GODOT" --headless --path GodotProject --export-release Web "$PWD/build/web/$asset.html" 2>&1 | tee export.log
+          for ext in html js wasm pck; do test -s "build/web/$asset.$ext"; done
+          python3 tools/godot/loading/prepare.py "build/web/$asset.html"
+          mv "build/web/$asset.html" build/web/index.html
+          timeout 90 "$GODOT" --headless --main-pack "$PWD/build/web/$asset.pck" --quit-after 60 2>&1 | tee pack.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' export.log pack.log; then exit 1; fi
+          for marker in HUD_READY PLAYER_READY STORY_READY MAINLAND_READY PROLOGUE_READY; do grep -F "$marker" pack.log; done
+          touch build/web/.nojekyll
+          jq --arg commit "$GITHUB_SHA" '{commit: $commit, map, build}' .github/release-request.json > build/web/version.json
+      - name: Critical — real browser startup
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory build/web > /tmp/gal-http.log 2>&1 &
+          node tools/godot/web_smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unified-ui-critical-logs
+          path: '*.log'
+          retention-days: 7
+  gameplay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/godot/install.sh
+      - name: Current menu and gameplay regression
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          mkdir -p diagnostics
+          "$GODOT" --headless --path GodotProject --import 2>&1 | tee diagnostics/import.log
+          if grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' diagnostics/import.log; then exit 1; fi
+          failures=0
+          for test in hud_player profile ux bag_assembly studio story camera driving town_loop; do
+            if timeout 120 "$GODOT" --headless --path GodotProject --script "res://tests/${test}_check.gd" > "diagnostics/$test.log" 2>&1 && ! grep -nE 'SCRIPT ERROR|SHADER ERROR|^ *ERROR:' "diagnostics/$test.log"; then
+              echo "$test PASS"
+            else
+              echo "$test FAIL"
+              cat "diagnostics/$test.log"
+              failures=$((failures+1))
+            fi
+          done
+          test "$failures" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unified-ui-regression-logs
+          path: diagnostics/
+          retention-days: 7
