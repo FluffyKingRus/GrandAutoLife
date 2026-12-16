@@ -66,15 +66,7 @@ var yard_roof := PackedVector3Array()
 var market_roof := PackedVector3Array()
 const AutoView = preload("res://locations/market/auto_view.gd")
 var site_id := ""
-const PLACE_SIGNS := [
-    ["Автомойка","Districts/car_wash_lv5","WashCanopy"],
-    ["Автосервис","ReferenceLayer/island_lv5","ServiceBuilding"],
-    ["Шиномонтаж","ReferenceLayer/island_lv5","TireShop"],
-    ["Гаражи","Districts/garage_coop_lv5","GarageRows"],
-    ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"],
-    ["Автосалон","East/Showroom","ShowRoof"],
-    ["Дом бабушки","East/Cottage","Cabin"]
-]
+const PLACE_SIGNS = MapView.PLACE_SIGNS # Compatibility for scene diagnostics.
 var places: Array[Dictionary] = []
 var arrivals=preload("res://world/traffic/arrivals.gd").new()
 var pins: Array[Button] = []
@@ -102,19 +94,7 @@ var car_pin: Button
 var car_ring: Line2D
 
 func _ready() -> void:
-    yard_roof = _roof_corners(yard_site,["Roof_Left","Roof_Right","Chimney"])
-    market_roof = _roof_corners(market_site,["MarketStalls","MarketRoofDetails"])
-    var signs := PLACE_SIGNS.duplicate()
-    for entry in world.get_node("East").SITES:signs.append([entry[0],"East/"+entry[0],"Roof"])
-    for spec in signs:
-        var site := world.get_node(spec[1]) as Node3D
-        var roof := site.find_child(spec[2],true,false) as MeshInstance3D
-        var center := roof.to_global(roof.get_aabb().get_center())
-        # Service and tyre shop share one lot, but have distinct entrances.
-        var target := roof if site==world.get_node("ReferenceLayer/island_lv5") else site
-        story.trade.sites[spec[0]] = center
-        places.append({"caption":spec[0],"target":target,"corners":_roof_corners(site,[spec[2]]),"center":center})
-    arrivals.configure(world,story)
+    MapView.register_sites(self)
     theme = hud.theme.duplicate()
     Metal.apply(theme)
     background.color = Color("#151311")
@@ -146,9 +126,7 @@ func _ready() -> void:
     _initial_view.call_deferred()
     preferences.load("user://town.cfg")
     label_mode = clampi(int(preferences.get_value("town","labels",Labels.SMART)),0,2)
-    for entry in [["Нудистский пляж",waterfront.BEACH],["Пятачок",waterfront.PARK]]:
-        var point: Vector3 = entry[1]
-        places.append({"caption":entry[0],"center":point,"corners":PackedVector3Array([point+Vector3.UP*3]),"coast":true})
+    MapView.register_coast(self)
     waterfront.setup.call_deferred(self)
     _start.call_deferred()
 

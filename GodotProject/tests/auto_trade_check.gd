@@ -25,10 +25,12 @@ func _initialize() -> void:
     ui.go("town")
     check(not story.sell_first_car(true),"First sale gated by preparation and dealer referral")
     for stop in ["Автомойка","Автосервис","Шиномонтаж"]:trade.prepared[stop]=true
-    story.registry.mark("first_dealer_referral")
+    check(not story.Tutorial.dealer_arrival(story,"Рынок"),"Unrelated sites cannot progress referral")
+    check(story.Tutorial.dealer_arrival(story,"Автосалон"),"Referral model advances first trip")
     ui._visit("Дом бабушки")
     check(not story.first_buyer_near() and not story.sell_first_car(true),"Remote first sale blocked even after dealer referral")
     story.chassis.global_position=story.first_buyer_point()
+    check(ui.arrivals.detect(town,story,"Дом бабушки",true)=="Дом бабушки","Arrival registry identifies buyer entrance")
     ui._visit("Дом бабушки")
     ui._sell(true)
     check(hero.rubles==202500 and story.business.needs_shell,"First sale at cottage")

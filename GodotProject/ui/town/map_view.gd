@@ -1,6 +1,37 @@
 extends RefCounted
 const Metal=preload("res://ui/metal.gd")
 const TouchScroll=preload("res://ui/touch_scroll.gd")
+const Tutorial=preload("res://game/tutorial.gd")
+const PLACE_SIGNS := [
+    ["Автомойка","Districts/car_wash_lv5","WashCanopy"],
+    ["Автосервис","ReferenceLayer/island_lv5","ServiceBuilding"],
+    ["Шиномонтаж","ReferenceLayer/island_lv5","TireShop"],
+    ["Гаражи","Districts/garage_coop_lv5","GarageRows"],
+    ["Переработка","Districts/recycling_plant_lv5","ProcessingHall"],
+    ["Автосалон","East/Showroom","ShowRoof"],
+    ["Дом бабушки","East/Cottage","Cabin"]
+]
+
+## Register authored building labels once, separately from driveable arrival points.
+static func register_sites(ui) -> void:
+    ui.yard_roof = roof_corners(ui,ui.yard_site,["Roof_Left","Roof_Right","Chimney"])
+    ui.market_roof = roof_corners(ui,ui.market_site,["MarketStalls","MarketRoofDetails"])
+    var signs := PLACE_SIGNS.duplicate()
+    for entry in ui.world.get_node("East").SITES:signs.append([entry[0],"East/"+entry[0],"Roof"])
+    for spec in signs:
+        var site := ui.world.get_node(spec[1]) as Node3D
+        var roof := site.find_child(spec[2],true,false) as MeshInstance3D
+        var center := roof.to_global(roof.get_aabb().get_center())
+        # Service and tyre shop share one lot, but have distinct entrances.
+        var target: Node3D = roof if site==ui.world.get_node("ReferenceLayer/island_lv5") else site
+        ui.story.trade.sites[spec[0]] = center
+        ui.places.append({"caption":spec[0],"target":target,"corners":roof_corners(ui,site,[spec[2]]),"center":center})
+    ui.arrivals.configure(ui.world,ui.story)
+
+static func register_coast(ui) -> void:
+    for entry in [["Нудистский пляж",ui.waterfront.BEACH],["Пятачок",ui.waterfront.PARK]]:
+        var point: Vector3 = entry[1]
+        ui.places.append({"caption":entry[0],"center":point,"corners":PackedVector3Array([point+Vector3.UP*3]),"coast":true})
 
 static func show(ui) -> void:
     ui._head("Меню","town")
@@ -66,12 +97,7 @@ static func sign(ui, caption: String, action: Callable) -> Button:
     var button: Button = ui._button(ui.frame,caption,action)
     if ui.page=="town" and caption!="Моё авто":
         var icons:={"Свалка":"hook","Рынок":"store","Автосервис":"tool","Автомойка":"drop","Автосалон":"car","Шиномонтаж":"suspension","Банк":"coins","МРЭО":"shield","Тюрьма":"shield","Дом бабушки":"house","Дом игрока":"house","Мой дом":"house","Штрафстоянка":"car","Склад":"bag"}
-        var goal: String=ui._objective().to_lower()
-        var target:="Свалка"
-        var destinations:={"обслужи":"Автосервис","продай машину":"Автосалон","рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
-        for key in destinations:
-            if key in goal:target=destinations[key]
-        if ui.story.first_trip()!="":target=ui.story.first_trip()
+        var target: String=Tutorial.highlight_target(ui.story)
         button.accessibility_name=caption
         button.set_meta("objective",caption==target)
         button.theme_type_variation="LocationPin"

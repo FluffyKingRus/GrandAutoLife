@@ -2,6 +2,7 @@ extends RefCounted
 ## Single implementation; the Locations node owns ephemeral screen state.
 const Studio=preload("res://ui/studio/atlas.gd")
 const Park=preload("res://locations/market/park_view.gd")
+const Tutorial=preload("res://game/tutorial.gd")
 
 static func run_go(ui, next: String) -> void:
     if ui.busy:return
@@ -25,16 +26,15 @@ static func run_go(ui, next: String) -> void:
     ui.player.collision_mask = 0
     ui.story.location = "yard" if next in ["yard","dialog","garage","business","sale","mentor"] else next
     if next=="site" and ui.site_id=="Дом бабушки":ui.story.location="yard"
-    if next=="town" and ui.story.business.sentence_pending:
-        ui.story.business.sentence_pending=false
-        ui.story.registry.data.jail="Присвоение переплаты"
-        ui.story._save()
+    if next=="town":Tutorial.apply_pending_sentence(ui.story)
     if next!="title" and ui.story.registry.data.jail!="":
         ui.page="jail"
         ui.story.location="jail"
-    if ui.page=="town" and ui.story.registry.data.done.has("first_sale_lesson") and not ui.story.registry.data.done.has("first_sale_lesson_seen"):
-        ui.result="Ну вот, первая машина продана! Теперь можешь снова собирать автомобили на свалке и продавать их в автосалоне или гаражах. Покупай запчасти дешевле, продавай дороже — занимайся перекупством. Развивайся, выкупай предприятия города, а когда накопишь 500 000 ₽, сможешь уехать из Заколдобино. Начни с нового кузова на свалке."
-        ui._initial_view()
+    if ui.page=="town":
+        var lesson: String=Tutorial.post_sale_message(ui.story)
+        if not lesson.is_empty():
+            ui.result=lesson
+            ui._initial_view()
     if ui.page=="inspect":ui.story.registry.mark("inspect")
     if ui.page=="registry":ui.story.registry.mark("visitМРЭО")
     ui._render()
@@ -199,9 +199,7 @@ static func run_locate(ui, pos:Vector3):
     ui.world._apply_camera()
 
 static func run_dismiss_town_message(ui) -> void:
-    if ui.story.registry.data.done.has("first_sale_lesson") and not ui.story.registry.data.done.has("first_sale_lesson_seen"):
-        ui.story.registry.mark("first_sale_lesson_seen")
-        if not ui.story._save():ui.story.registry.data.done.erase("first_sale_lesson_seen");return
+    if not Tutorial.acknowledge_post_sale(ui.story):return
     ui.result=""
     ui.go("town")
 

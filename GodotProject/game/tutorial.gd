@@ -66,3 +66,39 @@ static func goal(story) -> Array:
     if story.registry.data.active.plate=="":return ["Зарегистрируй авто","go",["registry"]]
     return ["Оцени авто в автосалоне","_visit",["Автосалон"]]
 
+
+# Persisted tutorial transitions live here; screens only display the result.
+static func post_sale_message(story) -> String:
+    if story.registry.data.done.has("first_sale_lesson") and not story.registry.data.done.has("first_sale_lesson_seen"):
+        return "Ну вот, первая машина продана! Теперь можешь снова собирать автомобили на свалке и продавать их в автосалоне или гаражах. Покупай запчасти дешевле, продавай дороже — занимайся перекупством. Развивайся, выкупай предприятия города, а когда накопишь 500 000 ₽, сможешь уехать из Заколдобино. Начни с нового кузова на свалке."
+    return ""
+
+static func acknowledge_post_sale(story) -> bool:
+    if post_sale_message(story).is_empty():return true
+    story.registry.mark("first_sale_lesson_seen")
+    if story._save():return true
+    story.registry.data.done.erase("first_sale_lesson_seen")
+    return false
+
+static func dealer_arrival(story,site:String) -> bool:
+    if site!="Автосалон" or first_trip(story)!="Автосалон":return false
+    story.registry.mark("first_dealer_referral")
+    if story._save():return true
+    story.registry.data.done.erase("first_dealer_referral")
+    return false
+
+static func apply_pending_sentence(story) -> void:
+    if not story.business.sentence_pending:return
+    story.business.sentence_pending=false
+    story.registry.data.jail="Присвоение переплаты"
+    story._save()
+
+static func highlight_target(story) -> String:
+    var trip:=first_trip(story)
+    if trip!="":return trip
+    var caption:=str(goal(story)[0]).to_lower()
+    var target:="Свалка"
+    var destinations:={"обслужи":"Автосервис","продай машину":"Автосалон","рынк":"Рынок","покупательниц":"Дом бабушки","автосалон":"Автосалон","зарегистр":"МРЭО"}
+    for key in destinations:
+        if key in caption:target=destinations[key]
+    return target

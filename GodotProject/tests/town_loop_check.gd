@@ -329,6 +329,8 @@ func run_loop() -> bool:
     story.chassis.speed=0
     ui._check_bay(1.)
     check(ui.page=="site" and ui.site_id=="Автосалон" and story.first_trip()=="Дом бабушки","Dealer referral")
+    check(not story.Tutorial.dealer_arrival(story,"Автосалон"),"Dealer referral is idempotent")
+    check(story.Tutorial.highlight_target(story)=="Дом бабушки","Tutorial provides map destination")
     ui._request_drive()
     check(story.is_driving() and ui.destination=="Дом бабушки","Automatic cottage route")
     story.chassis.global_position=ui._arrival_point("Дом бабушки")
@@ -341,7 +343,9 @@ func run_loop() -> bool:
     check(story.business.first_sale and not story.can_roll(),"Car transferred only once")
     check(not story.chassis.visible,"Sold sedan leaves the map")
     check(ui.page=="town" and not ui.result.is_empty(),"Post-sale lesson opens in town")
+    check(ui.result==story.Tutorial.post_sale_message(story),"Lesson comes from tutorial model")
     ui._dismiss_town_message()
+    check(story.Tutorial.post_sale_message(story).is_empty(),"Lesson acknowledged persistently")
     check(ui._objective()=="Купи новый кузов на свалке","Next lesson: new shell")
     check(ui.marker.get_meta("objective"),"Yard is highlighted")
     ui.enter_yard()

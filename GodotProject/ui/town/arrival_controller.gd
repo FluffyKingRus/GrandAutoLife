@@ -1,29 +1,11 @@
 extends RefCounted
 ## Arrival transitions and driving lifecycle, using existing arrival registry.
+const Tutorial=preload("res://game/tutorial.gd")
 
 static func check_bay(ui, delta: float) -> void:
     var car = ui.story.chassis
     if ui.waterfront.check_sand(car):return
-    var site := ui.world.get_node("ReferenceLayer/island_lv5") as Node3D
-    var point := site.to_local(car.global_position)
-    var spot := ""
-    if point.z<-.4 and point.z>-4.7 and absf(point.x)<5.9:spot = "Автосервис"
-    elif absf(point.x-9.45)<1.45 and absf(point.z-4.12)<1.24:spot = "Шиномонтаж"
-    else:
-        var wash: Node = ui.world.get_node("Districts/car_wash_lv5")
-        for i in 3:
-            var anchor := wash.find_child("WashBay"+str(i+1),true,false) as Node3D
-            if anchor.global_position.distance_to(car.global_position)<2.05:spot = "Автомойка"
-    if car.global_position.distance_to(preload("res://world/civic.gd").DRIVE)<1.65:spot="МРЭО"
-    if absf(car.global_position.x-104)<2. and car.global_position.z>-.7 and car.global_position.z<14.4:spot="Мои гаражи"
-    var car_position := Vector2(car.global_position.x,car.global_position.z)
-    if car_position.distance_to(Vector2(-45,-109)) < 7:spot = "Переезд"
-    elif car_position.distance_to(Vector2(-25,-99)) < 7:spot = "Гонки"
-    if spot=="" and ui.waterfront.buyer.visible and ui.story.first_buyer_near():
-        spot="Дом бабушки"
-    if spot=="" and ui.destination!="" and ui.arrivals.entries.has(ui.destination) and ui.destination not in ui.story.trade.PREP and ui.destination not in ui.story.DELIVERY and (ui.destination!="Дом бабушки" or ui.story.business.first_sale or ui.story.first_buyer_near()) and car.global_position.distance_to(ui._arrival_point(ui.destination))<3.5:spot=ui.destination
-    if spot=="" and ui.story.car_at_delivery("Рынок"):spot="Рынок"
-    if spot=="" and ui.destination in ui.story.DELIVERY and ui.story.car_at_delivery(ui.destination):spot=ui.destination
+    var spot: String=ui.arrivals.detect(ui.world,ui.story,ui.destination,ui.waterfront.buyer.visible)
     if spot=="":ui.serviced = ""
     var tunnel := spot in ["Переезд","Гонки"]
     if spot=="" or spot==ui.serviced or (not tunnel and absf(car.speed)>.3) or car.exit_requested:
@@ -48,8 +30,7 @@ static func check_bay(ui, delta: float) -> void:
             ui.enter_yard()
             return
         if spot=="Автосалон" and ui.story.first_trip()=="Автосалон":
-            ui.story.registry.mark("first_dealer_referral")
-            if not ui.story._save():ui.story.registry.data.done.erase("first_dealer_referral")
+            Tutorial.dealer_arrival(ui.story,spot)
             ui.waterfront.refresh_buyer()
         ui._visit(spot)
         return
@@ -91,9 +72,8 @@ static func drive(ui) -> void:
     if ui.destination=="" and ui.story.first_trip()!="":ui._draw_route(ui.story.first_trip(),false)
     if not ui.story.enter_car():return
     # A saved car inside a tunnel zone must be able to leave it before another prompt.
-    var position_2d := Vector2(ui.story.chassis.global_position.x,ui.story.chassis.global_position.z)
-    if position_2d.distance_to(Vector2(-45,-109))<7:ui.serviced="Переезд"
-    elif position_2d.distance_to(Vector2(-25,-99))<7:ui.serviced="Гонки"
+    var tunnel: String=ui.arrivals.tunnel_at(ui.story.chassis.global_position)
+    if tunnel!="":ui.serviced=tunnel
     ui.story.chassis.set_physics_process(true)
     ui.result = ""
     ui.overview_distance = ui.world._distance

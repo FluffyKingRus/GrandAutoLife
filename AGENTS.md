@@ -29,3 +29,5 @@
 ## Town interface modularity
 - `town_ui.gd` owns the Locations node, ephemeral state, setup, cleanup and scheduling; feature implementation lives in `ui/town/`. Do not add substantive screen implementations to the coordinator. Keep one implementation per screen, and route existing entry points through it.
 - `game/tutorial.gd` owns goal selection and first-trip sequence; UI binds the returned action descriptor. Keep progression in the existing save state, not a second UI-specific state. `world/traffic/arrivals.gd` owns explicit arrival coordinates. UI modules must not invent alternate route graphs or duplicate economic transactions.
+
+- World arrival detection (including tunnel zones and service bay geometry) belongs to `world/traffic/arrivals.gd`; `arrival_controller.gd` handles timing, menu entry and driving transitions only. Map label registration belongs to `map_view.gd`. Tutorial events and lesson acknowledgement belong to `game/tutorial.gd`; navigation renders the returned message without directly writing tutorial flags. Preserve compatibility delegates until their actual external callers are migrated.
